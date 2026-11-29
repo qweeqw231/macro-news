@@ -1,24 +1,7 @@
 {
   "v": 1,
-  "updatedAt": "2026-11-28T10:44:02+08:00",
+  "updatedAt": "2026-11-29T09:02:07+08:00",
   "days": {
-    "2025-11-01": {
-      "date": "2025-11-01",
-      "status": "done",
-      "stage": "publish",
-      "startedAt": "2026-11-28T10:44:02+08:00",
-      "endedAt": "2026-11-28T10:44:02+08:00",
-      "exitCode": 0,
-      "items": 10,
-      "source": "ai",
-      "reason": "",
-      "durationMs": 27,
-      "generator": "llm-v1",
-      "attempt": 0,
-      "backfill": true,
-      "backfillKind": "pre-era",
-      "backfilledAt": "2026-11-28T10:44:02+08:00"
-    },
     "2026-11-15": {
       "date": "2026-11-15",
       "status": "done",
@@ -329,6 +312,27 @@
       "pushErrorKind": "",
       "statusCommit": null,
       "statusError": ""
+    },
+    "2026-11-29": {
+      "date": "2026-11-29",
+      "status": "done",
+      "stage": "publish",
+      "startedAt": "2026-11-29T09:02:07+08:00",
+      "endedAt": "2026-11-29T09:02:07+08:00",
+      "exitCode": 0,
+      "candidates": 120,
+      "items": 10,
+      "source": "ai",
+      "reason": "已存在 AI 早报，未覆盖",
+      "durationMs": 19,
+      "generator": "existing",
+      "attempt": 1,
+      "backfill": false,
+      "backfillKind": "",
+      "backfilledAt": "",
+      "pushed": null,
+      "pushError": "",
+      "pushAt": ""
     }
   }
 }
