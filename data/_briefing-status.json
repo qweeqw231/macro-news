@@ -1,31 +1,7 @@
 {
   "v": 1,
-  "updatedAt": "2026-11-29T09:02:16+08:00",
+  "updatedAt": "2026-11-30T09:02:40+08:00",
   "days": {
-    "2026-11-15": {
-      "date": "2026-11-15",
-      "status": "done",
-      "stage": "publish",
-      "startedAt": "2026-11-15T09:03:16+08:00",
-      "endedAt": "2026-11-15T09:03:16+08:00",
-      "exitCode": 0,
-      "candidates": 120,
-      "items": 10,
-      "source": "ai",
-      "reason": "",
-      "durationMs": 13,
-      "generator": "llm-v1",
-      "attempt": 1,
-      "backfill": false,
-      "backfillKind": "",
-      "backfilledAt": "",
-      "pushed": true,
-      "pushError": "",
-      "pushAt": "2026-11-15T09:03:26+08:00",
-      "pushErrorKind": "",
-      "statusCommit": null,
-      "statusError": ""
-    },
     "2026-11-16": {
       "date": "2026-11-16",
       "status": "done",
@@ -336,6 +312,27 @@
       "pushErrorKind": "",
       "statusCommit": null,
       "statusError": ""
+    },
+    "2026-11-30": {
+      "date": "2026-11-30",
+      "status": "done",
+      "stage": "publish",
+      "startedAt": "2026-11-30T09:02:40+08:00",
+      "endedAt": "2026-11-30T09:02:40+08:00",
+      "exitCode": 0,
+      "candidates": 120,
+      "items": 10,
+      "source": "ai",
+      "reason": "",
+      "durationMs": 21,
+      "generator": "llm-v1",
+      "attempt": 1,
+      "backfill": false,
+      "backfillKind": "",
+      "backfilledAt": "",
+      "pushed": null,
+      "pushError": "",
+      "pushAt": ""
     }
   }
 }
