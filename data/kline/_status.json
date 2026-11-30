@@ -1,11 +1,14 @@
 {
-  "generatedAt": "2026-11-30T04:02:00.396Z",
-  "ok": 68,
+  "generatedAt": "2026-11-30T04:56:21.870Z",
+  "ok": 65,
   "failed": 19,
   "failures": [],
   "rejected": [
-    "csi300/1d: shorter-overlap-mismatch（新 5320 根 < 现有 6040 根）",
-    "a500/1d: shorter-too-partial（新 529 根 < 现有 5319 根）",
+    "star50/1d: shorter-right-behind（新 1673 根 < 现有 1675 根）",
+    "star50/1M: shorter-right-behind（新 83 根 < 现有 84 根）",
+    "bse50/1d: shorter-right-behind（新 1110 根 < 现有 1112 根）",
+    "bse50/1w: shorter-right-behind（新 207 根 < 现有 236 根）",
+    "bse50/1M: shorter-right-behind（新 49 根 < 现有 56 根）",
     "a500/1w: shorter-too-partial（新 114 根 < 现有 1116 根）",
     "a500/1M: shorter-too-partial（新 27 根 < 现有 263 根）",
     "csi1000/1d: shorter-too-partial（新 2946 根 < 现有 5319 根）",
