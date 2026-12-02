@@ -534,6 +534,17 @@ if (-not $NoKline) {
     }
 }
 
+# ---- 2b. 红利低波（H30269）日线导出 ----
+# 下游（C:\Work\投资组合研究 的影子账户）需要 H30269，而它的老路径 akshare→东财
+# push2his 在本机被 TLS 层拒绝（见 scripts/update-divlv-daily.mjs 头注释）。
+# 本机改从中证指数官网取，逐日 upsert 到 data/kline/divlv.json；无变化时不写文件，
+# 避免每轮都改 generatedAt 造成无意义的提交。
+if (-not $NoKline) {
+    $dOut = & node scripts\update-divlv-daily.mjs 2>&1 | Out-String
+    $dOut.TrimEnd() -split "`r?`n" | ForEach-Object { Say $_ }
+    if ($LASTEXITCODE -ne 0) { Say "红利低波导出返回非 0（$LASTEXITCODE），旧快照保留" }
+}
+
 # ---- 3. 分钟 K（可选）----
 #   欧日韩指数 / 上海金 / 伦敦银的分钟K **只有东财一个源**，
 #   客户端直连失败时只能靠这份服务端预生成快照 ⇒ 本机这条是「客户端直连不通」时的救命稻草。
@@ -569,6 +580,9 @@ $fixed = @(
 )
 # -u 只暂存「已跟踪文件」的修改，不会把未跟踪的意外新增文件扫进来
 $null = git add -u -- data/archive data/kline
+# divlv.json 首次生成时还未被跟踪，-u 扫不到 ⇒ 单独放行这一个文件（不整目录 add）
+$divlv = 'data/kline/divlv.json'
+if (Test-Path $divlv) { $null = git add -- $divlv }
 foreach ($d in @($today, $yesterday)) {
     $p = "data/archive/$d.json"
     if (Test-Path $p) { $null = git add -- $p }
