@@ -6,92 +6,92 @@
     "consecutiveSkips": 0
   },
   "runner": "cloud",
-  "startedAt": "2026-12-02T02:53:05.361Z",
-  "durationMs": 10577,
+  "startedAt": "2026-12-02T03:08:14.398Z",
+  "durationMs": 12012,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 5317
+      "ms": 3062
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
       "ok": true,
       "count": 50,
-      "ms": 1072
+      "ms": 1324
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 1115
+      "ms": 2000
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 1122
+      "ms": 1372
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 1554
+      "ms": 2152
     },
     {
       "id": "fed",
       "label": "美联储",
       "ok": true,
       "count": 20,
-      "ms": 989
+      "ms": 1171
     },
     {
       "id": "ecb",
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 1719
+      "ms": 1422
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 6913
+      "ms": 7028
     }
   ],
   "quotes": 75,
-  "added": 19,
+  "added": 9,
   "news": {
     "cap": 1800,
     "capped": false,
-    "candidates": 7659,
-    "kept": 7659,
+    "candidates": 7668,
+    "kept": 7668,
     "evicted": 0,
-    "deduped": 305,
+    "deduped": 315,
     "days": [
       {
         "day": "2026-12-02",
-        "incoming": 181,
-        "candidates": 220,
-        "kept": 220,
+        "incoming": 189,
+        "candidates": 229,
+        "kept": 229,
         "evicted": 0,
-        "deduped": 162,
-        "added": 19
+        "deduped": 180,
+        "added": 9
       },
       {
         "day": "2026-12-01",
-        "incoming": 125,
+        "incoming": 117,
         "candidates": 1377,
         "kept": 1377,
         "evicted": 0,
-        "deduped": 125,
+        "deduped": 117,
         "added": 0
       },
       {
