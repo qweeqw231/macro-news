@@ -179,15 +179,15 @@
   const MARKET_LABEL = {
     CN: 'A股', HK: '港股', US: '美股', JP: '日本', EU: '欧洲', UK: '英国', KR: '韩国',
     IN: '印度', VN: '越南',
-    CMDTY: '大宗商品', SGE: '上海金', FX: '外汇', ETF: '场内ETF',
+    CMDTY: '大宗商品', SGE: '上海金', CRYPTO: '数字货币', FX: '外汇', ETF: '场内ETF',
   };
 
   // 行情分组顺序（2.8.1 按实际关注顺序重排）：
-  //   A股 → 场内ETF → 港股 → 美股 → 欧洲 → 英国 → 大宗商品 → 上海金 → 外汇
+  //   A股 → 场内ETF → 港股 → 美股 → 欧洲 → 英国 → 大宗商品 → 上海金 → 数字货币 → 外汇
   //   → 日本 → 韩国 → 印度 → 越南
   // 不在此表里的市场排到最后：原先用 ORDER.indexOf 直接相减，未收录的市场得到 -1，
   // 会被静默顶到最前面（2.8.0 的印度 / 越南就是这样跑到 CN 上面的）。
-  const MARKET_ORDER = ['CN', 'ETF', 'HK', 'US', 'EU', 'UK', 'CMDTY', 'SGE', 'FX', 'JP', 'KR', 'IN', 'VN'];
+  const MARKET_ORDER = ['CN', 'ETF', 'HK', 'US', 'EU', 'UK', 'CMDTY', 'SGE', 'CRYPTO', 'FX', 'JP', 'KR', 'IN', 'VN'];
   const marketRank = (mk) => {
     const i = MARKET_ORDER.indexOf(mk);
     return i < 0 ? MARKET_ORDER.length : i;
@@ -212,6 +212,7 @@
     xau: '黄金 金价 gold',
     xag: '白银 银价 silver',
     brent: '原油 油价 布油 oil',
+    btc: '比特币 BTC BTCUSD BTCUSDT 大饼 加密货币 数字货币 crypto',
     sge_au9999: '黄金 金价 au9999',
     usdcny: '汇率 人民币 cny 离岸 cnh',
     usdcny_mid: '汇率 人民币 中间价 cny 央行',
@@ -247,7 +248,7 @@
     dji: 'DJI', ixic: 'IXIC', spx: 'SPX', sox: 'SOX', n225: 'N225',
     dax: 'DAX', cac40: 'CAC40', ukx: 'FTSE',
     sensex: 'SENSEX', vnindex: 'VNINDEX',
-    ndx: 'NDX', xau: 'XAU', xag: 'XAG', brent: 'BRENT',
+    ndx: 'NDX', xau: 'XAU', xag: 'XAG', brent: 'BRENT', btc: 'BTC',
     sge_au9999: 'AU9999', usdcny: 'USDCNH', usdcny_mid: 'CNY', dxy: 'DXY', cgb_1y: 'CGB1Y',
     eurcny: 'EURCNY', gbpcny: 'GBPCNY', jpycny: 'JPYCNY', krwcny: 'KRWCNY', audcny: 'AUDCNY',
     eurusd: 'EURUSD', gbpusd: 'GBPUSD', usdjpy: 'USDJPY', usdkrw: 'USDKRW',
@@ -306,6 +307,7 @@
       const info = QSx.sessionAt(market, now.getTime(), MARKET_CAL);
       if (info.known) return info.phase === 'open';
     }
+    if (market === 'CRYPTO') return true;               // 7×24：无休市，周末也算交易中
     const wd = now.getDay();
     const h = now.getHours() + now.getMinutes() / 60;
     if (wd === 0) return false;                          // 周日休市
@@ -361,6 +363,17 @@
   function fmtNum(v, d = 2) {
     if (v === null || v === undefined || isNaN(v)) return '—';
     return Number(v).toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  // 比特币卡片副行：按离岸人民币（usdcny）折算成人民币，只做展示，不参与涨跌与排序。
+  // 汇率缺失时整行不显示（不估算）；万元以上用「万」，避免六位数字把卡片撑破。
+  function subLineOf(q, quotes) {
+    if (q.key !== 'btc' || !(q.price > 0)) return '';
+    const rate = (quotes || []).find((x) => x.key === 'usdcny' && x.price > 0);
+    if (!rate) return '';
+    const cny = q.price * rate.price;
+    const txt = cny >= 10000 ? `${fmtNum(cny / 10000, 2)} 万` : fmtNum(cny, 0);
+    return `≈ ¥${txt}（按离岸 CNH 折算）`;
   }
 
   // 2.4.12：15s 轮询时原地更新，不整块 replaceChildren。
@@ -429,6 +442,15 @@
         tm.classList.toggle('state-local', local);
         tm.classList.toggle('state-warn', !ok && !local);
 
+        const subTxt = subLineOf(q, quotes);
+        const subEl = card.querySelector('.q-sub');
+        if (subTxt) {
+          if (!subEl) return false;
+          if (subEl.textContent !== subTxt) subEl.textContent = subTxt;
+        } else if (subEl) {
+          return false;                       // 结构变了（多了/少了副行）→ 整块重建
+        }
+
         const search = quoteSearchText(q);
         if (card.dataset.search !== search) card.dataset.search = search;
       }
@@ -493,6 +515,8 @@
             : (st.state === 'local' || st.state === 'closed' || st.state === 'holiday')
               ? 'state-local' : 'state-warn');
           card.appendChild(tm);
+          const subTxt = subLineOf(q, quotes);
+          if (subTxt) card.appendChild(el('div', 'q-sub', subTxt));
           grid.appendChild(card);
         });
         g.appendChild(grid);
@@ -700,14 +724,26 @@
     return true;
   }
 
-  // 交易时段内加快轮询，其余时间放慢
+  // 交易时段内加快轮询，其余时间放慢。
+  // 比特币是 7×24 的，不能算进 anyOpen()：否则夜间全站也每 15 秒轮询一次
+  // （≈5,760 次/天/标签页）。只在有「非 CRYPTO」市场开盘时用 15s；只剩 CRYPTO 时
+  // 降到 CRYPTO_POLL_SECONDS（默认 60s）。后台标签页一律不轮询。
   function startQuotePolling() {
     const anyOpen = () =>
-      (S.quotes || []).some((q) => isTrading(q.market));
+      (S.quotes || []).some((q) => q.market !== 'CRYPTO' && isTrading(q.market));
+    const cryptoOnly = () =>
+      (S.quotes || []).some((q) => q.market === 'CRYPTO');
+    let lastIdleAt = 0;
     setInterval(async () => {
+      if (document.hidden) return;
       if (anyOpen()) {
         await renderQuotes();
+        return;
       }
+      if (!cryptoOnly()) return;
+      if (Date.now() - lastIdleAt < (CFG.CRYPTO_POLL_SECONDS || 60) * 1000) return;
+      lastIdleAt = Date.now();
+      await renderQuotes();
     }, (CFG.POLL_SECONDS || 15) * 1000);
   }
 

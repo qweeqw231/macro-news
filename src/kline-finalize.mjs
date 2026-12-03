@@ -65,6 +65,11 @@ export function lastCompletedClose(market, nowMs = Date.now(), calendar = CAL) {
 export const NO_SESSION_CLOSE = {
   FX: { closeHm: FX_DAY_CUT_BJ_MINUTES, label: `24h 连续 · 北京 ${FX_DAY_CUT_BJ_HM} 切日 · D+1 ${FX_DAY_CUT_BJ_HM} 定稿` },
   CMDTY: { closeHm: 5 * 60, label: '24h 准连续 · 北京 05:00 收盘 · D+1 05:00 定稿' },
+  // CRYPTO（比特币）：7×24 无休市，日 K 按 **UTC 00:00 切日**（= 北京 08:00，与本站新闻日一致）。
+  //   D 日那根覆盖北京 D 日 08:00 → D+1 日 08:00，所以它在 D+1 08:00 定稿。
+  //   ⚠ CRYPTO 只在 assets/quote-status.js 的 CONTINUOUS_SESSIONS 里（不在 MARKET_SESSIONS），
+  //     所以这里不会被「交易所日线」分支抢走。
+  CRYPTO: { closeHm: 8 * 60, label: '7×24 连续 · UTC 00:00（北京 08:00）切日 · D+1 08:00 定稿' },
 };
 
 /**

@@ -170,6 +170,14 @@
       tail: 300, openWeekday: 1,
       note: '24h 准连续：周一 06:00 开盘 → 周六 05:00 收盘（05:00-06:00 日间休市）',
     },
+    // CRYPTO（比特币）：7×24 无休市，日切北京 08:00（= UTC 00:00，与本站新闻日一致）。
+    //   · always:true 让 sessionAt 跳过「周末 → 休市」分支；没有它，周六周日会显示休市。
+    //   · 不做 holiday 判断（没有节假日表），也不参与日 K 定稿：
+    //     定稿口径在 src/kline-finalize.mjs 的 NO_SESSION_CLOSE.CRYPTO。
+    CRYPTO: {
+      tz: 'Asia/Shanghai', windows: [[0, 1440]], always: true,
+      note: '7×24 连续：无休市，北京 08:00 切日（= UTC 00:00）',
+    },
   };
   var cfgFor = function (market) { return MARKET_SESSIONS[market] || CONTINUOUS_SESSIONS[market]; };
 
@@ -314,6 +322,7 @@
       base.holiday = true;
       return base;
     }
+    if (cfg.always) { base.phase = 'open'; return base; }
     if (p.wd === 0 || p.wd === 6) {
       // 上海金周五夜盘会跨到周六 02:30：周六凌晨仍算交易中，周日整日休市
       if (p.wd === 6 && cfg.tail && p.minutes < cfg.tail) { base.phase = 'open'; return base; }

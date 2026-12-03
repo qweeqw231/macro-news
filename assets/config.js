@@ -5,6 +5,7 @@
 // 无需任何服务器或代理；接口不可达时自动回退到 data/ 下采集器生成的快照。
 window.MACRO_CONFIG = {
   POLL_SECONDS: 15,       // 行情轮询间隔（仅在有市场处于交易时段时）
+  CRYPTO_POLL_SECONDS: 60, // 只剩 7×24 标的（比特币）时降频：全站没有其他市场开盘就按 60s 轮询
   REFRESH_SECONDS: 20,    // K线弹窗打开且处于交易时段时的自动刷新间隔
   DEFAULT_PERIOD: '1d',   // K线弹窗默认周期
 };

@@ -130,6 +130,15 @@
     // 布伦特原油：新浪外盘 OIL（ICE 布伦特连续，2587 根 / 2016 起）
     //   ⚠ 刻意不接东财 112.B00Y：实测两条线换月时基差跳到 6%（当月连续结算 vs 连续合约收盘）
     { key: 'brent',      sinaGlobal: 'OIL', market: 'CMDTY', name: '布伦特原油', klineNote: 'ICE 布伦特连续合约：与具体月份合约（如 12 月）存在约 4 美元基差，涨跌幅一致' },
+    // ---- 数字货币（CRYPTO）----
+    // 币安公开行情镜像 data-api.binance.vision：api.binance.com 在本机（大陆）不可达，
+    //   镜像实测 200/643ms 且 access-control-allow-origin:*，所以浏览器可直连拿实时价。
+    //   域名若被墙 → fetchQuotes 里静默降级，BTC 只剩 quotes.json 的 15 分钟快照（显示「本地快照」）。
+    // 口径：BTC/USDT 现货（不是 CME 期货 hf_BTC、也不是 IBIT ETF）；日 K 以 UTC 00:00 切日
+    //   = 北京 08:00，与本站新闻日完全一致，所以卡片涨跌幅取「上一根已收盘日 K 的 close」，
+    //   不取 /ticker/24hr 的 prevClosePrice（那是滚动 24 小时，实测与日 K 差 1.2 个百分点）。
+    { key: 'btc', binance: 'BTCUSDT', market: 'CRYPTO', name: '比特币',
+      klineNote: '币安现货 BTC/USDT，7×24 连续、无休市；日 K 以 UTC 00:00（北京 08:00）切日，与本站新闻日一致；日/周/月为币安原生周期（周线落在周一、月线落在 1 号），分钟为 1m/5m/15m/30m/1h' },
     // ---- 外汇（FX）----
     // 2.15.0 拆卡：usdcny 从「人民币中间价」改为「离岸人民币」——报价与 K 线同源（东财 133.USDCNH）。
     //   官方中间价单独一张卡（usdcny_mid）：中国货币网每个交易日 09:15 只发布当日一个值、没有历史，
@@ -456,11 +465,50 @@
     return out;
   }
 
+  // ---- 行情：币安公开镜像（BTC/USDT 现货）----
+  //   · api.binance.com 在本机（大陆）不可达，data-api.binance.vision 实测可用且开 CORS，
+  //     所以浏览器直连拿实时价；域名被墙时这里抛错，BTC 回落到 quotes.json 的 15 分钟快照。
+  //   · 涨跌幅取「上一根已收盘日 K 的 close」：/ticker/24hr 的 prevClosePrice 是滚动 24 小时，
+  //     2026-12-03 实测与日 K 差 1.2 个百分点，会让卡片和图对不上。
+  const BN_HOST = 'https://data-api.binance.vision';
+  async function fetchQuotesBN() {
+    const metas = META.filter((m) => m.binance);
+    if (!metas.length) throw new Error('无币安标的');
+    const out = [];
+    for (const meta of metas) {
+      const [tk, kl] = await Promise.all([
+        req(`${BN_HOST}/api/v3/ticker/24hr?symbol=${meta.binance}`, QUOTE_TX_BUDGET_MS),
+        req(`${BN_HOST}/api/v3/klines?symbol=${meta.binance}&interval=1d&limit=2`, QUOTE_TX_BUDGET_MS),
+      ]);
+      const price = num(tk.lastPrice);
+      if (!(price > 0)) continue;
+      const bars = Array.isArray(kl) ? kl : [];
+      const closed = bars.length >= 2 ? bars[bars.length - 2] : null;   // 上一根已收盘日 K
+      const today = bars.length ? bars[bars.length - 1] : null;         // 当前未完成日 K
+      const prevClose = closed ? num(closed[4]) : num(tk.prevClosePrice);
+      out.push({
+        key: meta.key, name: meta.name, market: meta.market,
+        price,
+        prevClose,
+        changePct: prevClose > 0 ? Math.round((price / prevClose - 1) * 10000) / 100 : num(tk.priceChangePercent),
+        open: today ? num(today[1]) : null,
+        high: today ? num(today[2]) : num(tk.highPrice),
+        low: today ? num(today[3]) : num(tk.lowPrice),
+        volume: num(tk.volume),
+        updatedAt: QS().fromEpoch ? QS().fromEpoch(Math.floor(Number(tk.closeTime) / 1000)) : null,
+        source: 'binance',
+      });
+    }
+    if (!out.length) throw new Error('币安返回空数据');
+    return out;
+  }
+
   async function fetchQuotes() {
     const API = window.MacroQuoteStatus;
     // 外盘 hf_* 与指数批次并行：东财批次成功时 runQuoteBudget 会直接返回、不再跑腾讯，
     // 所以外盘必须单独发一次（同一个主机，多一个请求）。
     const hfP = fetchQuotesHF().catch(() => []);
+    const bnP = fetchQuotesBN().catch(() => []);
     let base = [];
     if (API && API.runQuoteBudget) {
       try { base = await API.runQuoteBudget({ em: fetchQuotesEM, tx: fetchQuotesTX }); } catch (e) { base = []; }
@@ -479,7 +527,11 @@
         } catch (e) { /* 腾讯也失败 → 本地快照 */ }
       }
     }
-    const all = [...(base || []), ...(await hfP)];
+    const hf = await hfP;
+    // 主链路（东财/腾讯）全挂时不要把 BTC 当唯一活口：否则整页会从「本地快照」
+    // 误判成「实时」，其余卡片状态跟着乱。
+    const bn = (base && base.length) || hf.length ? await bnP : [];
+    const all = [...(base || []), ...hf, ...bn];
     if (all.length) return all;
     throw new Error('东财/腾讯报价均失败（预算 ' + QUOTE_TOTAL_BUDGET_MS + 'ms）');
   }
@@ -717,6 +769,46 @@
     return aggregateDaily(daily, period === '1w' ? 'week' : 'month');
   }
 
+  // ---- K线直连：币安（数字货币；与 src/sources.mjs 同一主机 data-api.binance.vision）----
+  //
+  // 为什么浏览器能直连：该镜像返回 Access-Control-Allow-Origin:*（2026-12-03 实测 200/643ms）；
+  //   api.binance.com 在本机（大陆）超时，作为第二主机兜底（境外网络可能反过来）。
+  // 口径与口径差异（与服务端 binanceKlines 完全一致）：
+  //   · 日/周/月：t = bar 开盘日期（UTC 00:00 = 北京 08:00 切日 ⇒ 与新闻日一致）；
+  //     周线落在周一、月线落在 1 号 —— 币安原生周/月线就是这样，不做「桶内最后一根」重标。
+  //   · 分钟：t = bar **结束**时刻（北京时间），与东财/新浪分钟同一约定（币安给的是开盘时刻）。
+  const BN_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com'];
+  const BN_KLT = { '1m': '1m', '5m': '5m', '15m': '15m', '30m': '30m', '60m': '1h', '1d': '1d', '1w': '1w', '1M': '1M' };
+  const BN_STEP_MIN = { '1m': 1, '5m': 5, '15m': 15, '30m': 30, '60m': 60 };
+
+  async function fetchKlineBinance(key, period, limit) {
+    const sym = (byKey.get(key) || {}).binance;
+    const iv = BN_KLT[period];
+    if (!sym || !iv) throw new Error('币安无该标的/周期');
+    // 币安单次硬上限 1,000 根 ⇒ 这里不翻页（和腾讯同一个处理）：
+    //   日K 超过 1,000 根的部分由 app.js 的「本地全量」第 2 波补，避免每开一次图就多打 3 个请求。
+    const n = Math.min(Math.max(+limit || 1000, 1), 1000);
+    let lastErr = null;
+    let rows = null;
+    for (const host of BN_HOSTS) {
+      try {
+        const j = await req(`${host}/api/v3/klines?symbol=${sym}&interval=${iv}&limit=${n}`, 8000);
+        if (Array.isArray(j) && j.length) { rows = j; break; }
+        lastErr = new Error(host + ' 返回空');
+      } catch (e) { lastErr = e; }
+    }
+    if (!rows) throw lastErr || new Error('币安返回空');
+    const step = BN_STEP_MIN[period] || 0;
+    const bars = rows.map((r) => {
+      const t = step
+        ? new Date(+r[0] + step * 60000 + 8 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ')
+        : new Date(+r[0]).toISOString().slice(0, 10);
+      return { t, o: +r[1], c: +r[4], h: +r[2], l: +r[3], v: +r[5] };
+    }).filter((b) => b.o > 0 && b.c > 0);
+    if (!bars.length) throw new Error('币安返回空');
+    return bars;
+  }
+
   // ---- K线备源：腾讯（仅日/周/月） ----
   async function fetchKlineTX(key, period, limit) {
     const code = TX_KLINE_CODE[key];
@@ -847,8 +939,12 @@
     // 否则东财更快会抢先用「同一条线但不同源」的日线顶掉新浪（口径虽近，仍应保持原源）。
     const meta = byKey.get(key);
     const isDaily = period === '1d' || period === '1w' || period === '1M' || period === '1y';
-    if (!(meta && meta.emMinuteOnly && isDaily)) {
+    const isCrypto = !!(meta && meta.binance);
+    if (!isCrypto && !(meta && meta.emMinuteOnly && isDaily)) {
       add('东财直连', () => fetchKlineEM(key, period, limit));
+    }
+    if (isCrypto) {
+      add('币安直连', () => fetchKlineBinance(key, period, limit));
     }
     if (SINA_CODE[key] && SINA_SCALE[period]) {
       add('新浪直连（全量历史）', () => fetchKlineSina(key, period));
@@ -870,7 +966,7 @@
     // 无法用固定系数换算。放进赛马会先画出 1000 根成交额、再被东财整张换成股
     // （或反过来），量能柱肉眼可见地跳变 ⇒ 港股不注册腾讯（分钟分时同理）。
     // 东财不可达时这里直接 reject，由 app.js 回退本地快照（同口径）或提示「暂无数据」。
-    if (!(meta && meta.market === 'HK')) {
+    if (!isCrypto && !(meta && meta.market === 'HK')) {
       add('腾讯兜底', () =>
         TX_PERIOD[period]
           ? fetchKlineTX(key, period, limit)

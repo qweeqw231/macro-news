@@ -135,6 +135,34 @@ test('FX / CMDTY 无时段市场也要能定稿（writePlan 不再直接 skip）
   assert.equal(writePlan('XX', Date.now(), {}).action, 'skip');
 });
 
+test('比特币 7×24：UTC 00:00（北京 08:00）切日，D+1 08:00 定稿', () => {
+  // 北京 12:18：D 日那根（北京 08:00 开盘）还在走 ⇒ 最后一根已收完的是前一日
+  assert.equal(lastClosedBarDate('CRYPTO', BJ('2026-11-06T12:18:00')), '2026-11-05');
+  // 北京 07:59：11-06 那根要到 11-07 08:00 才收完 ⇒ 已收完的仍是 11-05
+  assert.equal(lastClosedBarDate('CRYPTO', BJ('2026-11-07T07:59:00')), '2026-11-05');
+  assert.equal(lastClosedBarDate('CRYPTO', BJ('2026-11-07T08:01:00')), '2026-11-06');
+  // 文件里已有当天（仍在走）那根 ⇒ open
+  assert.equal(
+    writePlan('CRYPTO', BJ('2026-11-06T12:00:00'), { lastBar: '2026-11-06', generatedAt: '2026-11-06T04:00:00Z' }).action,
+    'open'
+  );
+  // 08:00 前连昨天那根都还没收完 ⇒ open，不能提前定稿
+  assert.equal(
+    writePlan('CRYPTO', BJ('2026-11-07T07:50:00'), { lastBar: '2026-11-06', generatedAt: '2026-11-06T23:00:00Z' }).action,
+    'open'
+  );
+  // 08:05 已切日，文件里 11-06 那根是收盘前写的 ⇒ 补定稿
+  assert.equal(
+    writePlan('CRYPTO', BJ('2026-11-07T08:05:00'), { lastBar: '2026-11-06', generatedAt: '2026-11-06T20:00:00Z' }).action,
+    'finalize'
+  );
+  // 收盘后已写过 ⇒ 幂等
+  assert.equal(
+    writePlan('CRYPTO', BJ('2026-11-07T08:05:00'), { lastBar: '2026-11-06', generatedAt: '2026-11-07T08:02:00Z' }).action,
+    'skip'
+  );
+});
+
 test('writePlan：盘中更新 / 收盘补定稿 / 已定稿幂等 / 收盘缓冲', () => {
   const now = BJ('2026-11-06T16:30:00');
   const base = { lastBar: '2026-11-06' };

@@ -92,6 +92,18 @@ export function validateQuote(q) {
   if (!q || q.price === null || q.price === undefined || !(q.price > 0)) {
     return `价格非法(${q && q.price})`;
   }
+  // 比特币（BTC/USDT 现货）单独一套阈值，必须放在通用 ±20% 之前：
+  //   · 价格区间 1k~50 万美元；
+  //   · 涨跌幅放宽到 ±40% —— BTC 历史上多次超过 ±20%（2020-03-12 约 −39%，2021-05-19 约 −30%），
+  //     用通用阈值会把这天的行情整条丢掉，卡片停在旧值上，且只有一行日志。
+  if (q.key === 'btc') {
+    if (q.price < 1000 || q.price > 500000) return `比特币超出区间(${q.price})`;
+    if (q.changePct !== null && q.changePct !== undefined &&
+        (q.changePct < -40 || q.changePct > 40)) {
+      return `比特币涨跌幅越界(${q.changePct}%)`;
+    }
+    return null;
+  }
   // 涨跌幅范围（指数/黄金）：−20% ~ +20%
   if (q.changePct !== null && q.changePct !== undefined) {
     if (q.changePct < -20 || q.changePct > 20) {
@@ -203,6 +215,87 @@ async function fetchXag() {
 /** §3.2c 布伦特原油（brent）—— 腾讯 hf_OIL（ICE 布伦特，美元/桶） */
 async function fetchBrent() {
   return fetchHfQuote('hf_OIL', 'brent', '布伦特原油', 'CMDTY');
+}
+
+// ============================================================================
+// §3.2d 比特币（btc）—— 币安公开行情镜像（BTC/USDT 现货）
+// ============================================================================
+// 为什么不由东财/腾讯/新浪当主源：
+//   · 东财没有 BTC 现货 secid（100.BTC / 120.BTC / 122.BTC / 133.BTCUSD 实测全空）；
+//   · 腾讯 hf_BTC 是 CME 期货（有 15:00 收盘与休市），口径不对；
+//   · 新浪 btc_btcbtcusd 是聚合指数：日 K 起点 2017-12-18、缺约 1,100 天，且浏览器直连 403。
+// 为什么用 data-api.binance.vision 而不是 api.binance.com：
+//   后者在本机（大陆）超时；前者 2026-12-03 实测 200/643ms，且带 CORS，浏览器与 Actions 都可用。
+// 涨跌幅口径：上一根**已收盘**日 K 的 close（UTC 00:00 = 北京 08:00 切日，与本站新闻日一致），
+//   不用 /ticker/24hr 的 prevClosePrice —— 那是滚动 24 小时，实测与日 K 差 1.2pct。
+const BN_HOST = 'https://data-api.binance.vision';
+
+async function fetchBtc() {
+  try {
+    const [tk, kl] = await Promise.all([
+      get(`${BN_HOST}/api/v3/ticker/24hr?symbol=BTCUSDT`, { json: true }),
+      get(`${BN_HOST}/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=2`, { json: true }),
+    ]);
+    const price = num(tk.lastPrice);
+    if (!(price > 0)) throw new Error('币安价格非法');
+    const bars = Array.isArray(kl) ? kl : [];
+    const closed = bars.length >= 2 ? bars[bars.length - 2] : null;
+    const today = bars.length ? bars[bars.length - 1] : null;
+    const prevClose = closed ? num(closed[4]) : null;
+    return {
+      key: 'btc',
+      name: '比特币',
+      market: 'CRYPTO',
+      price,
+      open: today ? num(today[1]) : null,
+      high: today ? num(today[2]) : null,
+      low: today ? num(today[3]) : null,
+      prevClose,
+      changePct: prevClose > 0 ? Math.round((price / prevClose - 1) * 10000) / 100 : null,
+      volume: num(tk.volume),
+      // closeTime 是币安服务端处理请求的时刻（滚动 24h 窗口右端），等价于「源时间」
+      updatedAt: isoCN(new Date(Number(tk.closeTime) || Date.now())),
+      note: '',
+    };
+  } catch (e) {
+    // 回退路径：本机可用但云端出口被墙、或币安临时故障时改走新浪（服务端可达）。
+    const q = await fetchBtcSina();
+    q.note = `币安不可达，回退新浪（${String((e && e.message) || e).slice(0, 60)}）`;
+    return q;
+  }
+}
+
+/** 比特币备源：新浪 btc_btcbtcusd（比特币美元指数），字段经 2026-12-03 实测。 */
+async function fetchBtcSina() {
+  const text = await get('https://hq.sinajs.cn/list=btc_btcbtcusd', {
+    gbk: true, headers: { Referer: 'https://finance.sina.com.cn/' },
+  });
+  const m = text.match(/="([^"]+)"/);
+  if (!m) throw new Error('新浪 btc_btcbtcusd 返回格式异常');
+  const f = m[1].split(',');
+  if (f.length < 12) throw new Error(`新浪 btc 字段不足(${f.length})`);
+  // 字段（实测）：0 时间 / 3 昨收 / 5 今开 / 6 最高 / 7 最低 / 8 最新 / 11 日期
+  const price = num(f[8]);
+  if (!(price > 0)) throw new Error('新浪 btc 价格非法');
+  const prevClose = num(f[3]);
+  const date = f[11];
+  return {
+    key: 'btc',
+    name: '比特币',
+    market: 'CRYPTO',
+    price,
+    open: num(f[5]),
+    high: num(f[6]),
+    low: num(f[7]),
+    prevClose,
+    changePct: prevClose > 0 ? Math.round((price / prevClose - 1) * 10000) / 100 : null,
+    // ⚠ 新浪这一支的「日」是北京自然日，与币安的 UTC 00:00 切日差 8 小时；
+    //   只做应急，note 已标明来源，不与币安序列混用。
+    updatedAt: /^\d{4}-\d{2}-\d{2}$/.test(date)
+      ? `${date}T${(f[0] || '00:00:00').slice(0, 8)}+08:00`
+      : isoCN(),
+    note: 'sina',
+  };
 }
 
 /**
@@ -538,6 +631,7 @@ export const PORTFOLIO_QUOTES = [
   { key: 'xau', label: '伦敦金', run: fetchXau },
   { key: 'xag', label: '伦敦银', run: fetchXag },
   { key: 'brent', label: '布伦特原油', run: fetchBrent },
+  { key: 'btc', label: '比特币', run: fetchBtc },
   { key: 'sge_au9999', label: '上海金Au99.99', run: fetchSgeAu9999 },
   { key: 'usdcny_mid', label: '人民币中间价', run: fetchUsdcnyMid },
   // 交叉盘：5 个 key 共用一次新浪请求（见 fetchFxRaw）

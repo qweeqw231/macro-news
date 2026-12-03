@@ -58,14 +58,20 @@ async function fetchRows() {
 function toBars(rows) {
   return rows
     .filter((r) => r.tradeDate && r.close != null)
-    .map((r) => ({
-      t: `${r.tradeDate.slice(0, 4)}-${r.tradeDate.slice(4, 6)}-${r.tradeDate.slice(6, 8)}`,
-      o: r.open,
-      h: r.high,
-      l: r.low,
-      c: r.close,
-      v: Math.round(Number(r.tradingVol) || 0),
-    }))
+    .map((r) => {
+      const o = Number(r.open);
+      const h = Number(r.high);
+      const l = Number(r.low);
+      const c = Number(r.close);
+      const t = `${r.tradeDate.slice(0, 4)}-${r.tradeDate.slice(4, 6)}-${r.tradeDate.slice(6, 8)}`;
+      const v = Math.round(Number(r.tradingVol) || 0);
+      // 2016-06-14 ~ 2018-06-18 这 466 个交易日，官网接口只回收盘价，开/高/低为 null。
+      // 仓库约定（2.18.0）：只有收盘的 bar 必须显式打 closeOnly（对象行 z:1），
+      // 否则 kline-close-only 的全库防回归会把它当成「未标记的坏 bar」。
+      // null 一律落成 0（与紧凑数组行同构），前端按 z 跳过影线/成交量。
+      if (o > 0 && h > 0 && l > 0) return { t, o, h, l, c, v };
+      return { t, o: 0, h: 0, l: 0, c, v, z: 1 };
+    })
     .sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
 }
 

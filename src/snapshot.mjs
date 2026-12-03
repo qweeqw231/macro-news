@@ -166,7 +166,7 @@ export function lastClosedBarDate(market, date, session) {
 // 实时价「已冻结在目标价」的容忍窗口（分钟）
 const FREEZE_TOLERANCE_MIN = 5;
 // 24 小时连续交易（没有交易所收盘价）的组合标的：快照里记的是采集时点报价
-const CONTINUOUS_24H = new Set(['xau', 'xag', 'brent', 'eurcny', 'gbpcny', 'jpycny', 'krwcny', 'audcny']);
+const CONTINUOUS_24H = new Set(['xau', 'xag', 'brent', 'btc', 'eurcny', 'gbpcny', 'jpycny', 'krwcny', 'audcny']);
 
 async function readJSON(file, fallback) {
   if (!existsSync(file)) return fallback;
@@ -199,6 +199,8 @@ function buildTargets() {
     ['xau', '伦敦金', 'CMDTY'],
     ['xag', '伦敦银', 'CMDTY'],
     ['brent', '布伦特原油', 'CMDTY'],
+    // 比特币：7×24 连续报价，日切北京 08:00（= UTC 00:00，与本站新闻日一致），无「上午盘/收盘」概念
+    ['btc', '比特币', 'CRYPTO'],
     ['sge_au9999', '上海金Au99.99', 'SGE'],
     ['usdcny_mid', '人民币中间价', 'FX'],
     // 2.15.0 交叉盘：24 小时连续报价，日频值只在当日有效（与 xau 同类）

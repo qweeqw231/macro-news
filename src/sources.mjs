@@ -689,6 +689,17 @@ export const PORTFOLIO_KLINE = [
     key: 'brent', name: '布伦特原油', market: 'CMDTY', secid: null, sina: null,
     tx: null, sinaGlobal: 'OIL', klineNote: '',
   },
+  {
+    // 比特币：币安 BTC/USDT 现货（与报价同主机 data-api.binance.vision）。
+    //   · 日/周/月 = 币安原生 1d/1w/1M（日线 2017-08-17 上市起，约 3,000 根）；
+    //     周/月线的 t 是**桶首日**（周一 / 1 号），与其它标的的「桶内最后一根」不同，
+    //     见 binanceKlines() 的注释 —— 同源同接口，不混聚合，避免两套口径拼接。
+    //   · 分钟 = 1m/5m/15m/30m/1h（本站 60m ↔ 币安 1h），t 按仓库约定取 bar 结束时刻（北京）。
+    //   · 定稿口径：UTC 00:00（北京 08:00）切日 ⇒ src/kline-finalize.mjs 的 NO_SESSION_CLOSE.CRYPTO。
+    key: 'btc', name: '比特币', market: 'CRYPTO', secid: null, sina: null, tx: null,
+    binance: 'BTCUSDT',
+    klineNote: '币安 BTC/USDT 现货（data-api.binance.vision）；日线 2017-08 起，UTC 00:00（北京 08:00）切日',
+  },
   // 2.15.0：usdcny 已移到 INDICES（报价与日/周/月 K 走东财 133.USDCNH；分钟新浪优先），这里不再重复登记 ——
   //   否则 collect 会把同一个标的抓两遍（日志里也会出现两条）。
   // 人民币交叉盘（2.15.0）：报价与日线都走**新浪外汇** fx_s*。
@@ -819,7 +830,7 @@ export function klineAvailable(key) {
   // sge_au9999 有东财 secid 也有上金所官网。
   const t = klineTarget(key);
   if (!t) return false;
-  return !!(t.secid || t.sina || t.tx || t.sinaGlobal || t.sinaFx || t.sge);
+  return !!(t.secid || t.sina || t.tx || t.sinaGlobal || t.sinaFx || t.sge || t.binance);
 }
 
 export const KLINE_PERIODS = ['1d', '1w', '1M', '1m', '5m', '15m', '30m', '60m'];
@@ -999,6 +1010,63 @@ async function sgeDaily(instid) {
   return fixOhlc(rows.map((r) => ({ t: r[0], o: +r[1], c: +r[2], l: +r[3], h: +r[4], v: 0 })));
 }
 
+// ── 比特币（BTC/USDT 现货）：币安公开行情镜像 ──
+//
+// 主机与 src/portfolio.mjs 的报价源同一个（data-api.binance.vision）：
+//   · api.binance.com 在本机（大陆）超时，镜像 200/643ms；
+//   · 该镜像返回 Access-Control-Allow-Origin: *，服务端与浏览器同一口径。
+// 周期映射：本站 60m ↔ 币安 1h；1w/1M 直接用币安原生周/月线（不拿日线聚合 ——
+//   币安单次上限 1,000 根，聚合出来的周线只有 ~143 根，而原生周线能回到 2017-08 上市）。
+//
+// ⚠ 时间口径两套，必须分开：
+//   · 日/周/月：t = 该 bar 的**开盘日期**（UTC 00:00 = 北京 08:00 切日，与新闻日一致）。
+//     这与仓库其它标的的「周/月 t = 桶内最后一根」略有差异，是币安原生周/月线的固有口径；
+//     周线 t 落在周一、月线 t 落在 1 号，画图无歧义，且不会与日线键混用。
+//   · 分钟：沿用仓库既有约定「t = bar 的**结束**时刻，北京时间」
+//     （币安给的是开盘时刻，这里加一个周期长度再格式化）。
+const BINANCE_HOST = 'https://data-api.binance.vision';
+const BN_KLT = { '1d': '1d', '1w': '1w', '1M': '1M', '1m': '1m', '5m': '5m', '15m': '15m', '30m': '30m', '60m': '1h' };
+const BN_INTERVAL_MS = { '1m': 60000, '5m': 300000, '15m': 900000, '30m': 1800000, '1h': 3600000 };
+
+/**
+ * 币安 K 线（/api/v3/klines）。
+ * 行格式：[openTime, o, h, l, c, v, closeTime, ...]
+ *
+ * ⚠ 币安单次硬上限 1,000 根，而本站的日 K 全量要 3,000+ 根（2017-08 上市）
+ *   ⇒ 超过 1,000 时按 endTime 向前翻页，行为上等价于其它源的 lmt=20000。
+ * @param {string} symbol  如 BTCUSDT
+ * @param {string} interval 币安周期（1m/5m/15m/30m/1h/1d/1w/1M）
+ * @param {number} limit   根数（最多 20000，与 collect 的 KLINE_NO_CAP 一致）
+ */
+export async function binanceKlines(symbol, interval, limit = 1000) {
+  const want = Math.max(1, Math.min(Number(limit) || 1000, 20000));
+  const rows = [];
+  let endTime = 0;
+  while (rows.length < want) {
+    const take = Math.min(1000, want - rows.length);
+    const url = `${BINANCE_HOST}/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${take}` +
+      (endTime ? `&endTime=${endTime}` : '');
+    const j = await get(url, { json: true, timeout: 15000 });
+    const batch = Array.isArray(j) ? j : [];
+    if (!batch.length) break;
+    rows.unshift(...batch);
+    // 回不满一页 ⇒ 已经到源侧最早一根
+    if (batch.length < take) break;
+    endTime = Number(batch[0][0]) - 1;
+  }
+  if (!rows.length) throw new Error('币安返回空');
+  const isDaily = interval === '1d' || interval === '1w' || interval === '1M';
+  const step = BN_INTERVAL_MS[interval] || 0;
+  return rows.map((r) => {
+    const openMs = Number(r[0]);
+    const t = isDaily
+      ? new Date(openMs).toISOString().slice(0, 10)
+      // 分钟：开盘时刻 + 一个周期 = 结束时刻，再转北京时间
+      : new Date(openMs + step + 8 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+    return { t, o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] };
+  }).filter((b) => b.o > 0 && b.c > 0);
+}
+
 /**
  * 该标的在指定周期上的候选取数源（**按优先级排序**）。
  *
@@ -1122,6 +1190,17 @@ function klineProviders(idx, period, limit) {
     },
   });
 
+  const pushBinance = () => P.push({
+    name: '币安',
+    run: async () => {
+      if (!idx.binance) throw new Error('币安无该标的');
+      const iv = BN_KLT[period];
+      if (!iv) throw new Error(`币安不支持周期 ${period}`);
+      return binanceKlines(idx.binance, iv, limit);
+    },
+  });
+
+  if (idx.binance) { pushBinance(); return P; }
   if (idx.sinaGlobal) {
     pushSinaGlobal();
     // xau 的东财 secid 只用于分钟：日/周/月继续由新浪外盘提供。

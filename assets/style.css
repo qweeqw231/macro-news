@@ -159,6 +159,11 @@ body { overflow-wrap: break-word; }
 .q-time.state-ok { color: var(--down); }
 .q-time.state-warn { color: var(--warm); }
 .q-time.state-local { color: var(--ink-faint); }
+/* 比特币卡片副行：离岸人民币折算（只展示，不参与涨跌） */
+.q-sub {
+  margin-top: 0.1rem; font-family: var(--sans); font-size: 0.62rem;
+  color: var(--ink-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 
 /* ---------- 宏观指标（2.36.0） ---------- */
 .macro-sub {

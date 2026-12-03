@@ -1,5 +1,41 @@
 # 更新日志
 
+## [3.5.0] - 2026-12-03
+
+### 新增：比特币实时行情与 K 线（第 78 个标的）
+
+- **报价口径**：币安 `BTC/USDT` 现货（`data-api.binance.vision`；`api.binance.com` 在本机超时）。
+  日切 **UTC 00:00 = 北京 08:00**（与本站新闻日一致），涨跌幅取**上一根已收盘日 K 的 close**；
+  不用 `/ticker/24hr` 的 `prevClosePrice`（那是滚动 24 小时，实测与日 K 差 1.2pct）。
+- **校验放宽**：`validateQuote` 对 `btc` 单独阈值（1k–50 万美元、±40%），
+  避免历史单日 −39%（2020-03-12）这类行情被整条丢掉。
+- **前端直连 + 降级**：本机实测镜像 200/643ms、`Access-Control-Allow-Origin: *` ⇒ 浏览器直连；
+  失败回落 `quotes.json` 的 15 分钟快照并显示「本地快照」。只剩加密标的在交易时轮询降到
+  **60 秒**（`CFG.CRYPTO_POLL_SECONDS`），`document.hidden` 时跳过；`isTrading('CRYPTO')` 恒真。
+- **CNH 副行**：卡片下加「≈ ¥xxx（按离岸 CNH 折算）」，用 `quotes.json` 的 `usdcny` 折算。
+- **K 线**：日/周/月 = 币安原生 `1d/1w/1M`（周线落周一、月线落 1 号），分钟 = `1m/5m/15m/30m/1h`
+  （本站 `60m` ↔ 币安 `1h`）；浏览器直连优先，服务端预生成 `data/kline/btc*.json` 与
+  `data/kline/min/btc_*.json` 作离线兜底。币安单次上限 1,000 根 ⇒ 服务端按 `endTime` 翻页，
+  日线取到 2017-08 上市（3,396 根）。
+- **定稿口径**：`src/kline-finalize.mjs` 新增 `NO_SESSION_CLOSE.CRYPTO`（北京 08:00 切日、
+  D+1 08:00 定稿）；盘中末根沿用每天 4 次（北京 02/08/14/20）的节流窗口，不放开到每小时。
+- **云端出口**：`check-host` 探测 6 个海外节点（bg/fr/id/is/pt 均 200，仅伊朗 451）；
+  服务端不可达时回退新浪 `btc_btcbtcusd`（实测价差 0.02%）。
+
+### 修复：中证指数 2016-06~2018-06 日线缺 closeOnly 标记
+
+`data/kline/divlv.json` 于 12-01 新增后，`kline-close-only` 测试失败。逐根核实结论：
+**数据不合规，测试预期正确** —— 中证指数官网对该区间 466 个交易日只回收盘价，生成器写成
+`o/h/l: null`，未按 2.18.0 约定打 `closeOnly`（对象行 `z:1`）。已在
+`scripts/update-divlv-daily.mjs` 的 `toBars()` 规范化（`o/h/l` 非全正 ⇒ `0` 且 `z:1`），
+重跑后 5,083 根、`z=466`、坏 bar 0。末根 2026-12-03 收盘 11,284.95 字段完整，不是「末根未定稿」问题。
+
+### 说明
+
+- 换 `assets/style.css` / `config.js` / `quote-status.js` / `market.js` / `app.js` /
+  `search-history.js` 的版本号（`?v=20261203b`）。
+- 全量测试 **528 / 528** 通过。
+
 ## [3.4.0] - 2026-11-28
 
 ### 修复：归档页六处交互缺陷（按体验审计结论全部修）

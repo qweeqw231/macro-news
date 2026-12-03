@@ -253,7 +253,7 @@ test('港股不接腾讯兜底：服务端与前端都要排除', () => {
   assert.match(src, /if \(!bars \|\| !bars\.length\) throw new Error\('返回空'\)/);
   assert.match(src, /throw new Error\(`K线不可得：\$\{errors\.join/);
   const market = read('assets/market.js');
-  assert.match(market, /if \(!\(meta && meta\.market === 'HK'\)\) \{[\s\S]*?add\('腾讯兜底'/,
+  assert.match(market, /if \(!isCrypto && !\(meta && meta\.market === 'HK'\)\) \{[\s\S]*?add\('腾讯兜底'/,
     '前端直连赛马仍对港股注册腾讯');
 });
 
