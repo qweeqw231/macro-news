@@ -6,43 +6,43 @@
     "consecutiveSkips": 0
   },
   "runner": "cloud",
-  "startedAt": "2026-12-03T05:08:10.983Z",
-  "durationMs": 19547,
+  "startedAt": "2026-12-03T05:23:03.900Z",
+  "durationMs": 17605,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 14050
+      "ms": 12220
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
       "ok": true,
       "count": 50,
-      "ms": 2460
+      "ms": 1232
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 1169
+      "ms": 1206
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 660
+      "ms": 644
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 1497
+      "ms": 1609
     },
     {
       "id": "fed",
@@ -56,42 +56,42 @@
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 2637
+      "ms": 1237
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 7128
+      "ms": 9508
     }
   ],
   "quotes": 75,
-  "added": 16,
+  "added": 19,
   "news": {
     "cap": 1800,
     "capped": false,
-    "candidates": 7832,
-    "kept": 7832,
+    "candidates": 7851,
+    "kept": 7851,
     "evicted": 0,
-    "deduped": 311,
+    "deduped": 309,
     "days": [
       {
         "day": "2026-12-03",
-        "incoming": 234,
-        "candidates": 315,
-        "kept": 315,
+        "incoming": 244,
+        "candidates": 334,
+        "kept": 334,
         "evicted": 0,
-        "deduped": 218,
-        "added": 16
+        "deduped": 225,
+        "added": 19
       },
       {
         "day": "2026-12-02",
-        "incoming": 77,
+        "incoming": 68,
         "candidates": 1362,
         "kept": 1362,
         "evicted": 0,
-        "deduped": 77,
+        "deduped": 68,
         "added": 0
       },
       {
