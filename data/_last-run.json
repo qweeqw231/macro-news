@@ -6,84 +6,84 @@
     "consecutiveSkips": 0
   },
   "runner": "cloud",
-  "startedAt": "2026-12-03T22:08:05.795Z",
-  "durationMs": 16622,
+  "startedAt": "2026-12-03T22:23:24.678Z",
+  "durationMs": 30952,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 7718
+      "ms": 7566
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
       "ok": true,
       "count": 50,
-      "ms": 1203
+      "ms": 1279
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 1565
+      "ms": 2568
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 831
+      "ms": 1789
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 1511
+      "ms": 3187
     },
     {
       "id": "fed",
       "label": "美联储",
       "ok": true,
       "count": 20,
-      "ms": 543
+      "ms": 1673
     },
     {
       "id": "ecb",
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 1172
+      "ms": 2121
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 4052
+      "ms": 8546
     }
   ],
-  "quotes": 57,
-  "added": 21,
+  "quotes": 75,
+  "added": 11,
   "news": {
     "cap": 1800,
     "capped": false,
-    "candidates": 7357,
-    "kept": 7357,
+    "candidates": 7367,
+    "kept": 7367,
     "evicted": 0,
-    "deduped": 263,
+    "deduped": 274,
     "days": [
       {
         "day": "2026-12-03",
         "incoming": 262,
-        "candidates": 1236,
-        "kept": 1236,
+        "candidates": 1246,
+        "kept": 1246,
         "evicted": 0,
-        "deduped": 241,
-        "added": 21
+        "deduped": 252,
+        "added": 11
       },
       {
         "day": "2026-12-02",
@@ -140,6 +140,5 @@
         "added": 0
       }
     ]
-  },
-  "quoteError": "18/66 失败：东财批量失败：HTTP 502"
+  }
 }
