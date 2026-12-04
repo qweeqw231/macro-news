@@ -46,7 +46,7 @@ test('2026-11-23：收盘定稿不算盘中轮，夜盘窗口必须放行（上�
 test('2026-12-04：在途 bar 不看 4 窗口，只保留 60 分钟间隔（上海金夜盘）', () => {
   // 20:19:36 写完 12-07 那根未来蜡烛；22:38 看板时实时价已到 799.98，日 K 还冻在 785
   const now = BJ('2026-12-04T22:38:00');
-  assert.equal(isLiveLastBar('SGE', '2026-12-07', now), true, '未来蜡烛（晚于已收盘日）= 在途');
+  assert.equal(isLiveLastBar('SGE', '2026-12-07', now), true, '夜盘未来蜡烛（晚于北京今天）= 在途');
   assert.equal(isLiveLastBar('SGE', '2026-12-04', now), false, '末根是已定稿的日盘那根');
   assert.equal(isLiveLastBar('SGE', '', now), false, '空文件不算在途');
   // 旧口径：22 点不在窗口 ⇒ 一直挡到次日 02:00（本次修复的对象）
@@ -58,8 +58,13 @@ test('2026-12-04：在途 bar 不看 4 窗口，只保留 60 分钟间隔（上�
   assert.equal(openRefreshAllowed(BJ('2026-12-04T21:19:36'), '2026-12-04T20:19:36+08:00', { live: true }), true, '整 60 分钟放行');
   // 在途 + 没有基线（老文件）：放行
   assert.equal(openRefreshAllowed(now, '', { live: true }), true);
-  // 日盘正在走的那根同日 bar 也算在途：14:00 窗口外同样放行
-  assert.equal(isLiveLastBar('SGE', '2026-12-04', BJ('2026-12-04T14:00:00')), true);
+  // 日盘正在走的那根（末根 == 今天）不算：那个时段本来就有 14 点窗口 + 收盘定稿
+  assert.equal(isLiveLastBar('SGE', '2026-12-04', BJ('2026-12-04T14:00:00')), false);
+  // 无交易时段的市场一律排除（它们是 24h 连续，末根常年「在途」，放开会退化成每小时重写）
+  for (const m of ['FX', 'CMDTY', 'CRYPTO']) {
+    assert.equal(isLiveLastBar(m, '2026-12-04', now), false, `${m} 不参与在途放行，仍按 4 窗口 + 5 小时`);
+    assert.equal(openRefreshAllowed(now, '2026-12-04T20:19:36+08:00', { live: isLiveLastBar(m, '2026-12-04', now) }), false, `${m} 22 点仍然跳过`);
+  }
 });
 
 test('分钟K 1 轮/小时：距上轮不足 50 分钟时跳过', () => {

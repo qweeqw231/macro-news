@@ -96,23 +96,28 @@ export const OPEN_REFRESH_MIN_GAP_MS = 5 * 3600 * 1000;
 /**
  * 「在途 bar」的最小间隔（2026-12-04）。
  *
- * 4 个固定窗口对**持续变化的那一根**不够用：上海金夜盘 20:00-02:30 只压到 20 点与 02 点两个
+ * 4 个固定窗口对**夜盘归属次日的那一根**不够用：上海金夜盘 20:00-02:30 只压到 20 点与 02 点两个
  * 窗口，20:19 写完那根未来蜡烛后到次日 02:00 之间没有放行点 ⇒ 整段夜盘冻在 785，
- * 而同期实时价已经走到 799（2026-12-04 22:38 实测）。在途 bar 每轮都在变，所以不再看窗口，
+ * 而同期实时价已经走到 799（2026-12-04 22:38 实测）。所以未来蜡烛不再看窗口，
  * 只保留 60 分钟最小间隔（一轮 kline-minute 的耗时上限，避免同一轮被连写两次）。
+ * ⚠ 只对 isLiveLastBar() 命中的品种生效（有交易时段 + 末根晚于今天），FX/CMDTY/CRYPTO 不受影响。
  */
 export const OPEN_REFRESH_LIVE_MIN_GAP_MS = 60 * 60 * 1000;
 
 /**
- * 末根是否「在途」：文件里已有比「最近一次日线收盘」更新的 bar。
- *   · 上海金夜盘写出的**下一交易日未来蜡烛**；
- *   · 正在交易中、尚未收盘的**当日 bar**。
- * 这类 bar 的数值每轮都在变（不是定稿值），用 4 固定窗口会把它冻在旧值上。
- * 收盘定稿后的末根不等于它 ⇒ 返回 false。
+ * 末根是否「在途」：**有交易时段**的市场，且文件里的末根被排到了北京日历今天之后。
+ *
+ * 目前只有上海金这类「夜盘归属下一交易日」的品种会命中：20:00-02:30 的夜盘写在 12-07
+ * 那根未来蜡烛上，20 点窗口写完到次日 02:00 之间没有任何窗口，等于整段夜盘冻在旧值。
+ *
+ * ⚠ 明确排除无交易时段的市场（FX / CMDTY / CRYPTO）：它们的末根常年都是「当天未走完」，
+ *   一旦放开就会退化成每小时重写（这 14 个文件合计 13.6 MB/轮），所以仍按 4 窗口 + 5 小时。
+ *   日盘正在走的那根（末根 == 今天）也不在这里：那个时段本来就有 14 点窗口 + 收盘定稿。
  */
-export function isLiveLastBar(market, lastBar, nowMs = Date.now(), calendar = CAL) {
-  const closed = lastClosedBarDate(market, nowMs, calendar);
-  return !!(lastBar && closed && String(lastBar) > closed);
+export function isLiveLastBar(market, lastBar, nowMs = Date.now()) {
+  if (!QS.MARKET_SESSIONS[market]) return false;
+  if (!lastBar) return false;
+  return String(lastBar) > bjNow(nowMs).date;
 }
 
 /**
