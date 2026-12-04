@@ -79,6 +79,9 @@ export const NO_SESSION_CLOSE = {
  * 重写，占 data/kline 对象体积的 57%。把**盘中更新**压到每天 4 轮后，末根最多滞后
  * 约 6 小时；而**收盘定稿**不受此窗口限制（仍在收盘后第一轮执行，最坏滞后约 1 小时），
  * 所以收盘价不会晚 6 小时。
+ *
+ * ⚠ 2026-12-04 修正：这套窗口只适用于「已定稿的末根」。当末根是在途 bar（夜盘未来蜡烛、
+ *   正在走的当日 bar）时，6 小时滞后等于把整段夜盘丢掉，改走 OPEN_REFRESH_LIVE_MIN_GAP_MS。
  */
 export const OPEN_REFRESH_BJ_HOURS = [2, 8, 14, 20];
 
@@ -91,14 +94,40 @@ export function inOpenRefreshWindow(nowMs = Date.now()) {
 export const OPEN_REFRESH_MIN_GAP_MS = 5 * 3600 * 1000;
 
 /**
- * 盘中更新是否放行：既要在 4 个窗口内，又要距上次写入 ≥5 小时。
- * 收盘定稿不走这里（不受窗口与间隔限制）。
+ * 「在途 bar」的最小间隔（2026-12-04）。
+ *
+ * 4 个固定窗口对**持续变化的那一根**不够用：上海金夜盘 20:00-02:30 只压到 20 点与 02 点两个
+ * 窗口，20:19 写完那根未来蜡烛后到次日 02:00 之间没有放行点 ⇒ 整段夜盘冻在 785，
+ * 而同期实时价已经走到 799（2026-12-04 22:38 实测）。在途 bar 每轮都在变，所以不再看窗口，
+ * 只保留 60 分钟最小间隔（一轮 kline-minute 的耗时上限，避免同一轮被连写两次）。
  */
-export function openRefreshAllowed(nowMs, generatedAt) {
-  if (!inOpenRefreshWindow(nowMs)) return false;
+export const OPEN_REFRESH_LIVE_MIN_GAP_MS = 60 * 60 * 1000;
+
+/**
+ * 末根是否「在途」：文件里已有比「最近一次日线收盘」更新的 bar。
+ *   · 上海金夜盘写出的**下一交易日未来蜡烛**；
+ *   · 正在交易中、尚未收盘的**当日 bar**。
+ * 这类 bar 的数值每轮都在变（不是定稿值），用 4 固定窗口会把它冻在旧值上。
+ * 收盘定稿后的末根不等于它 ⇒ 返回 false。
+ */
+export function isLiveLastBar(market, lastBar, nowMs = Date.now(), calendar = CAL) {
+  const closed = lastClosedBarDate(market, nowMs, calendar);
+  return !!(lastBar && closed && String(lastBar) > closed);
+}
+
+/**
+ * 盘中更新是否放行：
+ *   · 在途 bar（isLiveLastBar）：**不受 4 窗口约束**，只要求距上次盘中写入 ≥60 分钟；
+ *   · 其它：仍要在 4 个窗口内，且距上次盘中写入 ≥5 小时（2026-11-22 的写盘体积取舍）。
+ * 收盘定稿不走这里（不受窗口与间隔限制）。
+ * @param {{live?:boolean}} opts live = 末根是否在途（由 isLiveLastBar 判定）
+ */
+export function openRefreshAllowed(nowMs, generatedAt, opts = {}) {
   const t = Date.parse(generatedAt || '');
-  if (Number.isFinite(t) && nowMs - t < OPEN_REFRESH_MIN_GAP_MS) return false;
-  return true;
+  const gap = Number.isFinite(t) ? Number(nowMs) - t : Infinity;
+  if (opts && opts.live) return gap >= OPEN_REFRESH_LIVE_MIN_GAP_MS;
+  if (!inOpenRefreshWindow(nowMs)) return false;
+  return gap >= OPEN_REFRESH_MIN_GAP_MS;
 }
 
 /**

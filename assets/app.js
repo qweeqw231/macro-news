@@ -3789,6 +3789,16 @@
     const d = new Date(t + 8 * 3600 * 1000);
     return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
   };
+  // 「距现在多久」：只表达数据时点与此刻的差，不参与新鲜度判定；时钟超前（负数）不显示。
+  function lagText(v) {
+    const t = typeof v === 'number' ? v : Date.parse(v || '');
+    if (!Number.isFinite(t)) return '';
+    const min = Math.floor((Date.now() - t) / 60000);
+    if (min < 1) return '';
+    if (min < 60) return ` · 已滞后 ${min} 分钟`;
+    const h = Math.floor(min / 60), m = min % 60;
+    return ` · 已滞后 ${h} 小时${m ? ` ${m} 分` : ''}`;
+  }
   function clearKlineLast() {
     const box = $('#kmLast');
     if (!box) return;
@@ -3816,18 +3826,22 @@
     }) : null;
     const live = !!(mk && mk.partial);          // 在途·未定稿
     const closed = !!(mk && mk.closed);         // 已定稿的收盘根
-    // 「这一根的取数时点」：本地文件 = 文件写入时刻；直连 = 本轮取数时刻
-    const snapAt = bars.__generatedAt ? bjHm(bars.__generatedAt) : bjHm(fetchedAt || Date.now());
+    // 「这一根的取数时点」：本地文件 = 文件写入时刻；直连 = 本轮取数时刻。
+    // ⚠ generatedAt 是**文件写入**时刻，不等于 bar 的行情时点：全量重写（04:47 的日/周/月）
+    //   会把它刷成当下，内容却可能还是上一交易日收盘 ⇒ 只有「在途」分支敢把它当快照，
+    //   并且必须同时给出「已滞后多久」；其余分支一律称「文件写入」，避免旧内容被标成新时刻。
+    const dataAtMs = bars.__generatedAt ? Date.parse(bars.__generatedAt) : Number(fetchedAt || Date.now());
+    const snapAt = bjHm(Number.isFinite(dataAtMs) ? dataAtMs : Date.now());
     const written = bars.__generatedAt ? bjHm(bars.__generatedAt) : '';
     let state;
     if (live) {
-      state = `末根 ${tLast} · 在途·未定稿（快照 ${snapAt}，不是收盘价）`;
+      state = `末根 ${tLast} · 在途·未定稿（快照 ${snapAt}${lagText(dataAtMs)}，不是收盘价）`;
     } else if (closed) {
-      state = `末根 ${tLast} · 收盘（日线）${written ? '· 数据写入 ' + written : ''}`;
+      state = `末根 ${tLast} · 收盘（日线）${written ? '· 文件写入 ' + written : ''}`;
     } else if (CNY_CROSS_KEYS.includes(key)) {
       state = `末根 ${tLast} = 上一交易日收盘（新浪只发布已收盘的日 K，当日那根要等次日 06:00 切日后才出现）`;
     } else {
-      state = `末根 ${tLast} · 收盘${written ? '（快照 ' + written + '）' : ''}，源端尚无更新的 bar`;
+      state = `末根 ${tLast} · 收盘${written ? '（文件写入 ' + written + '）' : ''}，源端尚无更新的 bar`;
     }
 
     const rows = [];

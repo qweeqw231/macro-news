@@ -7,6 +7,8 @@
 //   并且从周日晚 / 周一日盘开始会持续变化。每天只刷一次的话，页面上那根 bar 会停在旧值。
 //   这个脚本**盘中每天只动 4 轮**（北京 02/08/14/20），且只 upsert 最后一根（按 t 合并），
 //   不做全历史重写；收盘定稿仍在收盘后第一轮执行。
+//   ⚠ 2026-12-04：末根是在途 bar（夜盘未来蜡烛 / 正在走的当日 bar）时不再看这 4 个窗口，
+//   只保留 60 分钟最小间隔 —— 上海金夜盘 20:19 写完到次日 02:00 之间无放行点会冻 6 小时。
 //
 // 用法：node scripts/update-kline-last.mjs [--dry-run]
 // 只处理「当前处于交易时段」的品种（CN/HK/JP/KR/EU/UK/US/SGE），其余跳过。
@@ -22,7 +24,7 @@ import { upsertBars, markCloseOnlyBars, hkVolumeScaleVerdict } from '../src/klin
 import { withKlineLock, lockSkipText } from '../src/kline-lock.mjs';
 import {
   writePlan, barDate, CAL, NO_SESSION_CLOSE, openRefreshAllowed, openRefreshBaseline,
-  inOpenRefreshWindow,
+  inOpenRefreshWindow, isLiveLastBar,
 } from '../src/kline-finalize.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -84,13 +86,18 @@ async function main() {
     // 2026-11-22：盘中更新压到每天 4 轮（北京 02/08/14/20）。
     //   · 窗口外只放行 finalize —— 收盘定稿仍在收盘后第一轮执行（最坏滞后约 1 小时）；
     //   · 同一窗口内 :02 与 :17 两次触发，用 5 小时节流挡住第二次，避免当天写出 8 版。
+    // 2026-12-04：末根在途（未来蜡烛 / 正在走的当日 bar）时不再看窗口，只保留 60 分钟间隔。
+    //   上海金夜盘 20:19 写完那根未来蜡烛后，下一个窗口是次日 02:00 ⇒ 整段夜盘冻结。
     if (plan.action === 'open') {
       // 基线只认「上一次盘中轮」，不认收盘定稿：定稿发生在两窗之间（上海金 15:30 收盘 →
       // 16:18 写入），若拿它当基线，紧邻的 20 点窗口会被误判成「刚写过」。
-      if (!openRefreshAllowed(nowMs, openRefreshBaseline(state))) {
+      const live = isLiveLastBar(market, state.lastBar, nowMs);
+      if (!openRefreshAllowed(nowMs, openRefreshBaseline(state), { live })) {
         throttled++;
         console.log(
-          `  ⏸ ${key}：盘中更新跳过（${inOpenRefreshWindow(nowMs) ? '距上次写入不足 5 小时' : '不在北京 02/08/14/20 窗口'}）`
+          `  ⏸ ${key}：盘中更新跳过（${live
+            ? '在途 bar，距上次写入不足 60 分钟'
+            : (inOpenRefreshWindow(nowMs) ? '距上次写入不足 5 小时' : '不在北京 02/08/14/20 窗口')}）`
         );
         continue;
       }

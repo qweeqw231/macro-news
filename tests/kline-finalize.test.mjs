@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   lastClosedBarDate, dropUnclosedBars, writePlan, inOpenRefreshWindow, openRefreshAllowed,
-  openRefreshBaseline, minuteRoundDue,
+  openRefreshBaseline, minuteRoundDue, isLiveLastBar,
 } from '../src/kline-finalize.mjs';
 
 const BJ = (s) => Date.parse(s + '+08:00');
@@ -41,6 +41,25 @@ test('2026-11-23：收盘定稿不算盘中轮，夜盘窗口必须放行（上�
   assert.equal(openRefreshBaseline({}), '');
   // 同一窗口内第二次触发（29 分钟）仍然挡住
   assert.equal(openRefreshAllowed(BJ('2026-11-23T20:47:00'), '2026-11-23T20:18:00+08:00'), false);
+});
+
+test('2026-12-04：在途 bar 不看 4 窗口，只保留 60 分钟间隔（上海金夜盘）', () => {
+  // 20:19:36 写完 12-07 那根未来蜡烛；22:38 看板时实时价已到 799.98，日 K 还冻在 785
+  const now = BJ('2026-12-04T22:38:00');
+  assert.equal(isLiveLastBar('SGE', '2026-12-07', now), true, '未来蜡烛（晚于已收盘日）= 在途');
+  assert.equal(isLiveLastBar('SGE', '2026-12-04', now), false, '末根是已定稿的日盘那根');
+  assert.equal(isLiveLastBar('SGE', '', now), false, '空文件不算在途');
+  // 旧口径：22 点不在窗口 ⇒ 一直挡到次日 02:00（本次修复的对象）
+  assert.equal(openRefreshAllowed(now, '2026-12-04T20:19:36+08:00'), false);
+  assert.equal(openRefreshAllowed(now, '2026-12-04T20:19:36+08:00', { live: true }), true, '滞后 2 小时 19 分 → 放行');
+  // 60 分钟内的连写仍要挡（同一轮 :02/:17/:47 不许写两版）
+  assert.equal(openRefreshAllowed(BJ('2026-12-04T20:47:00'), '2026-12-04T20:19:36+08:00', { live: true }), false);
+  assert.equal(openRefreshAllowed(BJ('2026-12-04T21:19:00'), '2026-12-04T20:19:36+08:00', { live: true }), false);
+  assert.equal(openRefreshAllowed(BJ('2026-12-04T21:19:36'), '2026-12-04T20:19:36+08:00', { live: true }), true, '整 60 分钟放行');
+  // 在途 + 没有基线（老文件）：放行
+  assert.equal(openRefreshAllowed(now, '', { live: true }), true);
+  // 日盘正在走的那根同日 bar 也算在途：14:00 窗口外同样放行
+  assert.equal(isLiveLastBar('SGE', '2026-12-04', BJ('2026-12-04T14:00:00')), true);
 });
 
 test('分钟K 1 轮/小时：距上轮不足 50 分钟时跳过', () => {
