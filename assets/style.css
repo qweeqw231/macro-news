@@ -580,17 +580,21 @@ td.num, .num { text-align: right; font-variant-numeric: tabular-nums; white-spac
 .ft-state.mute { color: var(--ink-mute); }
 
 /* 页脚：仓库入口 + 免责声明。
-   整块居中，但长段落必须左对齐 + 限宽（居中的多行中文很难读）。 */
+   ⚠ 选择器必须带 .ft 前缀：`.ft p` 是 (0,1,1)，单是 `.ft-disc` 只有 (0,1,0)，
+   `margin: … auto` 会被 `.ft p` 整条覆盖 ⇒ auto 边距失效、整块贴左（3.6.0 线上表现）。
+   ⚠ 对齐随宽度切换：宽屏把这些短行居中，与页脚其余行同一节奏；
+   窄屏一条注脚会被拆成多行，居中会让每行参差不齐 ⇒ 左对齐。
+   两端都不撑满整行：宽屏限宽 46rem，读起来才不累。 */
 .ft a {
   color: var(--accent); text-decoration: none;
   border-bottom: 1px solid var(--accent-soft);
 }
 .ft a:hover { border-bottom-color: var(--accent); }
-.ft-repo { margin-top: 0.9rem; }
-.ft-disc {
+.ft .ft-repo { max-width: 46rem; margin: 0.9rem auto 0; }
+.ft .ft-disc {
   max-width: 46rem; margin: 0.55rem auto 0;
-  text-align: left; font-size: 0.78rem; line-height: 1.7;
-  color: var(--ink-faint);
+  font-size: 0.78rem; line-height: 1.7; color: var(--ink-faint);
+  text-align: center;
 }
 .ft-disc strong { color: var(--ink-mute); font-weight: 600; }
 .ft-disc em { font-style: normal; color: var(--ink-mute); }
@@ -606,6 +610,9 @@ td.num, .num { text-align: right; font-variant-numeric: tabular-nums; white-spac
 @media (max-width: 640px) {
   body { font-size: 1.0625rem; }
   .page { padding: 1.25rem 1rem 2.5rem; }
+
+  /* 窄屏的免责声明改回左对齐：注脚在这里会折成 5~6 行，居中会让每行都参差 */
+  .ft .ft-disc { text-align: left; }
 
   /* 手机：顶部只留 logo，导航改为常驻底部栏（不需要点开才看得见） */
   .hd { padding-top: env(safe-area-inset-top); }
