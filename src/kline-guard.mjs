@@ -52,6 +52,39 @@ export function markCloseOnly(b) {
 }
 
 /**
+ * bar 对象的规范键序：写盘顺序与 `changed` 比对口径都以它为准。
+ * 数组行（老格式 [t,o,c,h,l,v,z]）原样保留，不受影响。
+ */
+export const BAR_KEY_ORDER = ['t', 'o', 'c', 'h', 'l', 'v', 'z'];
+
+/**
+ * 按固定键序重建 bar 列表（未知键排在规范键之后，不丢字段）。
+ *
+ * 2026-12-04 实测事故：上海金切到上金所官网兜底时，源端把 h/l 两个字段的顺序对调，
+ * 数值完全一致；而写盘前的 `changed` 是 `JSON.stringify(bars)` 全量比对 ⇒ 键序差异
+ * 被判成「有更新」，于是写盘并把 generatedAt / openRefreshedAt 刷成当下，
+ * 末根却一根没动（前端随即显示「快照 23:10 · 已滞后 X 分钟」，其实是 20:19 的旧值）。
+ * 比对前统一规范化即可：键序、数字文本格式都不再算更新。
+ */
+export function canonicalBars(bars) {
+  return (Array.isArray(bars) ? bars : []).map((b) => {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return b;
+    const out = {};
+    for (const k of BAR_KEY_ORDER) if (k in b) out[k] = b[k];
+    for (const k of Object.keys(b)) if (!(k in out)) out[k] = b[k];
+    return out;
+  });
+}
+
+/**
+ * 规范化后比对是否**真的**有内容变化（键序/字段顺序不算）。
+ * 写盘路径必须用它：返回 false 时既不写盘，也不刷新 generatedAt / openRefreshedAt。
+ */
+export function barsChanged(oldBars, newBars) {
+  return JSON.stringify(canonicalBars(newBars)) !== JSON.stringify(canonicalBars(oldBars));
+}
+
+/**
  * 写库前统一打标：把「o=h=l=0 且只有收盘」的 bar 显式标记。
  * 写库路径必须调它 —— 不允许这类 bar 静默当正常 bar 进库（防回归）。
  * @returns {{bars: Array, count: number}} count = 标记/命中的 closeOnly 根数

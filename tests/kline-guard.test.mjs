@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decideBars, mergeBars, barTime, barVolume, upsertBars, hkVolumeScaleVerdict } from '../src/kline-guard.mjs';
+import { decideBars, mergeBars, barTime, barVolume, upsertBars, hkVolumeScaleVerdict, canonicalBars, barsChanged } from '../src/kline-guard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -186,7 +186,7 @@ test('写 K 线的脚本都接入共享守卫', () => {
 
 test('只刷新最后一根的脚本也必须经过守卫（2.4.11 漏网点）', () => {
   const src = read('scripts/update-kline-last.mjs');
-  assert.match(src, /import \{ upsertBars, markCloseOnlyBars, hkVolumeScaleVerdict \} from '\.\.\/src\/kline-guard\.mjs'/);
+  assert.match(src, /import \{\s*upsertBars, markCloseOnlyBars, hkVolumeScaleVerdict, canonicalBars, barsChanged,\s*\} from '\.\.\/src\/kline-guard\.mjs'/);
   assert.match(src, /markCloseOnlyBars\(upsertBars\(old\.bars, latest\)\)/);
   // 2.35.0：港股写盘前必须有量级自检，且拒绝时要打日志
   assert.match(src, /hkVolumeScaleVerdict\(old\.bars, latest\)/);
@@ -307,4 +307,39 @@ test('中段真实不一致 / 真短序列仍然拒绝（守卫没有被拆掉�
   const d2 = decideBars(old, tiny);
   assert.equal(d2.action, 'reject');
   assert.equal(d2.reason, 'shorter-too-partial');
+});
+
+// 3.7.5：同值不同键序不算更新 —— 否则换源（东财 ↔ 上金所官网）会把纯格式差异
+//   判成「有更新」，写盘并刷新 generatedAt / openRefreshedAt，末根却一根没动。
+test('canonicalBars：固定键序、保留未知键、数组行原样', () => {
+  const same = { t: '2026-12-07', o: 786.5, c: 785, l: 785, h: 786.5, v: 36 }; // 上金所兜底的 h/l 顺序
+  const norm = canonicalBars([same])[0];
+  assert.deepEqual(Object.keys(norm), ['t', 'o', 'c', 'h', 'l', 'v']);
+  assert.deepEqual(norm, { t: '2026-12-07', o: 786.5, c: 785, h: 786.5, l: 785, v: 36 });
+  // 未知键不能丢，且排在规范键之后
+  const extra = canonicalBars([{ v: 1, t: '2026-12-07', w: 9 }])[0];
+  assert.deepEqual(Object.keys(extra), ['t', 'v', 'w']);
+  // 老数组行（[t,o,c,h,l,v,z]）不动
+  const row = ['2026-12-07', 786.5, 785, 786.5, 785, 36];
+  assert.equal(canonicalBars([row])[0], row);
+});
+
+test('barsChanged：同值不同键序 = 没更新（不写盘、基线不动）', () => {
+  const onDisk = [{ t: '2026-12-07', o: 786.5, c: 785, h: 786.5, l: 785, v: 36 }];
+  const fromFallback = [{ t: '2026-12-07', o: 786.5, c: 785, l: 785, h: 786.5, v: 36 }];
+  assert.equal(barsChanged(onDisk, fromFallback), false, '键序差异不算更新');
+  assert.equal(barsChanged(onDisk, canonicalBars(fromFallback)), false, '规范化后仍然不算');
+  // 数值真的变了（夜盘推进 785 → 797.5）必须算更新
+  assert.equal(barsChanged(onDisk, [{ t: '2026-12-07', o: 786.5, c: 797.5, h: 799, l: 785, v: 812 }]), true);
+  assert.equal(barsChanged(onDisk, [...onDisk, obj('2026-12-08')]), true, '多一根也算更新');
+  assert.equal(barsChanged([], []), false);
+});
+
+test('写盘路径：changed 用 barsChanged，且早于 openRefreshedAt / generatedAt 赋值', () => {
+  const src = read('scripts/update-kline-last.mjs');
+  assert.match(src, /const bars = canonicalBars\(markCloseOnlyBars\(upsertBars\(old\.bars, latest\)\)\.bars\)/);
+  const iCheck = src.indexOf('if (!barsChanged(old.bars, bars)) return { changed: false }');
+  assert.ok(iCheck > 0, '必须用规范化的 barsChanged 判更新');
+  assert.ok(src.indexOf('doc.openRefreshedAt = doc.generatedAt') > iCheck, '基线赋值必须在早退之后');
+  assert.ok(src.indexOf('generatedAt: new Date().toISOString()') > iCheck, '写入时刻也必须在早退之后');
 });

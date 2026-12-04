@@ -20,7 +20,9 @@ import { fileURLToPath } from 'node:url';
 import {
   INDICES, PORTFOLIO_KLINE, fetchKline, klineAvailable, klineTarget, getKlineSource,
 } from '../src/sources.mjs';
-import { upsertBars, markCloseOnlyBars, hkVolumeScaleVerdict } from '../src/kline-guard.mjs';
+import {
+  upsertBars, markCloseOnlyBars, hkVolumeScaleVerdict, canonicalBars, barsChanged,
+} from '../src/kline-guard.mjs';
 import { withKlineLock, lockSkipText } from '../src/kline-lock.mjs';
 import {
   writePlan, barDate, CAL, NO_SESSION_CLOSE, openRefreshAllowed, openRefreshBaseline,
@@ -134,9 +136,11 @@ async function main() {
         //   上金所官网兜底没有 volume（全部 0），以前这里用 Map 直接覆盖，
         //   一次 SGE 源切换就把最近 5 根的东财成交量抹成 0（2026-11-04 14:28 UTC 实测）。
         // 2.18.0：o=h=l=0 且只有收盘的 bar 必须显式标记（写库路径统一打标）
-        const bars = markCloseOnlyBars(upsertBars(old.bars, latest)).bars;
-        const changed = JSON.stringify(bars) !== JSON.stringify(old.bars || []);
-        if (!changed) return { changed: false };
+        // 2026-12-04：先按固定键序规范化再比对 changed。换源（东财 ↔ 上金所官网）会把 h/l
+        //   等字段顺序对调而数值不变，旧的全量 stringify 比对会把这种纯格式差异判成「有更新」
+        //   ⇒ 写盘、把 generatedAt / openRefreshedAt 刷成当下，末根却一根没动（实测 23:10 那轮）。
+        const bars = canonicalBars(markCloseOnlyBars(upsertBars(old.bars, latest)).bars);
+        if (!barsChanged(old.bars, bars)) return { changed: false };
 
         const doc = {
           ...old,
