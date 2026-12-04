@@ -579,6 +579,22 @@ td.num, .num { text-align: right; font-variant-numeric: tabular-nums; white-spac
 .ft-state.bad { color: var(--up); }
 .ft-state.mute { color: var(--ink-mute); }
 
+/* 页脚：仓库入口 + 免责声明。
+   整块居中，但长段落必须左对齐 + 限宽（居中的多行中文很难读）。 */
+.ft a {
+  color: var(--accent); text-decoration: none;
+  border-bottom: 1px solid var(--accent-soft);
+}
+.ft a:hover { border-bottom-color: var(--accent); }
+.ft-repo { margin-top: 0.9rem; }
+.ft-disc {
+  max-width: 46rem; margin: 0.55rem auto 0;
+  text-align: left; font-size: 0.78rem; line-height: 1.7;
+  color: var(--ink-faint);
+}
+.ft-disc strong { color: var(--ink-mute); font-weight: 600; }
+.ft-disc em { font-style: normal; color: var(--ink-mute); }
+
 /* ============================================================
    响应式
    ============================================================ */
