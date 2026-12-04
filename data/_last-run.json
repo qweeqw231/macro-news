@@ -6,93 +6,93 @@
     "consecutiveSkips": 0
   },
   "runner": "cloud",
-  "startedAt": "2026-12-04T00:08:15.610Z",
-  "durationMs": 37525,
+  "startedAt": "2026-12-04T00:23:14.228Z",
+  "durationMs": 22296,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 33637
+      "ms": 17462
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
       "ok": true,
       "count": 50,
-      "ms": 1030
+      "ms": 1237
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 839
+      "ms": 1389
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 937
+      "ms": 871
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 1706
+      "ms": 1582
     },
     {
       "id": "fed",
       "label": "美联储",
       "ok": true,
       "count": 20,
-      "ms": 823
+      "ms": 873
     },
     {
       "id": "ecb",
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 1426
+      "ms": 1127
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 5446
+      "ms": 5938
     }
   ],
   "quotes": 75,
-  "added": 15,
+  "added": 5,
   "news": {
     "cap": 1800,
     "capped": false,
-    "candidates": 7453,
-    "kept": 7453,
+    "candidates": 7458,
+    "kept": 7458,
     "evicted": 0,
-    "deduped": 267,
+    "deduped": 275,
     "days": [
       {
         "day": "2026-12-04",
-        "incoming": 8,
-        "candidates": 8,
-        "kept": 8,
+        "incoming": 13,
+        "candidates": 13,
+        "kept": 13,
         "evicted": 0,
-        "deduped": 0,
-        "added": 8
+        "deduped": 8,
+        "added": 5
       },
       {
         "day": "2026-12-03",
-        "incoming": 254,
+        "incoming": 248,
         "candidates": 1324,
         "kept": 1324,
         "evicted": 0,
         "deduped": 248,
-        "added": 7
+        "added": 0
       },
       {
         "day": "2026-12-02",
