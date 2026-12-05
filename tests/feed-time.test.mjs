@@ -59,7 +59,7 @@ test('历史回填只认「约 +480 分钟」：-720/0/其它一律不动', () =
 });
 
 test('sources 源码锁定：rssSource 用 parseFeedDate，国家统计局显式 tz', () => {
-  assert.match(SOURCES, /function rssSource\(\{ name, channel, url, urls, limit = 30, tag = '', timeout = 15000, retries = 0, tz = DEFAULT_FEED_TZ, maxBytes = 0 \}\)/);
+  assert.match(SOURCES, /function rssSource\(\{ name, channel, url, urls, unionUrls, limit = 30, tag = '', timeout = 15000, retries = 0, tz = DEFAULT_FEED_TZ, maxBytes = 0 \}\)/);
   assert.match(SOURCES, /const ms = parseFeedDate\(i\.date, tz\)/);
   assert.ok(!/const d = new Date\(i\.date\)/.test(SOURCES), '不得再用进程时区解析 RSS 日期');
   assert.match(SOURCES, /name: '国家统计局',[\s\S]{0,1200}tz: 'Asia\/Shanghai'/);

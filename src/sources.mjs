@@ -475,12 +475,42 @@ async function pbcNews() {
  *   ② urls 备选入口，主入口彻底不可用时依次降级，而不是整个源判死。
  * 解析成功但**一条标题都取不到**也算这个入口不可用（继续试下一个），
  * 否则会悄悄采到一个 0 条的源还标成「成功」。
+ *
+ * `unionUrls`：主入口全部失败时，改取这些**官方分频道** feed 的并集。
+ * 与 `urls`（同类入口按序降级、只用一个）不同，并集是「等价内容的不同切片」：
+ * 美联储的 press_all.xml 就是 press_monetary/bcreg/orders/enforcement/other 的合集，
+ * 首页 20 条全部被这 5 个 feed 覆盖（2026-12-05 实测 0 缺）。单个分频道 404 只丢该类。
  */
-function rssSource({ name, channel, url, urls, limit = 30, tag = '', timeout = 15000, retries = 0, tz = DEFAULT_FEED_TZ, maxBytes = 0 }) {
+function rssSource({ name, channel, url, urls, unionUrls, limit = 30, tag = '', timeout = 15000, retries = 0, tz = DEFAULT_FEED_TZ, maxBytes = 0 }) {
   const candidates = urls && urls.length ? urls : [url];
+  const union = unionUrls && unionUrls.length ? unionUrls : null;
   return async () => {
     const errors = [];
     let firstErr;
+    const parseItems = (xml) => parseFeed(xml).filter((i) => i.title);
+    const toEntry = (i, fallbackUrl) => {
+      const ms = parseFeedDate(i.date, tz);
+      const ts = ms == null ? 0 : Math.floor(ms / 1000);
+      return {
+        id: stableId('rss', name, i.link || i.title),
+        ts,
+        // 统一用解析后的时间：不要把原始字符串再交给 new Date() 二次解释
+        time: ms == null ? new Date().toISOString() : new Date(ms).toISOString(),
+        source: name,
+        channel,
+        title: i.title,
+        summary: summarize(stripTags(i.description)),
+        content: clip(stripTags(i.description), 4000),
+        url: i.link || fallbackUrl,
+        kind: 'official',
+        tags: tag ? [tag] : [],
+      };
+    };
+    const describe = (err, u) => {
+      const c = describeSourceError(err);
+      return `${shortUrl(u)} → ${String(err.message).slice(0, 60)}${c.causeCode ? `（${c.causeCode}）` : ''}`;
+    };
+
     for (const u of candidates) {
       try {
         const res = await requestText(u, {
@@ -490,37 +520,45 @@ function rssSource({ name, channel, url, urls, limit = 30, tag = '', timeout = 1
         });
         // 只有服务端真的返回 206 才可能被截断；200 说明 Range 被忽略，按全文处理
         const xml = maxBytes && res.status === 206 ? dropTrailingPartialItem(res.body) : res.body;
-        const items = parseFeed(xml).filter((i) => i.title);
+        const items = parseItems(xml);
         if (!items.length) {
           errors.push(`${shortUrl(u)} 无可解析条目`);
           continue;
         }
-        return items.slice(0, limit).map((i) => {
-          const ms = parseFeedDate(i.date, tz);
-          const ts = ms == null ? 0 : Math.floor(ms / 1000);
-          return {
-            id: stableId('rss', name, i.link || i.title),
-            ts,
-            // 统一用解析后的时间：不要把原始字符串再交给 new Date() 二次解释
-            time: ms == null ? new Date().toISOString() : new Date(ms).toISOString(),
-            source: name,
-            channel,
-            title: i.title,
-            summary: summarize(stripTags(i.description)),
-            content: clip(stripTags(i.description), 4000),
-            url: i.link || u,
-            kind: 'official',
-            tags: tag ? [tag] : [],
-          };
-        });
+        return items.slice(0, limit).map((i) => toEntry(i, u));
       } catch (err) {
         // 2.13.7：把底层 code 一并写进消息，并保留 `cause`——
         // 旧实现抛的是无 cause 的裸 Error，导致 2.5.0 的 causeCode 对该源永远为空。
-        const c = describeSourceError(err);
-        errors.push(`${shortUrl(u)} → ${String(err.message).slice(0, 60)}${c.causeCode ? `（${c.causeCode}）` : ''}`);
+        errors.push(describe(err, u));
         if (!firstErr) firstErr = err;
       }
     }
+
+    if (union) {
+      // 并发取各官方分频道；单个入口失败只丢它自己那一段，不影响整源
+      const settled = await Promise.allSettled(union.map((u) => requestText(u, { timeout, retries })));
+      const merged = new Map();
+      settled.forEach((r, idx) => {
+        const u = union[idx];
+        if (r.status === 'rejected') {
+          errors.push(describe(r.reason, u));
+          return;
+        }
+        const items = parseItems(r.value.body);
+        if (!items.length) {
+          errors.push(`${shortUrl(u)} 无可解析条目`);
+          return;
+        }
+        for (const i of items) merged.set(i.link || i.title, i);
+      });
+      if (merged.size) {
+        return [...merged.values()]
+          .map((i) => toEntry(i, union[0]))
+          .sort((a, b) => b.ts - a.ts)
+          .slice(0, limit);
+      }
+    }
+
     throw new Error(`RSS 全部入口失败：${errors.join('；')}`, firstErr ? { cause: firstErr } : undefined);
   };
 }
@@ -1325,7 +1363,20 @@ export const SOURCES = [
     run: rssSource({
       name: '美联储',
       channel: '政策/利率',
+      // 2026-12-05：press_all.xml 在云端 runner 上偶发 HTTP 404（25 天内 12/1619 轮 = 0.7%，
+      // 同一轮 ecb 等其它境外源全部正常，前后 15 分钟的轮次也都 200）。
+      // 站点既未下线也未改路径：feeds.htm 仍列出该 feed，本机实测 200 / 14.5 KB / 20 条。
+      // ⇒ 这是该 URL 在边缘节点上的粘性 404（同一 runner 其它源不受影响），不是源站变更。
       url: 'https://www.federalreserve.gov/feeds/press_all.xml',
+      // 兜底：官方 5 个分频道 feed 的并集。press_all 本身就是这 5 类的合集，
+      // 实测并集对 press_all 首页 20 条覆盖 20/20（并集自身 75 条 / 15 条每类）。
+      unionUrls: [
+        'https://www.federalreserve.gov/feeds/press_monetary.xml',
+        'https://www.federalreserve.gov/feeds/press_bcreg.xml',
+        'https://www.federalreserve.gov/feeds/press_orders.xml',
+        'https://www.federalreserve.gov/feeds/press_enforcement.xml',
+        'https://www.federalreserve.gov/feeds/press_other.xml',
+      ],
       limit: 30,
       tag: '央行',
       retries: 1,
