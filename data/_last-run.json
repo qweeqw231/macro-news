@@ -6,92 +6,92 @@
     "consecutiveSkips": 0
   },
   "runner": "cloud",
-  "startedAt": "2026-12-07T00:23:13.055Z",
-  "durationMs": 21602,
+  "startedAt": "2026-12-07T00:38:17.304Z",
+  "durationMs": 24374,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 17454
+      "ms": 20021
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
       "ok": true,
       "count": 50,
-      "ms": 1207
+      "ms": 1031
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 2050
+      "ms": 1262
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 1120
+      "ms": 900
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 1240
+      "ms": 1621
     },
     {
       "id": "fed",
       "label": "美联储",
       "ok": true,
       "count": 20,
-      "ms": 703
+      "ms": 735
     },
     {
       "id": "ecb",
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 1365
+      "ms": 1150
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 6379
+      "ms": 5047
     }
   ],
-  "quotes": 74,
-  "added": 10,
+  "quotes": 75,
+  "added": 5,
   "news": {
     "cap": 1800,
     "capped": false,
-    "candidates": 7445,
-    "kept": 7445,
+    "candidates": 7450,
+    "kept": 7450,
     "evicted": 0,
-    "deduped": 242,
+    "deduped": 248,
     "days": [
       {
         "day": "2026-12-07",
-        "incoming": 21,
-        "candidates": 21,
-        "kept": 21,
+        "incoming": 26,
+        "candidates": 26,
+        "kept": 26,
         "evicted": 0,
-        "deduped": 11,
-        "added": 10
+        "deduped": 21,
+        "added": 5
       },
       {
         "day": "2026-12-06",
-        "incoming": 212,
+        "incoming": 208,
         "candidates": 381,
         "kept": 381,
         "evicted": 0,
-        "deduped": 212,
+        "deduped": 208,
         "added": 0
       },
       {
@@ -149,6 +149,5 @@
         "added": 0
       }
     ]
-  },
-  "quoteError": "1/66 失败：批量端点返回无效价(f2=-)"
+  }
 }
