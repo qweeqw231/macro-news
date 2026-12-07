@@ -6,84 +6,84 @@
     "consecutiveSkips": 0
   },
   "runner": "cloud",
-  "startedAt": "2026-12-07T21:38:17.531Z",
-  "durationMs": 13515,
+  "startedAt": "2026-12-07T21:53:19.141Z",
+  "durationMs": 18067,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 8336
+      "ms": 7068
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
       "ok": true,
       "count": 50,
-      "ms": 1170
+      "ms": 1350
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 1048
+      "ms": 1821
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 1332
+      "ms": 394
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 1193
+      "ms": 1741
     },
     {
       "id": "fed",
       "label": "美联储",
       "ok": true,
       "count": 20,
-      "ms": 639
+      "ms": 893
     },
     {
       "id": "ecb",
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 1481
+      "ms": 1128
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 7309
+      "ms": 4508
     }
   ],
-  "quotes": 75,
-  "added": 6,
+  "quotes": 57,
+  "added": 9,
   "news": {
     "cap": 1800,
     "capped": false,
-    "candidates": 7266,
-    "kept": 7266,
+    "candidates": 7274,
+    "kept": 7274,
     "evicted": 0,
-    "deduped": 274,
+    "deduped": 271,
     "days": [
       {
         "day": "2026-12-07",
-        "incoming": 259,
-        "candidates": 1205,
-        "kept": 1205,
+        "incoming": 260,
+        "candidates": 1213,
+        "kept": 1213,
         "evicted": 0,
-        "deduped": 255,
-        "added": 6
+        "deduped": 252,
+        "added": 9
       },
       {
         "day": "2026-12-06",
@@ -140,5 +140,6 @@
         "added": 0
       }
     ]
-  }
+  },
+  "quoteError": "18/66 失败：东财批量失败：HTTP 502"
 }
