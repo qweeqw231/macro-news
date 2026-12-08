@@ -6,84 +6,84 @@
     "consecutiveSkips": 0
   },
   "runner": "cloud",
-  "startedAt": "2026-12-08T08:38:28.416Z",
-  "durationMs": 38606,
+  "startedAt": "2026-12-08T08:53:27.613Z",
+  "durationMs": 46282,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 34151
+      "ms": 33391
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
       "ok": true,
       "count": 50,
-      "ms": 1333
+      "ms": 1336
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 1312
+      "ms": 1112
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 766
+      "ms": 1190
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 2949
+      "ms": 5629
     },
     {
       "id": "fed",
       "label": "美联储",
       "ok": true,
       "count": 20,
-      "ms": 561
+      "ms": 1191
     },
     {
       "id": "ecb",
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 1113
+      "ms": 1803
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 4861
+      "ms": 8764
     }
   ],
-  "quotes": 75,
-  "added": 16,
+  "quotes": 57,
+  "added": 23,
   "news": {
     "cap": 1800,
     "capped": false,
-    "candidates": 7613,
-    "kept": 7613,
+    "candidates": 7635,
+    "kept": 7635,
     "evicted": 0,
-    "deduped": 309,
+    "deduped": 302,
     "days": [
       {
         "day": "2026-12-08",
         "incoming": 261,
-        "candidates": 582,
-        "kept": 582,
+        "candidates": 604,
+        "kept": 604,
         "evicted": 0,
-        "deduped": 246,
-        "added": 16
+        "deduped": 239,
+        "added": 23
       },
       {
         "day": "2026-12-07",
@@ -140,5 +140,6 @@
         "added": 0
       }
     ]
-  }
+  },
+  "quoteError": "18/66 失败：东财批量失败：HTTP 502"
 }
