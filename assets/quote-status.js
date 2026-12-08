@@ -18,11 +18,11 @@
   var QUOTE_EM_BUDGET_MS = 1200;
   var QUOTE_TX_BUDGET_MS = 800;
   var STATE_LABEL = {
-    realtime: '实时', delayed: '延迟', local: '本地快照',
+    realtime: '实时', extended: '延长时段', delayed: '延迟', local: '本地快照',
     closed: '已收盘', holiday: '休市',
   };
-  // 全局“最差”排序：本地快照 > 延迟 > 休市 > 已收盘 > 实时
-  var STATE_RANK = { realtime: 0, closed: 1, holiday: 2, delayed: 3, local: 4 };
+  // 全局“最差”排序：本地快照 > 延迟 > 休市 > 已收盘 > 延长时段 > 实时
+  var STATE_RANK = { realtime: 0, extended: 1, closed: 2, holiday: 3, delayed: 4, local: 5 };
   var BJ_MS = 8 * 3600 * 1000;
 
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -125,7 +125,21 @@
     IN:    { tz: 'Asia/Kolkata',     windows: [[555, 930]] },              // 09:15-15:30
     // 越南 HOSE：09:00-11:30 / 13:00-14:45 ICT（胡志明市；14:30-14:45 为收盘集合竞价）
     VN:    { tz: 'Asia/Ho_Chi_Minh', windows: [[540, 690], [780, 885]] },  // 09:00-11:30 / 13:00-14:45
-    US:    { tz: 'America/New_York', windows: [[570, 960]] },              // 09:30-16:00
+    // 美股：2026-12-06 起改为 23/5（周日 21:00 ET 开 → 周五 20:00 ET 收，
+    //   每日 20:00-21:00 ET 维护暂停），见 2026-12-03/us-23h-session-adaptation。
+    // ⚠ windows 必须保持 [[570, 960]]：它是**日 K 切日/定稿**的唯一来源
+    //   （dayCloseMs / lastClosedDailyDate / writePlan 都从这里派生）。
+    //   2026-12-08 探针确认东财报价与日 K 都停在 16:00 ET、20:00 之后没有任何 bar
+    //   ⇒ 源侧没有跟随 23/5，日 K 口径**不动**；extended/late 只参与「是否在交易」
+    //   与文案，绝不能并进 windows（并进去会让 dayCloseMs 变成 1200 或 null）。
+    US: {
+      tz: 'America/New_York',
+      windows: [[570, 960]],                 // 09:30-16:00：日盘，日 K 定稿口径
+      extended: true,                        // 启用 23/5 模型：00:00-09:30 / 16:00-20:00 算延长时段，
+                                             // 20:00-21:00 维护暂停，21:00-24:00 夜盘（次日须为交易日）
+      maintenance: [1200, 1260],             // 20:00-21:00 ET 维护暂停
+      sundayFrom: 1260,                      // 周日 21:00 开新一周（周一必须是交易日）
+    },
     EU:    { tz: 'Europe/Berlin',    windows: [[540, 1050]] },             // 09:00-17:30（德/法）
     DE:    { tz: 'Europe/Berlin',    windows: [[540, 1050]] },             // Xetra 09:00-17:30 CET
     FR:    { tz: 'Europe/Berlin',    windows: [[540, 1050]] },             // Euronext Paris 09:00-17:30 CET
@@ -304,8 +318,56 @@
   }
 
   /**
+   * 「日盘 + 延长时段 + 每日维护暂停」的市场（目前只有美股 23/5）。
+   * 与普通 windows 市场的区别：
+   *   · 00:00-20:00 ET 都算交易中（00:00-09:30 与 16:00-20:00 为延长时段）；
+   *   · 20:00-21:00 维护暂停（phase=post 且 maintenance=true）；
+   *   · 21:00 之后只有**次日是交易日**才有夜盘（周五 21:00 之后就是周末）；
+   *   · 周日 21:00 开新一周，前提是周一为交易日。
+   * ⚠ windows 仍是日盘 09:30-16:00，日 K 定稿时刻只认 windows（dayCloseMs）。
+   */
+  function extendedSession(base, cfg, market, p, calendar) {
+    var maint = cfg.maintenance || [1200, 1260];
+    var win = cfg.windows[0] || [570, 960];
+    if (p.wd === 0) {
+      if (cfg.sundayFrom != null && p.minutes >= cfg.sundayFrom
+          && isTradingDay(market, shiftDate(p.date, 1), calendar)) {
+        base.phase = 'open';
+        base.venue = 'extended';
+        return base;
+      }
+      base.phase = 'weekend';
+      return base;
+    }
+    if (p.wd === 6) { base.phase = 'weekend'; return base; }
+    if (p.minutes < maint[0]) {
+      // 半日市：日盘 13:00 收完当天就结束，不再开延长时段
+      if (base.halfDay) {
+        var close = closeMinutesFor(market, p.date, calendar);
+        if (close != null && p.minutes >= close) { base.phase = 'post'; return base; }
+      }
+      base.phase = 'open';
+      base.venue = (p.minutes >= win[0] && p.minutes < win[1]) ? 'regular' : 'extended';
+      return base;
+    }
+    if (p.minutes < maint[1]) {
+      base.phase = 'post';
+      base.maintenance = true;
+      return base;
+    }
+    if (isTradingDay(market, shiftDate(p.date, 1), calendar)) {
+      base.phase = 'open';
+      base.venue = 'extended';
+      return base;
+    }
+    base.phase = 'post';
+    return base;
+  }
+
+  /**
    * 当前市场阶段：open / lunch / pre / post / weekend / holiday / unknown
-   * @returns {{known:boolean, phase:string, local?:object, tz?:string}}
+   * @returns {{known:boolean, phase:string, local?:object, tz?:string,
+   *            venue?:'regular'|'extended', maintenance?:boolean}}
    */
   function sessionAt(market, now, calendar) {
     var cfg = cfgFor(market);
@@ -323,6 +385,7 @@
       return base;
     }
     if (cfg.always) { base.phase = 'open'; return base; }
+    if (cfg.extended) return extendedSession(base, cfg, market, p, calendar);
     if (p.wd === 0 || p.wd === 6) {
       // 上海金周五夜盘会跨到周六 02:30：周六凌晨仍算交易中，周日整日休市
       if (p.wd === 6 && cfg.tail && p.minutes < cfg.tail) { base.phase = 'open'; return base; }
@@ -419,15 +482,32 @@
     var age = ageMs(sourceTime, now);
     var info = sessionAt(market, now, calendar);
     if (!info.known) return classifyState(sourceTime, now, false);
+    var maint = !!info.maintenance;
     if (age == null) return {
       state: 'delayed', phase: info.phase, hasTime: false, ageMs: null,
-      halfDay: !!info.halfDay,
+      halfDay: !!info.halfDay, maintenance: maint,
     };
     if (info.phase === 'open') {
-      return {
-        state: age <= REALTIME_MAX_AGE_MS ? 'realtime' : 'delayed',
-        phase: info.phase, hasTime: true, ageMs: age,
-      };
+      if (age <= REALTIME_MAX_AGE_MS) {
+        return {
+          state: 'realtime', phase: info.phase, hasTime: true, ageMs: age,
+          venue: info.venue || null,
+        };
+      }
+      // 延长时段（美股 23/5 的盘前/盘后/夜盘）：东财报价停在 16:00 ET 是**源的能力边界**，
+      //   不是本站抓取延迟。只要源时间已达最近一次 16:00 收盘，就归「延长时段」，
+      //   由文案写明“源未更新（16:00）”，不能标“延迟”。
+      if (info.venue === 'extended') {
+        var lcE = lastCloseBefore(market, now, calendar);
+        var srcE = Date.parse(sourceTime || '');
+        if (lcE && Number.isFinite(srcE) && srcE >= lcE.ms - 2 * 60 * 1000) {
+          return {
+            state: 'extended', phase: info.phase, hasTime: true, ageMs: age,
+            lastClose: lcE, venue: 'extended',
+          };
+        }
+      }
+      return { state: 'delayed', phase: info.phase, hasTime: true, ageMs: age };
     }
     var lc = lastCloseBefore(market, now, calendar);
     var src = Date.parse(sourceTime || '');
@@ -438,7 +518,7 @@
     if (isHalfPost && Number.isFinite(src)) {
       return {
         state: 'closed', phase: 'post', hasTime: true, ageMs: age,
-        lastClose: lc, halfDay: true,
+        lastClose: lc, halfDay: true, maintenance: maint,
       };
     }
     // 源时间达到/超过最近一次收盘 ⇒ 这是“收盘价”，不是“陈旧延迟”
@@ -446,10 +526,13 @@
       return {
         state: info.phase === 'holiday' ? 'holiday' : 'closed',
         phase: info.phase, hasTime: true, ageMs: age, lastClose: lc,
-        halfDay: isHalfPost,
+        halfDay: isHalfPost, maintenance: maint,
       };
     }
-    return { state: 'delayed', phase: info.phase, hasTime: true, ageMs: age, lastClose: lc };
+    return {
+      state: 'delayed', phase: info.phase, hasTime: true, ageMs: age,
+      lastClose: lc, maintenance: maint,
+    };
   }
 
   /** 相对陈旧度：刚刚 / N 分钟前 / N 小时前 / 昨日收盘 / N 天前 */
@@ -510,6 +593,37 @@
     var tm = clock(opts.sourceTime, now, false);
     var age = relativeAge(opts.sourceTime, now, {});
     var label = STATE_LABEL[c.state];
+    // 维护暂停（美股 23/5 每日 20:00-21:00 ET）：不是收盘，也不是延迟，
+    // 也不能把最近一次 16:00 收盘时刻写成“现在”。
+    if (c.maintenance) {
+      var mCard = '维护暂停（20:00–21:00 ET）';
+      var mClose = c.lastClose && c.lastClose.hm ? ' · 最近收盘 ' + c.lastClose.hm + ' ET' : '';
+      return {
+        state: 'closed',
+        card: mCard,
+        summary: mCard + mClose,
+        footer: '行情 维护暂停',
+        label: '维护暂停',
+        ageMs: c.ageMs,
+        phase: c.phase,
+      };
+    }
+    // 延长时段 + 源停在 16:00 ET：必须写明“源未更新”，不能标“延迟”
+    // （延迟会把数据源的能力边界说成本站的抓取问题）。
+    if (c.state === 'extended') {
+      var eh = c.lastClose && c.lastClose.hm ? c.lastClose.hm : '16:00';
+      var eCard = '延长时段 · 源未更新（' + eh + '）';
+      var eStamp = clock(opts.sourceTime, now, true);
+      return {
+        state: 'extended',
+        card: eCard,
+        summary: eCard + (eStamp ? ' · 数据 ' + eStamp : ''),
+        footer: '行情 延长时段',
+        label: STATE_LABEL.extended,
+        ageMs: c.ageMs,
+        phase: c.phase,
+      };
+    }
     if (c.state === 'closed' || c.state === 'holiday') {
       var srcStamp = clock(opts.sourceTime, now, true);
       // 卡片上的时刻必须是**收盘时刻**，不是数据写入/抓取时刻：
@@ -656,16 +770,19 @@
     var latestISO = times.length ? new Date(Math.max.apply(null, times)).toISOString() : null;
     var latestClock = latestISO ? clock(latestISO, now, false) : '';
     var real = list.filter(function (x) { return x.state === 'realtime'; });
+    var ext = list.filter(function (x) { return x.state === 'extended'; });
     var closed = list.filter(function (x) { return x.state === 'closed' || x.state === 'holiday'; });
     var delayed = list.filter(function (x) { return x.state === 'delayed'; });
 
     if (real.length) {
-      if (closed.length || delayed.length) {
+      if (closed.length || delayed.length || ext.length) {
         var suffix = latestClock ? ' · 最新 ' + latestClock : '';
+        var partLbl = ext.length ? '部分市场延长时段' : '部分市场已收盘';
+        var partFoot = ext.length ? '部分延长时段' : '部分已收盘';
         return {
           state: 'realtime',
-          summary: '部分市场已收盘' + suffix,
-          footer: '行情 部分已收盘' + suffix,
+          summary: partLbl + suffix,
+          footer: '行情 ' + partFoot + suffix,
           label: '实时',
         };
       }
@@ -675,6 +792,16 @@
         summary: '更新于 ' + latestClock + ' · ' + age + ' · 实时',
         footer: '行情 实时',
         label: '实时',
+      };
+    }
+    // 只有延长时段（可能同时有已收盘市场）：这是「源停在收盘、延长时段没有行情」，
+    // 不能说成“全市场已收盘”。
+    if (ext.length && !delayed.length) {
+      return {
+        state: 'extended',
+        summary: '延长时段 · 源未更新' + (latestClock ? ' · 最新 ' + latestClock : ''),
+        footer: '行情 延长时段',
+        label: '延长时段',
       };
     }
     if (closed.length && !delayed.length) {

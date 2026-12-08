@@ -332,7 +332,8 @@
       SG: [9, 12, 13, 17],
       EU: [15, 23.5],                                   // 夏令时约 15:00-23:30
       UK: [14.5, 23],
-      US: [21.5, 28],                                  // 含夏令时，覆盖 21:30-次日 4:00
+      US: [10, 33],                                     // 23/5：北京周一 10:00 → 周六 09:00，含 09:00-10:00 维护暂停
+                                                        // （精确判定走 sessionAt：它还能识别周日开盘与周六尾巴）
       // 24h 商品（伦敦金/银、布伦特）：06:00-次日 05:00，05:00-06:00 休市
       CMDTY: [6, 29],
       // 上海金：09:00-11:30 / 13:30-15:30 / 20:00-次日 02:30（夜盘归属下一交易日）
@@ -437,7 +438,8 @@
         const st = statusOf(q);
         if (tm.textContent !== st.card) tm.textContent = st.card;
         const ok = st.state === 'realtime';
-        const local = st.state === 'local' || st.state === 'closed' || st.state === 'holiday';
+        const local = st.state === 'local' || st.state === 'closed'
+          || st.state === 'holiday' || st.state === 'extended';
         tm.classList.toggle('state-ok', ok);
         tm.classList.toggle('state-local', local);
         tm.classList.toggle('state-warn', !ok && !local);
@@ -512,7 +514,8 @@
           const st = statusOf(q);
           const tm = el('div', 'q-time', st.card);
           tm.classList.add(st.state === 'realtime' ? 'state-ok'
-            : (st.state === 'local' || st.state === 'closed' || st.state === 'holiday')
+            : (st.state === 'local' || st.state === 'closed'
+              || st.state === 'holiday' || st.state === 'extended')
               ? 'state-local' : 'state-warn');
           card.appendChild(tm);
           const subTxt = subLineOf(q, quotes);
@@ -726,23 +729,36 @@
 
   // 交易时段内加快轮询，其余时间放慢。
   // 比特币是 7×24 的，不能算进 anyOpen()：否则夜间全站也每 15 秒轮询一次
-  // （≈5,760 次/天/标签页）。只在有「非 CRYPTO」市场开盘时用 15s；只剩 CRYPTO 时
-  // 降到 CRYPTO_POLL_SECONDS（默认 60s）。后台标签页一律不轮询。
+  // （≈5,760 次/天/标签页）。只在有「非 CRYPTO」市场处于**日盘**时用 15s；
+  // 只剩延长时段（美股 23/5 的盘前/盘后/夜盘，源本来就停在 16:00 ET）时按
+  // EXTENDED_POLL_SECONDS 慢轮询；只剩 CRYPTO 时降频。后台标签页一律不轮询。
+  function quoteVenue(market) {
+    const QSx = window.MacroQuoteStatus;
+    if (QSx && QSx.sessionAt) {
+      const info = QSx.sessionAt(market, Date.now(), MARKET_CAL);
+      if (info.known) return info.phase === 'open' ? (info.venue || 'regular') : null;
+    }
+    return isTrading(market) ? 'regular' : null;
+  }
   function startQuotePolling() {
-    const anyOpen = () =>
-      (S.quotes || []).some((q) => q.market !== 'CRYPTO' && isTrading(q.market));
+    const anyVenue = (v) =>
+      (S.quotes || []).some((q) => q.market !== 'CRYPTO'
+        && quoteVenue(q.calendarMarket || q.market) === v);
     const cryptoOnly = () =>
       (S.quotes || []).some((q) => q.market === 'CRYPTO');
-    let lastIdleAt = 0;
+    let lastSlowAt = 0;
     setInterval(async () => {
       if (document.hidden) return;
-      if (anyOpen()) {
+      if (anyVenue('regular')) {
         await renderQuotes();
         return;
       }
-      if (!cryptoOnly()) return;
-      if (Date.now() - lastIdleAt < (CFG.CRYPTO_POLL_SECONDS || 60) * 1000) return;
-      lastIdleAt = Date.now();
+      const slowSec = anyVenue('extended')
+        ? (CFG.EXTENDED_POLL_SECONDS || 90)
+        : (cryptoOnly() ? (CFG.CRYPTO_POLL_SECONDS || 60) : 0);
+      if (!slowSec) return;
+      if (Date.now() - lastSlowAt < slowSec * 1000) return;
+      lastSlowAt = Date.now();
       await renderQuotes();
     }, (CFG.POLL_SECONDS || 15) * 1000);
   }
@@ -3356,7 +3372,11 @@
   }
 
   // ---------- K线图 ----------
-  const CFG = window.MACRO_CONFIG || { POLL_SECONDS: 15, REFRESH_SECONDS: 20, DEFAULT_PERIOD: '1d' };
+  const CFG = window.MACRO_CONFIG || {
+    POLL_SECONDS: 15, REFRESH_SECONDS: 20,
+    EXTENDED_POLL_SECONDS: 90, EXTENDED_KLINE_SECONDS: 60,
+    DEFAULT_PERIOD: '1d',
+  };
   const PERIOD_LABEL = {
     '1m': '1分', '5m': '5分', '15m': '15分', '30m': '30分', '60m': '60分',
     '1d': '日K', '1w': '周K', '1M': '月K', '1y': '年K',
@@ -4068,7 +4088,13 @@
   function scheduleKlineRefresh() {
     clearTimeout(klineTimer);
     const q = (S.quotes || []).find((x) => x.key === klineKey);
-    if (!q || !isTrading(q.market)) return;
+    if (!q) return;
+    // 23/5：延长时段源本来就停在 16:00 ET，没必要 20 秒打一次源，按 60s 慢刷
+    const venue = quoteVenue(q.calendarMarket || q.market);
+    if (!venue) return;
+    const everySec = venue === 'extended'
+      ? (CFG.EXTENDED_KLINE_SECONDS || 60)
+      : (CFG.REFRESH_SECONDS || 20);
     klineTimer = setTimeout(async () => {
       if ($('#klineModal').hidden) return;
       const myId = klineReqId;            // 期间是否换过标的/周期
@@ -4095,7 +4121,7 @@
         );
       } catch (e) { /* 单次失败忽略，下一轮再试 */ }
       scheduleKlineRefresh();
-    }, (CFG.REFRESH_SECONDS || 20) * 1000);
+    }, everySec * 1000);
   }
 
   function bindKline() {

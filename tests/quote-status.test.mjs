@@ -150,6 +150,30 @@ test('行情卡：收盘后展示收盘时刻，源时间作为「更新」', ()
   assert.match(r.summary, /已收盘 · 11-03 15:00 · 更新 16:11/);
 });
 
+test('美股 23/5：周日 21:00 ET 起是延长时段，源停在周五 16:00 也照样标明', () => {
+  // 2026-12-07 11:00 北京 = 12-06 22:00 ET（周日 21:00 已开新一周）
+  const r = QS.quoteStatus({
+    sourceTime: '2026-12-05T05:00:00+08:00',   // 12-04 16:00 ET 收盘
+    now: Date.parse('2026-12-07T11:00:00+08:00'),
+    market: 'US',
+    calendar: CAL,
+  });
+  assert.equal(r.state, 'extended');
+  assert.equal(r.card, '延长时段 · 源未更新（16:00）');
+  assert.equal(r.label, '延长时段');
+});
+
+test('全局标题：只剩延长时段时不能说“全市场已收盘”', () => {
+  const now = Date.parse('2026-12-08T07:30:00+08:00');   // 12-07 18:30 ET
+  const r = QS.aggregateStatus([
+    { state: 'extended', sourceTime: '2026-12-08T05:00:00+08:00' },
+    { state: 'closed', sourceTime: '2026-12-07T15:00:00+08:00' },
+  ], now);
+  assert.equal(r.state, 'extended');
+  assert.match(r.summary, /延长时段 · 源未更新/);
+  assert.ok(!r.summary.includes('全市场已收盘'));
+});
+
 test('K线本地预生成：来源与三态必须写本地快照', () => {
   const local = QS.klineMarker({
     src: '本地预生成（近 4 年）', bars: [{ t: '2026-11-02' }], period: '1d', now: NOW,

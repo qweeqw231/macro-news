@@ -1,5 +1,40 @@
 # 更新日志
 
+## [3.7.7] - 2026-12-08
+
+### 适配：美股 23/5 只上「报价时钟」，日 K 定稿仍 16:00 ET
+
+- **探针定档**（12-06 21:05 ET → 12-08 21:05 ET，20 个时点，见
+  `2026-12-03/us-23h-session-adaptation/outputs/probe-log.jsonl`）：东财报价与日 K **都没跟随 23/5** ——
+  16:00 ET 之后没有任何 5 分钟 bar（含 20:00），日 K 收盘值 50420.61 在 16:05 / 18:05 / 19:05 /
+  20:05 / 20:35 ET 全部未被改写，周日 21:00 开盘时点 `outsideRth=[]`。
+  ⇒ 按方案的分档结论走「两者都不跟随」：只改 Clock A，**日 K 切日/定稿时刻保持 16:00**。
+- `assets/quote-status.js`
+  - `MARKET_SESSIONS.US` 打开 23/5 模型：`extended:true`（00:00–09:30 / 16:00–20:00 为延长时段）、
+    `maintenance:[1200,1260]`（20:00–21:00 ET 维护暂停）、`sundayFrom:1260`（周日 21:00 开新一周，
+    21:00–24:00 为夜盘且次日须为交易日）；**`windows` 仍是 `[[570,960]]`**，
+    它是 `dayCloseMs` / `lastClosedDailyDate` / 写盘 cutoff 的唯一来源，23h 绝不能并进去。
+  - `sessionAt` 增加 `venue: 'regular'|'extended'` 与 `maintenance`；周日 21:00 开、周五 20:00 收、
+    半日市当天不再开延长时段。
+  - `classifySession` 新增 `extended` 状态：延长时段里源时间已达最近一次 16:00 收盘时，
+    归「延长时段」而不是「延迟」（那是数据源的能力边界，不是本站抓取问题）。
+  - `quoteStatus` 文案：「延长时段 · 源未更新（16:00）」「维护暂停（20:00–21:00 ET）」；
+    `aggregateStatus` 不再把延长时段说成“全市场已收盘”，实时+延长混用时改“部分市场延长时段 · 最新 HH:MM”。
+- `assets/app.js` / `assets/config.js`：分组标题与降级表同步 23/5；行情轮询改
+  「非 CRYPTO 日盘 15s / 只剩延长时段 90s（`EXTENDED_POLL_SECONDS`）/ 只剩 CRYPTO 60s」；
+  K 线弹窗在延长时段 20s → 60s（`EXTENDED_KLINE_SECONDS`）；`extended` 用中性色，不落 warn。
+- **没动**：`dayCloseMs`、`lastClosedDailyDate`、`dropUnclosedBars`、`src/snapshot.mjs` 的
+  `BAR_CLOSED_AT.US='05:00+1'`、`quote-finalize` 缓冲、`pm-gate`。
+- **随 Clock A 自动变化的两处副作用**（已记录在方案 §0.1）：
+  `writePlan` 在 16:00–20:00 ET 与夜盘返回 `open`（cutoff 仍 16:00，不会写出收盘后的 bar）；
+  `quote-finalize` 不再在 16:00 ET 用日 K 覆盖报价（源 16:00 就停，报价即收盘，本期无实际差异）。
+- **数据源问题**（未用文案绕过）：跟随度为 0；12-04 22:35 / 22:59、12-05 05:05 / 06:05 四个探针时点
+  遇东财 `UND_ERR_SOCKET`（限流/IP 封禁）缺证据，12-05 08:05 重试补齐基线；5 分钟 K 用北京时间、
+  日 K 用美东日期两套坐标系；SPX 收盘在 16:05→18:05 被源由 7223.90 修正为 7222.54（改数，非切日）。
+- 回归：`node --test "tests/*.test.mjs"` **545/545 通过**（新增周日 21:00 开盘、20:00–21:00 维护、
+  周五 20:00 收盘、半日市、`venue`、延长时段文案、全局标题等用例；原「美股 22:00 北京=盘前」
+  与「美股 23:20 北京=已收盘」的断言按 23/5 口径更新）。
+
 ## [3.7.6] - 2026-12-05
 
 ### 修复：美联储源偶发 HTTP 404 整源归零（改用官方分频道并集兜底）

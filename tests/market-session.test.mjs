@@ -54,18 +54,40 @@ test('港股午休：显示午间休市，带日期时间', () => {
   assert.equal(r.card, '午间休市 · 11-03 12:00');
 });
 
-test('德/法/英/美收盘后：显示已收盘，不显示延迟', () => {
+test('欧/英收盘后：显示已收盘，不显示延迟', () => {
   const now = BJ('2026-11-03T12:20:00');
   const cases = [
     ['EU', '2026-11-03T01:00:00+08:00', '已收盘 · 11-03 00:30'],
     ['UK', '2026-11-03T00:35:00+08:00', '已收盘 · 11-03 00:30'],
-    ['US', '2026-11-03T04:59:00+08:00', '已收盘 · 11-03 05:00'],
   ];
   for (const [market, sourceTime, card] of cases) {
     const r = QS.quoteStatus({ sourceTime, now, market, calendar: CAL });
     assert.equal(r.state, 'closed', market);
     assert.equal(r.card, card, market);
   }
+});
+
+test('美股 23/5：16:00 之后是延长时段，源停在 16:00 写「源未更新」而不是「延迟」', () => {
+  // 2026-11-03 12:20 北京 = 11-02 23:20 ET（周一夜盘），源停在 11-02 16:00 ET
+  const late = QS.quoteStatus({
+    sourceTime: '2026-11-03T04:59:00+08:00',
+    now: BJ('2026-11-03T12:20:00'),
+    market: 'US',
+    calendar: CAL,
+  });
+  assert.equal(late.state, 'extended');
+  assert.equal(late.card, '延长时段 · 源未更新（16:00）');
+  assert.ok(!late.summary.includes('延迟'), '源的能力边界不能说成本站延迟');
+
+  // 20:00-21:00 ET（冬令北京 09:00-10:00）是维护暂停
+  const maint = QS.quoteStatus({
+    sourceTime: '2026-11-03T05:00:00+08:00',
+    now: BJ('2026-11-03T09:30:00'),
+    market: 'US',
+    calendar: CAL,
+  });
+  assert.equal(maint.state, 'closed');
+  assert.equal(maint.card, '维护暂停（20:00–21:00 ET）');
 });
 
 test('A股交易时段实时；午休显示午间休市', () => {
@@ -87,14 +109,55 @@ test('A股交易时段实时；午休显示午间休市', () => {
 });
 
 test('DST 边界：美东 3 月（EST→EDT）与 11 月（EDT→EST）', () => {
-  // 2026-03-06（周五，EST）：22:00 北京 = 09:00 ET，未开盘
-  assert.equal(QS.sessionAt('US', BJ('2026-03-06T22:00:00'), CAL).phase, 'pre');
-  // 2026-03-10（周二，EDT 已生效）：22:00 北京 = 10:00 ET，开盘
-  assert.equal(QS.sessionAt('US', BJ('2026-03-10T22:00:00'), CAL).phase, 'open');
-  // 2026-10-30（周五，EDT）：22:00 北京 = 10:00 ET，开盘
-  assert.equal(QS.sessionAt('US', BJ('2026-10-30T22:00:00'), CAL).phase, 'open');
-  // 2026-11-03（周二，EST 已生效）：22:00 北京 = 09:00 ET，未开盘
-  assert.equal(QS.sessionAt('US', BJ('2026-11-03T22:00:00'), CAL).phase, 'pre');
+  // 周五 20:00 ET 收周线：EST 时北京是周六 09:00，EDT 时是周六 08:00
+  assert.equal(QS.sessionAt('US', BJ('2026-03-07T08:30:00'), CAL).phase, 'open');   // 03-06 19:30 EST
+  assert.equal(QS.sessionAt('US', BJ('2026-03-07T09:30:00'), CAL).phase, 'post');   // 03-06 20:30 EST
+  assert.equal(QS.sessionAt('US', BJ('2026-03-14T07:30:00'), CAL).phase, 'open');   // 03-13 19:30 EDT
+  assert.equal(QS.sessionAt('US', BJ('2026-03-14T08:30:00'), CAL).phase, 'post');   // 03-13 20:30 EDT
+  // 10:00 ET 一定是日盘：EST 时北京 23:00，EDT 时北京 22:00
+  assert.equal(QS.sessionAt('US', BJ('2026-03-06T23:00:00'), CAL).venue, 'regular');
+  assert.equal(QS.sessionAt('US', BJ('2026-03-10T22:00:00'), CAL).venue, 'regular');
+  assert.equal(QS.sessionAt('US', BJ('2026-11-03T23:00:00'), CAL).venue, 'regular');
+});
+
+test('美股 23/5：周日 21:00 开、20:00-21:00 维护、周五 20:00 收，日 K 仍 16:00', () => {
+  const at = (s) => QS.sessionAt('US', BJ(s), CAL);
+  // 2026-12-06（周日）：20:30 ET 仍是周末，21:00 ET 开新一周
+  assert.equal(at('2026-12-07T09:30:00').phase, 'weekend');
+  const sun = at('2026-12-07T10:00:00');
+  assert.equal(sun.phase, 'open');
+  assert.equal(sun.venue, 'extended');
+  // 周一 18:00 ET：盘后延长时段
+  assert.equal(at('2026-12-08T07:00:00').venue, 'extended');
+  // 周一 20:30 ET：维护暂停
+  const maint = at('2026-12-08T09:30:00');
+  assert.equal(maint.phase, 'post');
+  assert.equal(maint.maintenance, true);
+  // 周一 21:30 ET：夜盘
+  assert.equal(at('2026-12-08T10:30:00').venue, 'extended');
+  // 周五 20:30 ET：维护暂停（20:00-21:00 每日都有），21:30 ET 之后才是周末收盘
+  const fri = at('2026-12-12T09:30:00');
+  assert.equal(fri.phase, 'post');
+  assert.equal(fri.maintenance, true);
+  const friClosed = at('2026-12-12T10:30:00');
+  assert.equal(friClosed.phase, 'post');
+  assert.equal(!!friClosed.maintenance, false);
+  // 周六全天：周末
+  assert.equal(at('2026-12-12T22:00:00').phase, 'weekend');
+  // 日 K 定稿口径必须仍是 16:00 ET（北京次日 05:00）：23h 不得进 windows
+  assert.equal(QS.dayCloseMs('US', '2026-12-07', CAL), BJ('2026-12-08T05:00:00'));
+  assert.equal(QS.lastClosedDailyDate('US', BJ('2026-12-08T07:00:00'), CAL), '2026-12-07');
+});
+
+test('美股半日市：13:00 ET 收完就算收盘，当天不再开延长时段', () => {
+  // 2026-11-27（感恩节次日）13:00 ET 提前收市 = 北京 11-28 02:00
+  const mid = QS.sessionAt('US', BJ('2026-11-28T02:00:00'), CAL);
+  assert.equal(mid.phase, 'post');
+  assert.equal(mid.halfDay, true);
+  // 14:30 ET 仍在「已收盘」，不是延长时段
+  assert.equal(QS.sessionAt('US', BJ('2026-11-28T03:30:00'), CAL).phase, 'post');
+  // 当天 10:30 ET 仍是日盘
+  assert.equal(QS.sessionAt('US', BJ('2026-11-27T23:30:00'), CAL).venue, 'regular');
 });
 
 test('假日表超出覆盖范围：不猜休市，按交易时段降级', () => {
