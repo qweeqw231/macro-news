@@ -1,0 +1,454 @@
+{
+  "generatedAt": "2026-12-09T03:24:45.494Z",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+  "steps": {
+    "env": {
+      "node": "v22.23.5",
+      "proxyEnv": "HTTP_PROXY= HTTPS_PROXY= ALL_PROXY=",
+      "egressText": "当前 IP：3.41.210.121  来自于：美国 弗吉尼亚州 阿什本  amazon.com\n",
+      "ms": 1656
+    },
+    "coverage": {
+      "COMP": {
+        "ok": true,
+        "companyName": "NASDAQ Composite Index",
+        "price": "24,026.11",
+        "prevClose": "23,826.04",
+        "dayRange": "23,804.60 - 24,086.85",
+        "isRealTime": false,
+        "ms": 3070
+      },
+      "NDX": {
+        "ok": true,
+        "companyName": "NASDAQ-100",
+        "price": "26,691.38",
+        "prevClose": "26,454.18",
+        "dayRange": "26,456.17 - 26,785.72",
+        "isRealTime": false,
+        "ms": 3046
+      },
+      "SOX": {
+        "ok": true,
+        "companyName": "PHLX Semiconductor Sector",
+        "price": "8,933.82",
+        "prevClose": "8,991.85",
+        "dayRange": "8,851.35 - 9,121.32",
+        "isRealTime": false,
+        "ms": 2277
+      },
+      "DJI": {
+        "ok": false,
+        "status": 200,
+        "msg": "Symbol not exists.",
+        "ms": 2141
+      },
+      "SPX": {
+        "ok": false,
+        "status": 200,
+        "msg": "Symbol not exists.",
+        "ms": 1060
+      },
+      "NDX100": {
+        "ok": false,
+        "status": 200,
+        "msg": "Symbol not exists.",
+        "ms": 2139
+      },
+      "IXIC": {
+        "ok": false,
+        "status": 200,
+        "msg": "Symbol not exists.",
+        "ms": 2097
+      },
+      "AAPL": {
+        "ok": true,
+        "price": "$352.31"
+      }
+    },
+    "watchlist": {
+      "ms": 3175,
+      "bytes": 1549,
+      "count": 4,
+      "rows": [
+        {
+          "symbol": "COMP",
+          "price": "24,026.11",
+          "prevClose": 23826.04,
+          "open": null,
+          "volume": "6,933,390,269",
+          "ts": "2026-12-08T17:16:00",
+          "marketStatus": "PRE_MID_GT"
+        },
+        {
+          "symbol": "NDX",
+          "price": "26,691.38",
+          "prevClose": 26454.18,
+          "open": null,
+          "volume": "",
+          "ts": "2026-12-08T17:16:00",
+          "marketStatus": "PRE_MID_GT"
+        },
+        {
+          "symbol": "SOX",
+          "price": "8,933.82",
+          "prevClose": 8991.85,
+          "open": null,
+          "volume": "",
+          "ts": "2026-12-08T17:16:01",
+          "marketStatus": "PRE_MID_GT"
+        },
+        {
+          "symbol": "AAPL",
+          "price": "$352.33",
+          "prevClose": 349.46,
+          "open": 341.99,
+          "volume": "38,083,154",
+          "ts": "2026-12-08T22:25:07.2432683-05:00",
+          "marketStatus": "PRE_MID_GT"
+        }
+      ],
+      "rejected": null
+    },
+    "historical": {
+      "COMP": {
+        "ok": true,
+        "ms": 4185,
+        "bytes": 1069550,
+        "totalRecords": 10894,
+        "rows": 9999,
+        "validRows": 9848,
+        "zeroOhlcRows": 151,
+        "newest": {
+          "d": "2026-12-07",
+          "o": 23920.16,
+          "c": 23826.04,
+          "h": 23971.64,
+          "l": 23720.29,
+          "v": null
+        },
+        "oldest": {
+          "d": "1988-03-17",
+          "o": 380.4,
+          "c": 380.7,
+          "h": 380.9,
+          "l": 378.6,
+          "v": null
+        },
+        "oldestValid": {
+          "d": "1988-03-17",
+          "o": 380.4,
+          "c": 380.7,
+          "h": 380.9,
+          "l": 378.6,
+          "v": null
+        },
+        "volumeField": "--"
+      },
+      "NDX": {
+        "ok": true,
+        "ms": 3253,
+        "bytes": 848912,
+        "totalRecords": 7854,
+        "rows": 7854,
+        "validRows": 7585,
+        "zeroOhlcRows": 269,
+        "newest": {
+          "d": "2026-12-07",
+          "o": 26565.42,
+          "c": 26454.18,
+          "h": 26635.73,
+          "l": 26342.65,
+          "v": null
+        },
+        "oldest": {
+          "d": "1996-06-06",
+          "o": 661.07,
+          "c": 662.93,
+          "h": 665.07,
+          "l": 655.95,
+          "v": null
+        },
+        "oldestValid": {
+          "d": "1996-06-06",
+          "o": 661.07,
+          "c": 662.93,
+          "h": 665.07,
+          "l": 655.95,
+          "v": null
+        },
+        "volumeField": "--"
+      },
+      "SOX": {
+        "ok": true,
+        "ms": 3431,
+        "bytes": 1022314,
+        "totalRecords": 12141,
+        "rows": 9999,
+        "validRows": 8076,
+        "zeroOhlcRows": 1923,
+        "newest": {
+          "d": "2026-12-07",
+          "o": 8999.16,
+          "c": 8991.85,
+          "h": 9056.93,
+          "l": 8835.48,
+          "v": null
+        },
+        "oldest": {
+          "d": "1988-03-17",
+          "o": 0,
+          "c": 479.49,
+          "h": 0,
+          "l": 0,
+          "v": null
+        },
+        "oldestValid": {
+          "d": "1994-05-04",
+          "o": 120.5,
+          "c": 119,
+          "h": 121.3,
+          "l": 118.9,
+          "v": null
+        },
+        "volumeField": "--"
+      }
+    },
+    "intraday": {
+      "COMP": {
+        "ok": true,
+        "ms": 1148,
+        "bytes": 32993,
+        "points": 391,
+        "firstLabel": "1:35 PM ET",
+        "lastLabel": "1:34 PM ET",
+        "firstXAsUTC": "2026-12-08T13:35:58.000Z",
+        "lastXAsUTC": "2026-12-08T13:34:58.000Z",
+        "hasExtended": true
+      },
+      "NDX": {
+        "ok": true,
+        "ms": 2333,
+        "bytes": 32977,
+        "points": 391,
+        "firstLabel": "1:28 PM ET",
+        "lastLabel": "1:27 PM ET",
+        "firstXAsUTC": "2026-12-08T13:28:58.000Z",
+        "lastXAsUTC": "2026-12-08T13:27:58.000Z",
+        "hasExtended": true
+      },
+      "SOX": {
+        "ok": true,
+        "ms": 3392,
+        "bytes": 32198,
+        "points": 391,
+        "firstLabel": "1:43 PM ET",
+        "lastLabel": "1:42 PM ET",
+        "firstXAsUTC": "2026-12-08T13:43:58.000Z",
+        "lastXAsUTC": "2026-12-08T13:42:58.000Z",
+        "hasExtended": true
+      },
+      "AAPL": {
+        "ok": true,
+        "ms": 3117,
+        "bytes": 8500,
+        "points": 51,
+        "firstLabel": "9:00 PM ET",
+        "lastLabel": "10:00 PM ET",
+        "firstXAsUTC": "2026-12-08T21:00:00.000Z",
+        "lastXAsUTC": "2026-12-08T22:00:00.000Z",
+        "hasExtended": true
+      }
+    },
+    "chartRange": {
+      "1d-2026-12-04": {
+        "points": 1,
+        "ms": 3268,
+        "bytes": 527,
+        "sample": {
+          "z": {
+            "lastSalePrice": "24,186.78",
+            "percentageChange": "-1.93",
+            "netChange": "-192.88",
+            "dateTime": "12/4/2026"
+          },
+          "x": 1796342400000,
+          "y": 24186.78
+        },
+        "fields": [
+          "lastSalePrice",
+          "percentageChange",
+          "netChange",
+          "dateTime"
+        ]
+      },
+      "1w-2026-12-01": {
+        "points": 4,
+        "ms": 3317,
+        "bytes": 936,
+        "sample": {
+          "z": {
+            "lastSalePrice": "24,800.05",
+            "percentageChange": "2.34",
+            "netChange": "233.61",
+            "dateTime": "12/1/2026"
+          },
+          "x": 1796083200000,
+          "y": 24800.05
+        },
+        "fields": [
+          "lastSalePrice",
+          "percentageChange",
+          "netChange",
+          "dateTime"
+        ]
+      },
+      "1y-2025-01-01": {
+        "points": 485,
+        "ms": 1342,
+        "bytes": 66815,
+        "sample": {
+          "z": {
+            "lastSalePrice": "19,280.79",
+            "percentageChange": "-1.23",
+            "netChange": "-123.11",
+            "dateTime": "1/2/2025"
+          },
+          "x": 1735776000000,
+          "y": 19280.79
+        },
+        "fields": [
+          "lastSalePrice",
+          "percentageChange",
+          "netChange",
+          "dateTime"
+        ]
+      }
+    },
+    "extended": {
+      "idx-pre": {
+        "status": 200,
+        "msg": "Unsupported Asset Class",
+        "ms": 3117,
+        "hasData": false
+      },
+      "idx-post": {
+        "status": 200,
+        "msg": "Unsupported Asset Class",
+        "ms": 1062,
+        "hasData": false
+      },
+      "stk-pre": {
+        "status": 200,
+        "msg": "",
+        "ms": 1040,
+        "hasData": true,
+        "sample": {
+          "consolidated": "$350.17 -3.88 (-1.10%)",
+          "volume": "199,507",
+          "highPrice": "$351.1 (09:29:14 AM)",
+          "lowPrice": "$348 (02:31:01 AM)",
+          "delta": "down"
+        }
+      },
+      "stk-post": {
+        "status": 200,
+        "msg": "",
+        "ms": 1244,
+        "hasData": true
+      },
+      "idx-afterhours": {
+        "status": 404,
+        "msg": "",
+        "ms": 3199,
+        "hasData": false
+      }
+    },
+    "cors": {
+      "acao": null,
+      "headers": {
+        "akamai-grn": "0.540c0317.1796786745.b9de427",
+        "cache-control": "max-age=0, no-cache, no-store",
+        "content-encoding": "gzip",
+        "content-type": "application/json; charset=utf-8",
+        "server": "Kestrel",
+        "set-cookie": "akaalb_ALB_Default=~op=ao_api__east1:ao_api_central1|~rv=84~m=ao_api_central1:0|~os=ff51b6e767de05e2054c5c99e232919a~id=b2b298962830b6440bcd79587d059cbe; path=/; HttpOnly; Secure; SameSite=None"
+      }
+    },
+    "noUA": {
+      "status": 200,
+      "ms": 19,
+      "error": null
+    },
+    "crossCheck": {
+      "COMP": {
+        "localFile": "data/kline/ixic.json",
+        "localSource": "腾讯行情",
+        "localBars": 8892,
+        "localLast": {
+          "t": "2026-12-08",
+          "o": 23899.27,
+          "c": 24026.1,
+          "h": 24086.85,
+          "l": 23804.6,
+          "v": 7790792612
+        },
+        "nasdaqNewest": {
+          "d": "2026-12-07",
+          "o": 23920.16,
+          "c": 23826.04,
+          "h": 23971.64,
+          "l": 23720.29,
+          "v": null
+        },
+        "sameDay": false,
+        "diff": null
+      },
+      "NDX": {
+        "localFile": "data/kline/ndx.json",
+        "localSource": "腾讯行情",
+        "localBars": 1929,
+        "localLast": {
+          "t": "2026-12-08",
+          "o": 26560.38,
+          "c": 26691.38,
+          "h": 26785.72,
+          "l": 26456.17,
+          "v": 1357983794
+        },
+        "nasdaqNewest": {
+          "d": "2026-12-07",
+          "o": 26565.42,
+          "c": 26454.18,
+          "h": 26635.73,
+          "l": 26342.65,
+          "v": null
+        },
+        "sameDay": false,
+        "diff": null
+      },
+      "SOX": {
+        "localFile": "data/kline/sox.json",
+        "localSource": "东方财富",
+        "localBars": 110,
+        "localLast": {
+          "t": "2026-12-08",
+          "o": 9081.83,
+          "c": 8933.82,
+          "h": 9121.32,
+          "l": 8851.35,
+          "v": 0
+        },
+        "nasdaqNewest": {
+          "d": "2026-12-07",
+          "o": 8999.16,
+          "c": 8991.85,
+          "h": 9056.93,
+          "l": 8835.48,
+          "v": null
+        },
+        "sameDay": false,
+        "diff": null
+      }
+    }
+  }
+}
