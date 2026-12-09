@@ -1,0 +1,100 @@
+name: 纳指官网出口探测（一次性）
+
+# 目的：回答「GitHub Actions 出口能不能取到 api.nasdaq.com」——本机通了不代表 Actions 通。
+#   · 纳指官网要求浏览器 UA，且**没有 CORS**（探测第 8 步会复核）；
+#   · 东财当年就是「本机通、Actions 通、但 TLS 层对非浏览器客户端拒绝」，
+#     所以补历史能不能在生产链路里跑，必须在生产出口实测。
+#
+# 产物：docs/nasdaq-probe-actions/{summary.json,run.log,_job.json}（提交回仓库，匿名可读）
+#   raw/ 在提交前删掉：4.8MB 的原始日 K 响应对「出口是否可达」没有增量信息，
+#   summary.json 里已经逐项记了 status / ms / bytes。
+#
+# ⚠ 一次性探测，跑完由人工删除本文件，不并入日常调度。
+
+on:
+  workflow_dispatch:
+    inputs:
+      burst:
+        description: '连发限流测试的请求数（0 = 跳过，探测约 40s；30 约 +110s）'
+        required: false
+        default: '0'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/nasdaq-egress-probe.yml'
+      - 'scripts/probe-nasdaq.mjs'
+      - 'src/nasdaq.mjs'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macro-news-nasdaq-egress
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 准备 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 跑探测
+        continue-on-error: true
+        env:
+          OUT: docs/nasdaq-probe-actions
+          BURST: ${{ github.event.inputs.burst || '0' }}
+        run: |
+          set -o pipefail
+          mkdir -p "$OUT"
+          node scripts/probe-nasdaq.mjs 2>&1 | tee probe.log
+          cp probe.log "$OUT/run.log"
+          rm -rf "$OUT/raw"
+          {
+            echo "### 纳指官网出口探测 · $(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M')（北京）"
+            echo ""
+            echo "runner: \`${RUNNER_NAME}\` · 出口 IP: \`$(curl -s --max-time 10 https://api.ipify.org || echo 取不到)\`"
+            echo ""
+            echo '```'
+            tail -n 80 probe.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 记录运行状态（即使探测崩溃也要留证据）
+        if: always()
+        run: |
+          mkdir -p docs/nasdaq-probe-actions
+          node -e "
+            const fs = require('fs');
+            const p = 'docs/nasdaq-probe-actions/_job.json';
+            const hasSummary = fs.existsSync('docs/nasdaq-probe-actions/summary.json');
+            const log = fs.existsSync('probe.log') ? fs.readFileSync('probe.log', 'utf8').slice(-6000) : '（没有 probe.log：脚本可能根本没启动）';
+            fs.writeFileSync(p, JSON.stringify({
+              finishedAt: new Date().toISOString(),
+              runner: process.env.RUNNER_NAME || '',
+              jobStatus: process.env.JOB_STATUS || '',
+              producedSummary: hasSummary,
+              log
+            }, null, 2));
+            console.log('状态已写入', p, 'producedSummary=', hasSummary);
+          "
+        env:
+          JOB_STATUS: ${{ job.status }}
+
+      - name: 提交探测结果
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # 复用仓库统一的推送脚本：SSH-443 推送会被随机 reset，必须重试 + rebase。
+        # ⚠ 必须用块标量：MSG_PREFIX 的值里有「chore: 」，写成单行 plain scalar 会被 YAML
+        #   当成 mapping（作业直接解析失败）。
+        run: |
+          bash scripts/push-data.sh docs/nasdaq-probe-actions MSG_PREFIX="chore: 纳指官网 Actions 出口探测结果"

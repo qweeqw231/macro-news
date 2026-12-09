@@ -1,0 +1,61 @@
+{
+ "data": {
+  "symbol": "AAPL",
+  "companyName": "Apple Inc. Common Stock",
+  "stockType": "Common Stock",
+  "exchange": "NASDAQ-GS",
+  "isNasdaqListed": true,
+  "isNasdaq100": true,
+  "isHeld": false,
+  "primaryData": {
+   "lastSalePrice": "$350.91",
+   "netChange": "+1.45",
+   "percentageChange": "+0.41%",
+   "deltaIndicator": "up",
+   "lastTradeTimestamp": "Dec 8, 2026 10:46 AM ET",
+   "isRealTime": true,
+   "bidPrice": "$350.84",
+   "askPrice": "$350.91",
+   "bidSize": "160",
+   "askSize": "82",
+   "volume": "7,254,586.648733",
+   "currency": null
+  },
+  "secondaryData": null,
+  "marketStatus": "U.S. Trading Session",
+  "assetClass": "STOCKS",
+  "keyStats": {
+   "fiftyTwoWeekHighLow": {
+    "label": "52 Week Range:",
+    "value": "243.42 - 360.83"
+   },
+   "dayrange": {
+    "label": "High/Low:",
+    "value": "346.10 - 353.38"
+   }
+  },
+  "notifications": [
+   {
+    "headline": "HIGH TECHNICAL ATTRIBUTE",
+    "eventTypes": [
+     {
+      "message": "AAPL has a High Technical Rating by Nasdaq Dorsey Wright. Discover why technical analysis matters",
+      "eventName": "High Technical Attribute",
+      "url": {
+       "label": "Discover why technical analysis matters",
+       "value": "https://www.nasdaq.com/solutions/nasdaq-dorsey-wright/technical-analysis"
+      },
+      "id": "tech_attribute"
+     }
+    ]
+   }
+  ],
+  "gtEnabled": true
+ },
+ "message": null,
+ "status": {
+  "rCode": 200,
+  "bCodeMessage": null,
+  "developerMessage": null
+ }
+}

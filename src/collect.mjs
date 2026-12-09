@@ -23,7 +23,7 @@ import { fetchPortfolioQuotesFast } from './portfolio.mjs';
 import { finalizeClosedQuotes } from './quote-finalize.mjs';
 import { readBriefingMeta } from './brief-meta.mjs';
 import { dedupeItems } from './news-dedupe.mjs';
-import { decideBars, markCloseOnlyBars, barTime } from './kline-guard.mjs';
+import { decideBars, extendHistory, HISTORY_EXTENSION_SOURCES, markCloseOnlyBars, barTime } from './kline-guard.mjs';
 import { aggregateDaily, collapsePeriodDuplicates } from './aggregate.mjs';
 import { acquireKlineLock, releaseKlineLock, lockSkipText } from './kline-lock.mjs';
 import { newsDay } from './news-day.mjs';
@@ -203,11 +203,16 @@ async function collectKlines(startedAt, onlyKeys) {
           // 2.4.10：短序列不得覆盖长序列（见 src/kline-guard.mjs）
           //   derived（自有日 K 聚合）不走源侧比较：聚合是我们自己的口径，重叠段已与源侧逐桶一致；
           //   只做一条防呆 —— 聚合根数不能明显少于现有文件（防止日 K 抓残后把周/月写秃）。
+          // 2026-12-09：补历史源（纳指官网）走 extendHistory —— 只往左追加、重叠段旧值优先，
+          //   因为官网历史存在「停市日抄写 / 平 bar 填充」的硬伤，不能让它覆盖现网正确的老数据。
+          const extensionSource = HISTORY_EXTENSION_SOURCES.has(getKlineSource());
           const decision = derive
             ? (incoming.length >= (prev?.bars?.length || 0) - 5
                 ? { action: 'derive', bars: incoming }
                 : { action: 'reject', reason: 'derive-shorter', bars: incoming })
-            : decideBars(prev && prev.bars, incoming);
+            : extensionSource
+              ? extendHistory(prev && prev.bars, incoming)
+              : decideBars(prev && prev.bars, incoming);
           if (decision.action === 'reject') {
             rejected.push(
               `${key}/${spec.period}: ${decision.reason}` +

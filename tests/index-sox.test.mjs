@@ -6,7 +6,8 @@
 //   · 东财 secid 是 **251.SOX**，不是 100. 段 —— 251 是另一套海外指数转播市场；
 //   · 腾讯 usSOX 为空、新浪 gb_sox 有实时价但**没有日 K**
 //     （US_MinKService.getDailyK?symbol=sox 返回 null）⇒ 日/周/月只有一个源；
-//   · 日 K **起点 2026-07-06**（东财转播起点，指定 end=20250101 返回 0 行）；
+//   · 日 K **起点 1994-05-04**（2026-12-09 起由纳指官网 SOX 补历史，8,075 根）；
+//     东财 251.SOX 的 2026-07-06 只剩重叠段意义，不再决定起点；
 //     根数随交易日增长，断言只钉起点与下限，不钉精确根数（否则每天漂移）；
 //     不拿 SOXX / SMH 等 ETF 补历史（基金 ≠ 指数）；
 //   · 分钟 K 由服务端预生成，快照 am/pm 与 dji/ixic/spx **完全同口径**。
@@ -73,32 +74,65 @@ test('快照：am / pm 都包含 sox，且与 dji/ixic/spx 同口径（不单独
   assert.ok(!/key\s*===\s*'sox'/.test(src), 'snapshot.mjs 不应为 sox 写单独分支');
 });
 
-test('K 线：日 K 起点固定 2026-07-06，周 / 月 / 全量只钉下限（根数随交易日增长）', () => {
+test('K 线：日 K 起点 1994-05-04（纳指官网补历史），周 / 月 / 全量只钉下限', () => {
   const d = json('data/kline/sox.json');
   assert.equal(d.name, '费城半导体指数');
   assert.equal(d.market, 'US');
   assert.equal(d.period, '1d');
-  // 2.11.1：不再断言精确根数（每天会 +1），只钉源侧起点与下限。
-  assert.ok(d.bars.length >= 89, `日 K 根数不足：${d.bars.length}`);
-  assert.equal(d.bars[0].t, '2026-07-06', '日 K 起点应为 2026-07-06');
+  // 2026-12-09：历史改由纳指官网（SOX）补 —— 有效日线 1994-05-04 起 8,075 根，
+  //   东财 251.SOX 的 2026-07-06 只在重叠段里（不再决定起点）。
+  //   1994 之前官网回的是「常量 479.49 + 全 0 开高低」的假数据，适配器已丢弃。
+  assert.ok(d.bars.length >= 8000, `日 K 根数不足：${d.bars.length}`);
+  assert.equal(d.bars[0].t, '1994-05-04', '日 K 起点应为 1994-05-04');
   const lastDaily = d.bars[d.bars.length - 1].t;
   assert.ok(lastDaily >= '2026-11-06', `日 K 末根过旧：${lastDaily}`);
 
   const w = json('data/kline/sox_1w.json');
   assert.equal(w.period, '1w');
-  assert.ok(w.bars.length >= 18, `周 K 根数不足：${w.bars.length}`);
+  assert.ok(w.bars.length >= 1600, `周 K 根数不足：${w.bars.length}`);
 
   const m = json('data/kline/sox_1M.json');
   assert.equal(m.period, '1M');
-  assert.ok(m.bars.length >= 5, `月 K 根数不足：${m.bars.length}`);
+  assert.ok(m.bars.length >= 380, `月 K 根数不足：${m.bars.length}`);
 
-  // 全量文件：起点不能被 ETF 补早；末根允许比日 K 落后一天（_full 由另一个脚本生成）
+  // 全量文件：起点与日 K 一致；末根允许比日 K 落后一天（_full 由另一个脚本生成）
   const full = json('data/kline/sox_full.json');
-  assert.ok(full.bars.length >= 89, `全量根数不足：${full.bars.length}`);
-  assert.equal(full.bars[0][0], '2026-07-06');
+  assert.ok(full.bars.length >= 8000, `全量根数不足：${full.bars.length}`);
+  assert.equal(full.bars[0][0], '1994-05-04');
   const lastFull = full.bars[full.bars.length - 1][0];
   assert.ok(lastFull >= '2026-11-06', `全量末根过旧：${lastFull}`);
   assert.ok(lastFull <= lastDaily, `全量末根不应晚于日 K：${lastFull} > ${lastDaily}`);
+});
+
+test('量能：补历史不得抹掉旧成交量（重叠段旧值优先）', () => {
+  // 2026-12-09：补历史走 extendHistory（旧值优先），所以判据是「旧文件里有量的根一根都不能变成 0」。
+  //   与补历史前对照：ixic.json 8,892 根里 4,959 根有量、首个有量根是 2007-03-19；
+  //   补完后根数涨到 10,566，有量根数必须仍是 4,959（只能增加，不能减少）。
+  const d = json('data/kline/ixic.json');
+  const bar = d.bars.find((b) => b.t === '2007-03-19');
+  assert.ok(bar, '缺少 2007-03-19 这根（补历史前 ixic 的首个有量根）');
+  assert.equal(Number(bar.v), 1650970016, `补历史把旧量能改了：v=${bar.v}`);
+  assert.ok(Number(bar.c) > 0, '该根收盘价不应为 0');
+  const nonzero = d.bars.filter((b) => Number(b.v) > 0).length;
+  assert.ok(nonzero >= 4959, `有量根数从 4,959 掉到 ${nonzero}`);
+
+  const full = json('data/kline/ixic_full.json');
+  const fbar = full.bars.find((b) => b[0] === '2007-03-19');
+  assert.ok(fbar && Number(fbar[5]) === 1650970016, `全量文件量能丢失：${fbar && fbar[5]}`);
+  assert.ok(full.bars.filter((b) => Number(b[5]) > 0).length >= 4958);
+
+  // 官网对指数的早期段大多不给量 ⇒ 允许 v=0，但不能出现负数/NaN
+  for (const b of d.bars) assert.ok(Number.isFinite(Number(b.v)) && Number(b.v) >= 0, `非法成交量 ${b.t}`);
+});
+
+test('量能：SOX 补历史反而补进了量（东财 251.SOX 原本整份 v=0）', () => {
+  // 东财对 251.SOX 不给成交量（补历史前 sox.json 110 根全是 0）；
+  // 纳指官网在 1995-02-22 ~ 2001-03-16 这一段是给了量的，共 945 根。
+  const d = json('data/kline/sox.json');
+  const withVol = d.bars.filter((b) => Number(b.v) > 0);
+  assert.ok(withVol.length >= 900, `有量根数偏少：${withVol.length}`);
+  assert.equal(withVol[0].t, '1995-02-22');
+  for (const b of d.bars) assert.ok(Number.isFinite(Number(b.v)) && Number(b.v) >= 0, `非法成交量 ${b.t}`);
 });
 
 test('分钟 K：5 个周期都由服务端预生成（含 1m，且与月 K 文件名物理隔离）', () => {
@@ -114,11 +148,17 @@ test('分钟 K：5 个周期都由服务端预生成（含 1m，且与月 K 文�
   }
 });
 
-test('脚本：短历史白名单与分钟预生成目标都包含 sox', () => {
+test('脚本：sox 已移出短历史白名单，分钟预生成目标仍包含 sox', () => {
   const full = read('scripts/update-kline-full.mjs');
+  // 2026-12-09：纳指官网补历史后 SOX 有 8,076 根，不再享有 30 根的放行门槛；
+  //   白名单清空 = 它必须和别的标的一样过 MIN_BARS=1050 的校验（收紧，不是放宽）。
   assert.ok(
-    full.includes("const SHORT_HISTORY_KEYS = new Set(['sox']);"),
-    'update-kline-full.mjs 缺少 sox 短历史白名单（否则 89 根会被 MIN_BARS=1050 拒写）'
+    /const SHORT_HISTORY_KEYS = new Set\(\[\]\);/.test(full),
+    'update-kline-full.mjs 的短历史白名单应清空（sox 已有长历史）'
+  );
+  assert.ok(
+    !/SHORT_HISTORY_KEYS = new Set\(\['sox'\]\)/.test(full),
+    'sox 不应再留在短历史白名单里'
   );
 
   const minute = read('scripts/update-kline-minute.mjs');

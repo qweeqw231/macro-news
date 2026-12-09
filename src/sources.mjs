@@ -6,6 +6,7 @@ import https from 'node:https';
 import { ETFS, etfTxCode } from './etf.mjs';
 import { fetchBatchQuotes } from './quotes.mjs';
 import { emGetJSON, KLINE_HOSTS } from './em.mjs';
+import { nasdaqKline } from './nasdaq.mjs';
 import { titleFromText } from './news-title.mjs';
 import { pbcTimeFromUrl } from './pbc-time.mjs';
 import { describeSourceError } from './source-error.mjs';
@@ -599,7 +600,10 @@ export const INDICES = [
   { key: 'hs_tech',   name: '恒生科技',   market: 'HK', secid: '124.HSTECH', sina: null,    tx: 'hkHSTECH' },
   // 美股
   { key: 'dji',       name: '道琼斯',     market: 'US', secid: '100.DJIA',  sina: null,    tx: 'usDJI' },
-  { key: 'ixic',      name: '纳斯达克',   market: 'US', secid: '100.NDX',   sina: null,    tx: 'usIXIC' },
+  // 纳指综合：纳指官网符号是 **COMP**（不是 IXIC、也不是 NDX）。
+  // 2026-12-08 实测：纳指官网日线 1985-01-02 起 10,658 根，东财 100.NDX 只到 1991-08
+  // （8,891 根），同一交易日 OHLC 逐字段相等 ⇒ 补历史只换长度，不换口径。
+  { key: 'ixic',      name: '纳斯达克',   market: 'US', secid: '100.NDX',   sina: null,    tx: 'usIXIC', nasdaq: 'COMP' },
   { key: 'spx',       name: '标普500',    market: 'US', secid: '100.SPX',   sina: null,    tx: 'usINX' },
   // 费城半导体指数（2026-11-07 实测）：
   //   · 东财 secid **251.SOX**（注意不是 100. 段，它是另一套海外指数转播市场）——
@@ -609,7 +613,10 @@ export const INDICES = [
   //     ⇒ 日/周/月只能靠东财；
   //   · **日 K 只有 89 根、起点 2026-07-06**（东财转播起点，再往前取不到）。
   //     不用 SOXX / SMH 等 ETF 补历史 —— 那是基金不是指数，口径不同会串。
-  { key: 'sox',       name: '费城半导体指数', market: 'US', secid: '251.SOX', sina: null, tx: null },
+  // 2026-12-09：历史改由纳指官网补 —— 符号 SOX，有效日线 1994-05-04 起 8,076 根
+  //   （1994 之前官网回的是「常量 479.49 + 全 0 开高低」的假数据，已在适配器里丢弃）；
+  //   与东财重叠的 109 天 OHLC 逐字段一致，量能由 kline-guard 的 preserveVolumes 保住。
+  { key: 'sox',       name: '费城半导体指数', market: 'US', secid: '251.SOX', sina: null, tx: null, nasdaq: 'SOX' },
   // 其他（腾讯无对应代码 → 只能走东财）
   { key: 'n225',      name: '日经225',    market: 'JP', secid: '100.N225',  sina: null, tx: null },
   { key: 'dax',       name: '德国DAX',    market: 'EU', secid: '100.GDAXI', sina: null, tx: null },
@@ -692,6 +699,8 @@ export const INDICES = [
 export const PORTFOLIO_KLINE = [
   {
     key: 'ndx', name: '纳指100', market: 'US', secid: '100.NDX100', sina: null, tx: 'usNDX',
+    // 纳指官网符号 NDX：日线 1996-06-06 起 7,585 根（东财 100.NDX100 只到 2019-04）。
+    nasdaq: 'NDX',
     klineNote: '',
   },
   {
@@ -868,7 +877,7 @@ export function klineAvailable(key) {
   // sge_au9999 有东财 secid 也有上金所官网。
   const t = klineTarget(key);
   if (!t) return false;
-  return !!(t.secid || t.sina || t.tx || t.sinaGlobal || t.sinaFx || t.sge || t.binance);
+  return !!(t.secid || t.sina || t.tx || t.sinaGlobal || t.sinaFx || t.sge || t.binance || t.nasdaq);
 }
 
 export const KLINE_PERIODS = ['1d', '1w', '1M', '1m', '5m', '15m', '30m', '60m'];
@@ -1116,6 +1125,13 @@ export async function binanceKlines(symbol, interval, limit = 1000) {
  *
  * @returns {{name:string, run:() => Promise<object[]>}[]}
  */
+/**
+ * 纳指官网只在「要大历史」时插到源链最前面。
+ * 它一次请求就回全量日线（COMP 10,658 根 / 约 1 MB 未压缩、190 KB gzip），
+ * 而 update-kline-last 每小时只要最后 1 根（limit=5）—— 那种场景让它排最后兜底。
+ */
+const NASDAQ_LONG_LIMIT = 1000;
+
 function klineProviders(idx, period, limit) {
   const P = [];
   const klt = EM_KLT[period];
@@ -1228,6 +1244,16 @@ function klineProviders(idx, period, limit) {
     },
   });
 
+  const pushNasdaq = () => P.push({
+    name: '纳斯达克官网',
+    volUnit: 'share',
+    run: async () => {
+      if (!idx.nasdaq) throw new Error('纳斯达克无该标的');
+      // 只做日线；周/月由本模块用该日线聚合。分钟明确不支持（官网只有当日 1 分钟）。
+      return nasdaqKline(idx.nasdaq, period, limit);
+    },
+  });
+
   const pushBinance = () => P.push({
     name: '币安',
     run: async () => {
@@ -1276,7 +1302,28 @@ function klineProviders(idx, period, limit) {
     // 新浪 HK 的 K 线接口本来就返回 null（见 INDICES 注释），注册了也只会多一条失败日志。
     pushEm();
   }
-  else { pushEm(); pushSina(); pushTx(); }
+  else {
+    // ── 美股：纳指官网补历史（2026-12-09）──
+    // 只有 ixic / ndx / sox 挂了 idx.nasdaq（道指、标普官网没有符号，仍只走东财/腾讯）。
+    // 插队条件 = 「要的是大历史」(limit >= 1000) 且是日/周/月：
+    //   · 纳指官网一次就返回**全量** 1 MB（COMP 10,658 根），而日常只要最后几根
+    //     （update-kline-last 用 limit=5）⇒ 那种场景排在最后兜底，别每小时拉 1 MB；
+    //   · 东财/腾讯排在它后面：纳指官网**对指数不给成交量**（volume="--"），
+    //     量能靠 kline-guard 的 preserveVolumes 从旧文件里保住，不依赖这两个源。
+    const dailyPeriod = period === '1d' || period === '1w' || period === '1M';
+    const wantsLongHistory = Number(limit) >= NASDAQ_LONG_LIMIT;
+    if (idx.nasdaq && dailyPeriod && wantsLongHistory) {
+      pushNasdaq();
+      pushEm();
+      pushSina();
+      pushTx();
+    } else {
+      pushEm();
+      pushSina();
+      pushTx();
+      if (idx.nasdaq && dailyPeriod) pushNasdaq();
+    }
+  }
   return P;
 }
 

@@ -25,7 +25,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INDICES, PORTFOLIO_KLINE, fetchKline, getKlineSource } from '../src/sources.mjs';
-import { decideBars, markCloseOnlyBars } from '../src/kline-guard.mjs';
+import { decideBars, extendHistory, HISTORY_EXTENSION_SOURCES, markCloseOnlyBars } from '../src/kline-guard.mjs';
 import { acquireKlineLock, releaseKlineLock, lockSkipText } from '../src/kline-lock.mjs';
 import { dropUnclosedBars, CAL } from '../src/kline-finalize.mjs';
 
@@ -54,11 +54,12 @@ const LIMIT = 20000;
 const MIN_BARS = 1050;
 
 // 源侧本身就只有短历史的标的：它们的「全量」确实很短，MIN_BARS 不适用。
-//   sox（费城半导体）：东财 251.SOX **2026-07-06 才开始转播**，日K 只有 89 根，
-//     再往前取不到（实测指定 end=20250101 返回 0 行，不是分页/lmt 的问题）。
-//     **不用 SOXX / SMH 等 ETF 补历史** —— 那是基金不是指数，口径不同会串。
-//     ⇒ 白名单放行，前端会在注记里如实写明起点，不让 3 个月看起来像全量。
-const SHORT_HISTORY_KEYS = new Set(['sox']);
+// ⚠ 2026-12-09：**名单已清空**。原先为 sox（费城半导体）保留的白名单在纳指官网
+//   补历史后失去语义 —— SOX 现在有 8,076 根（1994-05-04 起），必须按 MIN_BARS=1050
+//   正常校验；若哪天纳指官网取不到、只剩东财 109 根，**就该被拒写**，
+//   而不是拿 30 根的门槛把它当「全量」写进去（那正是这个白名单当初想防的反面）。
+//   保留常量与机制，留给真正源侧只有短历史的标的。
+const SHORT_HISTORY_KEYS = new Set([]);
 const SHORT_HISTORY_MIN_BARS = 30;
 
 const today = new Date().toISOString().slice(0, 10);
@@ -122,7 +123,10 @@ for (const idx of list) {
           const old = JSON.parse(await readFile(file, 'utf8'));
           // 存量里的当天 bar 也要先裁掉：否则 decideBars 会把它当「缺失的历史」合并回来
           const oldTrimmed = dropUnclosedBars(old.bars, idx.market, Date.now(), CAL).bars;
-          const d = decideBars(oldTrimmed, incoming);
+          // 2026-12-09：补历史源（纳指官网）只往左追加、重叠段旧值优先 —— 见 extendHistory 注释
+          const d = HISTORY_EXTENSION_SOURCES.has(getKlineSource())
+            ? extendHistory(oldTrimmed, incoming)
+            : decideBars(oldTrimmed, incoming);
           if (d.action === 'reject') {
             rejected++;
             console.log(`  ⛔ ${idx.key.padEnd(9)} rejected: shorter（新 ${incoming.length} 根 < 现有 ${(old.bars || []).length} 根），保留现有文件`);

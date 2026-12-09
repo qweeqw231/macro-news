@@ -332,3 +332,33 @@ export function decideBars(existing, incoming) {
     reason: missingOld ? 'gap-merge' : 'shorter-merge',
   };
 }
+
+/**
+ * 2026-12-09：历史补全源（目前只有纳指官网）专用的「只往左长、旧值优先」合并。
+ *
+ * 为什么不走 decideBars：
+ *   decideBars 的 `longer` 分支会**用新序列覆盖重叠区间的全部 OHLC**。纳指官网的
+ *   历史数据实测有两处硬伤（见 src/nasdaq.mjs 的注释）：2009-11-25 的整根 bar 被抄成
+ *   11-27 的值、9·11 停市期用平 bar 填充。若直接覆盖，会把现网（腾讯/东财口径）已经
+ *   正确、且用户要求「逐字段一致」的 8,892 根历史静默改错 —— 实测 ixic 会被改掉 193 根收盘
+ *   （最大偏差 1.73%）、ndx 18 根、sox 2 根。
+ *
+ * 所以补历史源只做**追加**：以 incoming 打底、再用现有序列覆盖同键，
+ * 重叠区间一律保留现有值，只有旧文件没有的日期才会被写进来。
+ * 这样既满足「补历史」，也天然满足「量能不能丢」（现有 bar 原样保留）。
+ */
+export const HISTORY_EXTENSION_SOURCES = new Set(['纳斯达克官网']);
+
+export function extendHistory(existing, incoming) {
+  const old = Array.isArray(existing) ? existing : [];
+  const next = Array.isArray(incoming) ? incoming : [];
+  if (!next.length) return { action: 'reject', bars: old, reason: 'empty' };
+  if (!old.length) return { action: 'accept', bars: next, reason: 'no-existing' };
+  const bars = mergeBars(next, old); // old 后写 ⇒ 同键以旧值为准
+  const added = bars.length - old.length;
+  return {
+    action: 'merge',
+    bars,
+    reason: added > 0 ? `left-extend+${added}` : 'left-extend-none',
+  };
+}
