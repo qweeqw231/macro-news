@@ -23,6 +23,19 @@ const isCloseOnly = (b) => (b && (b.z === 1 || b.z === true)) ||
 /** 时间键：对象行取 t、紧凑数组行取 [0]（与 kline-guard.barTime 同口径，这里避免循环依赖） */
 export const barTimeOf = (b) => (Array.isArray(b) ? String(b[0]) : String((b && b.t) || ''));
 
+/** 成交量：对象行 v、紧凑数组行 [5]（同样避免循环依赖） */
+const volumeOf = (b) => (Array.isArray(b) ? Number(b[5]) || 0 : Number(b && b.v) || 0);
+
+/** 改成交量（返回新行，不改入参） */
+const withVolume = (b, v) => {
+  if (Array.isArray(b)) {
+    const c = b.slice();
+    c[5] = v;
+    return c;
+  }
+  return { ...b, v };
+};
+
 /**
  * 周/月 K 的「周期键」：同一周期只能有一根 bar。
  *   · month → `YYYY-MM`
@@ -62,7 +75,14 @@ export function collapsePeriodDuplicates(bars, unit) {
   for (const b of list) {
     const k = periodKey(barTimeOf(b), unit);
     if (seen.has(k)) {
-      out[seen.get(k)] = b; // 同周期：保留最后（最新）一根，位置不变
+      // 同周期：保留最后（最新）一根，位置不变。
+      // 2026-12-09：但「最新一根没有成交量」时不得把同周期已有的成交量抹成 0。
+      //   实测 ixic_1w 的 2011-04-07（v=7.46e9，旧源给的）被纳指官网同周的另一根
+      //   （t=2011-04-08，官网对指数不给 volume）顶掉，成交量直接归零。
+      //   取同周期内的最大值：既保住旧量，又不会把「累计值」重复相加。
+      const prevBar = out[seen.get(k)];
+      const vol = Math.max(volumeOf(prevBar), volumeOf(b));
+      out[seen.get(k)] = vol === volumeOf(b) ? b : withVolume(b, vol);
       collapsed++;
       periods[k] = (periods[k] || 1) + 1;
     } else {

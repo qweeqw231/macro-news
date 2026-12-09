@@ -142,12 +142,16 @@ async function collectKlines(startedAt, onlyKeys) {
   // 2026-11-18：源侧周/月历史比我们短（或首桶口径不同）的这 6 个文件，不再依赖源侧周/月线，
   //   改用自有日 K 聚合生成：replace = 整条替换（早期导入的桶按 CHANGELOG 2.25.1 记录后移除），
   //   union = 保留早期历史、重叠段用聚合值覆盖（ndx 聚合只有 2019 起，不能砍掉 2007/2000 起的部分）。
+  //   union-old（2026-12-09）= 保留早期历史、重叠段也保旧值（只往左/往右追加），给 ndx 用：
+  //     它的日 K 历史是纳指官网补的，2007–2019 段没有成交量，拿它聚合会把现网周/月
+  //     的成交量抹成 0（实测 _1w 1,007 根里 606 根、_1M 324 根里 230 根），
+  //     且与旧源的周开盘价有 179 / 215 个字段的小幅差异 —— 补历史不该顺手改这些老数据。
   const WM_FROM_DAILY = new Map([
     ['sz_comp', { '1w': 'replace' }],
     ['hsi', { '1M': 'replace' }],
     ['spx', { '1M': 'replace' }],
     ['brent', { '1w': 'replace' }],
-    ['ndx', { '1w': 'union', '1M': 'union' }],
+    ['ndx', { '1w': 'union-old', '1M': 'union-old' }],
     // 2026-11-20：a100 的源侧历史比文件短（1d 4,977 < 5,798、1w 1,047 < 1,219、
     //   1M 247 < 290），每次都被 decideBars 判 shorter-overlap-mismatch 整份拒收，
     //   周/月因此停在 11-18。周/月改为自有日 K 聚合 + 保留现有历史（union）。
@@ -184,12 +188,16 @@ async function collectKlines(startedAt, onlyKeys) {
             const merged = new Map((prevDoc?.bars || []).map((b) => [barTime(b), b]));
             for (const b of agg) merged.set(barTime(b), b);
             incoming = [...merged.values()].sort((a, b) => (barTime(a) < barTime(b) ? -1 : 1));
+          } else if (derive === 'union-old') {
+            const prevDoc = await readJSON(file, null);
+            const merged = new Map((prevDoc?.bars || []).map((b) => [barTime(b), b]));
+            for (const b of agg) if (!merged.has(barTime(b))) merged.set(barTime(b), b);
+            incoming = [...merged.values()].sort((a, b) => (barTime(a) < barTime(b) ? -1 : 1));
           } else {
             incoming = agg;
           }
         } else {
           incoming = await fetchKline(key, spec.period, spec.limit);
-          if (spec.period === '1d') dailyBars = incoming;
         }
         const lock = await acquireKlineLock(key);
         if (!lock.ok) {
@@ -224,6 +232,11 @@ async function collectKlines(startedAt, onlyKeys) {
             );
             continue;
           }
+          // 2026-12-09：派生周期（WM_FROM_DAILY）必须用**合并后**的日 K 聚合。
+          //   原先这里存的是 fetchKline 的原始 incoming，而纳指官网对指数不给 volume —
+          //   拿它聚合出来的 ndx 周/月 K 整份 v=0，把旧成交量全抹了（实测 1,007 / 323 根）。
+          //   改存 decision.bars：extendHistory 的重叠段旧值优先已经在这里生效。
+          if (spec.period === '1d') dailyBars = decision.bars;
           // 2.28.0：周/月 K 一个周期只能有一根。未走完的桶其 `t` 是「桶内最后一根日线」、
           //   每天前移，decideBars 会把它判成「缺旧末根键」走 merge 并集 ⇒ 每天多一根。
           //   xau/brent/usdcny/n225/kospi 等全标的的 2026-11 因此各出现十余根假 K 线。

@@ -105,3 +105,35 @@ test('全库防回归：data/kline 里不存在同一周/月多根、也不存�
   }
   assert.deepEqual(offenders, [], `存在同周期重复 bar：${offenders.join('; ')}`);
 });
+
+// ── 2026-12-09：补历史（纳指官网）带来的两个量能回归 ──
+
+test('收敛同周期时不得把已有成交量抹成 0（保留最新一根，但带量）', () => {
+  // 实测：ixic_1w 的 2011-04-07（v=7.46e9，旧源给的）被纳指官网同周另一根
+  //   （t=2011-04-08，官网对指数不给 volume）顶掉，成交量直接归零。
+  const bars = [
+    { t: '2011-04-07', o: 2796.26, c: 2780.42, h: 2813.22, l: 2771.42, v: 7464089984 },
+    { t: '2011-04-08', o: 2796.26, c: 2780.42, h: 2815.55, l: 2772.4, v: 0 },
+  ];
+  const res = collapsePeriodDuplicates(bars, 'week');
+  assert.equal(res.bars.length, 1);
+  assert.equal(res.bars[0].t, '2011-04-08', '仍保留最新一根');
+  assert.equal(res.bars[0].v, 7464089984, '同周期已有的成交量必须保住');
+  // 紧凑数组行同理
+  const arr = collapsePeriodDuplicates(
+    [['2011-04-07', 1, 2, 3, 0.5, 900], ['2011-04-08', 1, 2, 3, 0.5, 0]],
+    'week'
+  );
+  assert.equal(arr.bars[0][5], 900);
+});
+
+test('ndx 的周/月走 union-old：重叠段保旧值，只做历史延长', () => {
+  // ndx 的日 K 历史是纳指官网补的，2007–2019 段没有成交量：
+  //   拿它聚合会让现网周/月的量整片归零，所以这条链路必须「重叠段保旧值」。
+  const src = read('src/collect.mjs');
+  assert.match(src, /\['ndx', \{ '1w': 'union-old', '1M': 'union-old' \}\]/);
+  assert.match(src, /derive === 'union-old'/);
+  // 派生用的日 K 必须是**合并后**的（否则纳指的 v=0 直接进聚合）
+  assert.match(src, /if \(spec\.period === '1d'\) dailyBars = decision\.bars;/);
+  assert.doesNotMatch(src, /if \(spec\.period === '1d'\) dailyBars = incoming;/);
+});
