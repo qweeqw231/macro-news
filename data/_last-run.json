@@ -6,92 +6,92 @@
     "consecutiveSkips": 0
   },
   "runner": "cloud",
-  "startedAt": "2026-12-10T04:08:17.341Z",
-  "durationMs": 41513,
+  "startedAt": "2026-12-10T04:23:21.350Z",
+  "durationMs": 25710,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 27556
+      "ms": 21279
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
       "ok": true,
       "count": 50,
-      "ms": 1464
+      "ms": 1152
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 1727
+      "ms": 1554
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 417
+      "ms": 594
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 1370
+      "ms": 1709
     },
     {
       "id": "fed",
       "label": "美联储",
       "ok": true,
       "count": 20,
-      "ms": 692
+      "ms": 811
     },
     {
       "id": "ecb",
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 934
+      "ms": 1404
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 4675
+      "ms": 5964
     }
   ],
-  "quotes": 57,
-  "added": 10,
+  "quotes": 76,
+  "added": 9,
   "news": {
     "cap": 1800,
     "capped": false,
-    "candidates": 5901,
-    "kept": 5901,
+    "candidates": 5910,
+    "kept": 5910,
     "evicted": 0,
-    "deduped": 318,
+    "deduped": 317,
     "days": [
       {
         "day": "2026-12-10",
-        "incoming": 207,
-        "candidates": 249,
-        "kept": 249,
+        "incoming": 213,
+        "candidates": 258,
+        "kept": 258,
         "evicted": 0,
-        "deduped": 197,
-        "added": 10
+        "deduped": 204,
+        "added": 9
       },
       {
         "day": "2026-12-09",
-        "incoming": 111,
+        "incoming": 103,
         "candidates": 1380,
         "kept": 1380,
         "evicted": 0,
-        "deduped": 111,
+        "deduped": 103,
         "added": 0
       },
       {
@@ -131,6 +131,5 @@
         "added": 0
       }
     ]
-  },
-  "quoteError": "18/66 失败：东财批量失败：HTTP 502"
+  }
 }
