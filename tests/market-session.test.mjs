@@ -273,6 +273,58 @@ test('港股 2026-12-24 平安夜：收市前实时，12:00 后已收盘（半�
   assert.equal(QS.sessionAt('HK', BJ('2026-12-24T12:05:00'), CAL).phase, 'post');
 });
 
+// ---------- FUT：CME 股指期货（纳指期货 nq，2026-12-10 接入） ----------
+// 期货与现货 US 的 23/5 **正好错位**：期货 17:00-18:00 ET 结算暂停、20:00-21:00 ET 照常交易。
+// 这组断言就是防止有人把 nq 复用到 US 会话上（那会把「交易中」显示成「维护暂停」）。
+test('期货 FUT：17:00-18:00 ET 结算暂停，20:00-21:00 ET 仍在交易', () => {
+  // 周二 17:30 ET = 北京周三 06:30
+  const maint = QS.sessionAt('FUT', BJ('2026-12-09T06:30:00'), CAL);
+  assert.equal(maint.phase, 'post');
+  assert.equal(maint.maintenance, true);
+  // 周二 20:30 ET = 北京周三 09:30（现货 US 这时是「维护暂停」，期货照常）
+  const eve = QS.sessionAt('FUT', BJ('2026-12-09T09:30:00'), CAL);
+  assert.equal(eve.phase, 'open');
+  assert.equal(eve.venue, 'extended');
+  // 周二 10:30 ET = 北京周二 23:30：与现货同一段，算 regular
+  assert.equal(QS.sessionAt('FUT', BJ('2026-12-09T23:30:00'), CAL).venue, 'regular');
+});
+
+test('期货 FUT：周日 18:00 ET 开、周五 17:00 ET 收', () => {
+  // 周日 18:30 ET = 北京周一 07:30
+  const sun = QS.sessionAt('FUT', BJ('2026-12-07T07:30:00'), CAL);
+  assert.equal(sun.phase, 'open');
+  assert.equal(sun.venue, 'extended');
+  // 周日 13:00 ET = 北京周一 02:00：还没开盘
+  assert.equal(QS.sessionAt('FUT', BJ('2026-12-07T02:00:00'), CAL).phase, 'weekend');
+  // 周五 17:30 ET = 北京周六 06:30：已收盘，且不是结算暂停
+  const fri = QS.sessionAt('FUT', BJ('2026-12-12T06:30:00'), CAL);
+  assert.equal(fri.phase, 'post');
+  assert.equal(!!fri.maintenance, false);
+  // 周六全天休市
+  assert.equal(QS.sessionAt('FUT', BJ('2026-12-12T22:00:00'), CAL).phase, 'weekend');
+});
+
+test('期货 FUT：结算暂停文案与最近收盘时刻按 17:00 ET', () => {
+  const r = QS.quoteStatus({
+    sourceTime: '2026-12-09T06:00:00+08:00',
+    now: BJ('2026-12-09T06:30:00'),
+    market: 'FUT',
+    calendar: CAL,
+  });
+  assert.equal(r.state, 'closed');
+  assert.equal(r.card, '结算暂停（17:00–18:00 ET）');
+  // 最近一次收盘 = 周二 17:00 ET = 北京周三 06:00
+  const lc = QS.lastCloseBefore('FUT', BJ('2026-12-09T07:00:00'), CAL);
+  assert.equal(lc.ms, BJ('2026-12-09T06:00:00'));
+  assert.equal(lc.hm, '17:00');
+});
+
+test('期货 FUT 不得混进 MARKET_SESSIONS（日 K 定稿只看这张表）', () => {
+  assert.equal(QS.MARKET_SESSIONS.FUT, undefined);
+  assert.ok(QS.CONTINUOUS_SESSIONS.FUT);
+  assert.equal(QS.dayCloseMs('FUT', '2026-12-09', CAL), null);
+});
+
 test('港股半日市：源返回上一交易日旧价也归已收盘，不标延迟', () => {
   const r = QS.quoteStatus({
     sourceTime: '2026-12-23T16:00:00+08:00',

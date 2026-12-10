@@ -114,6 +114,11 @@ export function validateQuote(q) {
   if (q.key === 'sge_au9999' && (q.price < 500 || q.price > 1500)) {
     return `上海金超出区间(${q.price})`;
   }
+  // 纳指期货（NQ 当月连续）：2026-12 约 26,000~27,000，区间放到 1k~10 万只做量级防错
+  // （防新浪字段错位把 26,700 读成 267 或 2.67）。
+  if (q.key === 'nq' && (q.price < 1000 || q.price > 100000)) {
+    return `纳指期货超出区间(${q.price})`;
+  }
   // 分品种价格区间。2.15.0：usdcny 改为离岸人民币（CNH），官方中间价单独 usdcny_mid；
   // 交叉盘按各自量级校验（日元/韩元是**100 单位**报价，所以阈值也是 100 单位口径）。
   const FX_RANGE = {
@@ -331,6 +336,45 @@ async function fetchHfQuote(code, key, name, market) {
       ? `${date}T${(f[6] || '00:00:00').padEnd(8, '0').slice(0, 8)}+08:00`
       : isoCN(),
     note: '',
+  };
+}
+
+// ============================================================================
+// 纳指期货 nq（CME E-mini NQ 当月连续）—— 新浪外盘实时报价
+// ============================================================================
+// 为什么走新浪而不是腾讯/东财：
+//   · 腾讯**没有**这个代码（`usNQ` 是 Nq Mobile 股票，不是期货；hf_NQ 腾讯不提供）；
+//   · 东财 push2 报价端点在本机长期 TLS 层拒绝（UND_ERR_SOCKET），不能作为服务端唯一来源；
+//   · 新浪 `hf_NQ` 实测可用：15 字段、时间戳为**北京时间**、无成交量、无持仓量。
+// 字段（2026-12-09 实测）：0 最新 / 2 买价 / 3 卖价 / 4 高 / 5 低 / 6 时间 / 7 昨结 / 8 开 / 12 日期 / 13 名称
+// ⚠ 期货的「昨结」是结算价不是收盘价 ⇒ changePct 以结算价为基准，与现货口径不同，note 已标。
+async function fetchNq() {
+  const text = await get('https://hq.sinajs.cn/list=hf_NQ', {
+    gbk: true, headers: { Referer: 'https://finance.sina.com.cn/' }, retries: 1,
+  });
+  const m = text.match(/="([^"]+)"/);
+  if (!m) throw new Error('新浪 hf_NQ 返回格式异常');
+  const f = m[1].split(',');
+  if (f.length < 14) throw new Error(`新浪 hf_NQ 字段不足(${f.length})`);
+  const price = num(f[0]);
+  if (!(price > 0)) throw new Error('新浪 hf_NQ 价格非法');
+  const prevClose = num(f[7]);
+  const date = f[12];
+  return {
+    key: 'nq',
+    name: '纳指期货',
+    market: 'FUT',
+    price,
+    open: num(f[8]),
+    high: num(f[4]),
+    low: num(f[5]),
+    prevClose,
+    changePct: prevClose > 0 ? Math.round((price / prevClose - 1) * 10000) / 100 : null,
+    // [6] 是北京时间 HH:mm:ss，[12] 是北京日期（期货连续交易，日期可能跨自然日）
+    updatedAt: /^\d{4}-\d{2}-\d{2}$/.test(date)
+      ? `${date}T${(f[6] || '00:00:00').padEnd(8, '0').slice(0, 8)}+08:00`
+      : isoCN(),
+    note: '当月连续；涨跌幅以昨结算价为基准',
   };
 }
 
@@ -628,6 +672,7 @@ async function fetchCgb1y() {
 
 export const PORTFOLIO_QUOTES = [
   { key: 'ndx', label: '纳指100', run: fetchNdx },
+  { key: 'nq', label: '纳指期货', run: fetchNq },
   { key: 'xau', label: '伦敦金', run: fetchXau },
   { key: 'xag', label: '伦敦银', run: fetchXag },
   { key: 'brent', label: '布伦特原油', run: fetchBrent },

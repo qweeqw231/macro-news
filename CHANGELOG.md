@@ -1,5 +1,45 @@
 # 更新日志
 
+## [3.7.8] - 2026-12-10
+
+### 新增：纳指期货 `nq`（CME E-mini NQ 当月连续，只做分钟级 + 独立 FUT 会话）
+
+- **要解决的问题**：美股 23/5 上线后，现货源（东财/腾讯）的日 K 与 5 分钟 K 仍停在 16:00 ET，
+  16:00–20:00 ET 与隔夜是观测空窗。实测东财 `103.NQ00Y`（小型纳指当月连续）的 5 分钟 K
+  按美东自然日 **276 根/天**，其中 **16:00–20:00 ET 有 36 根**、隔夜 00:00–09:30 ET 全覆盖。
+- **定位**：延长时段**走势参考**，不替代指数收盘；卡片注记写明与现指的基差（近 30 日
+  `+0.27% ± 0.36%`）与换月跳空（47 个季度换月日里 16 天残差 >0.3pp、最大 2.13pp）。
+- `assets/quote-status.js`
+  - 新增 `CONTINUOUS_SESSIONS.FUT`（America/New_York）：周日 18:00 → 周五 17:00 ET，
+    每日 17:00–18:00 ET 结算暂停；`futuresSession()` 处理跨周与跨日，`futuresLastClose()`
+    按**工作日 17:00 ET** 回溯（不能复用 `closeMinutesAll`：窗口 `[[1080,2460]]` 会把周五
+    收盘算成周六，导致周末把「已收盘」误标成「延迟」）。
+  - **刻意不放进 `MARKET_SESSIONS`**：`src/kline-finalize.mjs` 用这张表判定「交易所日线」，
+    放进去会让期货走日 K 定稿分支、写出未收盘的 bar。
+  - `quoteStatus` 的维护文案按市场区分：期货显示「结算暂停（17:00–18:00 ET）」，
+    不再套用现货的「维护暂停（20:00–21:00 ET）」。
+- `src/sources.mjs`：`PORTFOLIO_KLINE` 新增 `nq`（`secid: 103.NQ00Y`、`market: FUT`、
+  `minuteOnly: true`）；`klineProviders` 对 `minuteOnly` 标的一律只走东财，
+  且**日/周/月直接抛错**而不是静默降级（防止被 collect / kline-full 当成指数日线写盘）。
+- `src/collect.mjs` / `scripts/update-kline-full.mjs`：目标清单按 `minuteOnly` 过滤，
+  `nq` 不参与日/周/月与 `_full.json`。
+- `scripts/update-kline-minute.mjs`：`nq` 进 `TARGET_KEYS`、同时进 `MINUTE_HOLD_KEYS`
+  （只刷 5m/30m，东财额度 +2 次/轮，排在最后 ⇒ 真被限流时先降级）。
+- `src/portfolio.mjs`：新增 `fetchNq()`（新浪外盘 `hf_NQ`，GBK + Referer，1 次重试）；
+  字段映射 0/4/5/6/7/8/12，**涨跌幅以昨结算价**为基准（note 已标）；价格区间 1k~10 万防字段错位。
+  `PORTFOLIO_QUOTES` 与 `src/snapshot.mjs` 的 `buildTargets` 同步登记（保持
+  「quotes.json 条数 == 快照目标条数」的不变式），快照 note 标「期货连续合约：采集时点报价，非收盘价」。
+- 前端：`assets/market.js` 新增 `nq` 卡片（`market: FUT`、`klineSecid: 103.NQ00Y`）；
+  `assets/app.js` 新增 `FUT: '期货'` 分组（排在美股之后）与搜索别名；
+  K 线弹窗对 `nq` 只给分钟周期，且把恢复出来的 `1d` 夹回 `5m`（服务端刻意不生成日 K）。
+- **没动**：`src/kline-guard.mjs`、`src/kline-finalize.mjs`、`snapshot.mjs` 的
+  `BAR_CLOSED_AT`（`nq` 不在这些链路的目标里）；`worker/worker.js` 的 `INDICES`
+  （只服务 33 个指数，有 1:1 一致性测试）。
+- 回归：`node --test "tests/*.test.mjs"` **562/562 通过**（新增 `tests/nq-futures.test.mjs`
+  与 4 组 FUT 时刻断言：17:30 ET=结算暂停、20:30 ET=交易、周日 18:30 ET=交易、周五 17:30 ET=收盘）。
+- 已知边界：CME 假日（含感恩节次日早收）未建表，`FUT` 只按星期判断；报价仅新浪一条腿，
+  服务端 15 分钟一次，浏览器直连东财失败时卡片回落「本地快照」。
+
 ## [3.7.7] - 2026-12-08
 
 ### 适配：美股 23/5 只上「报价时钟」，日 K 定稿仍 16:00 ET

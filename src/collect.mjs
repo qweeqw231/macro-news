@@ -124,8 +124,13 @@ async function collectKlines(startedAt, onlyKeys) {
   let written = 0;
   const { INDICES, PORTFOLIO_KLINE, fetchKline, klineAvailable, klineTarget, getKlineSource } =
     await import('./sources.mjs');
-  // 23 个指数 + 6 个组合标的（纳指100 / 伦敦金 / 上海金 / 伦敦银 / 布伦特 / 人民币中间价）
-  const all = [...INDICES.map((i) => i.key), ...PORTFOLIO_KLINE.map((i) => i.key)];
+  // 23 个指数 + 组合标的（纳指100 / 伦敦金 / 上海金 / 伦敦银 / 布伦特 / 比特币 / 人民币中间价…）
+  // ⚠ minuteOnly 的标的不参与日/周/月（目前只有 nq 纳指期货：期货日 K 切日/无量/换月跳空，
+  //   见 src/sources.mjs 的 PORTFOLIO_KLINE.nq 注释），分钟级由 update-kline-minute 单独跑。
+  const all = [
+    ...INDICES.map((i) => i.key),
+    ...PORTFOLIO_KLINE.filter((i) => !i.minuteOnly).map((i) => i.key),
+  ];
   const keys = onlyKeys && onlyKeys.length ? all.filter((k) => onlyKeys.includes(k)) : all;
   // 2.14.0：日/周/月 K 一律按「源侧全量」请求，**不再设 1000 根这类够用就行的上限**。
   //   20000 是「不设上限」的哨兵值（与前端 klineLimit、update-kline-full 的 LIMIT 一致）：

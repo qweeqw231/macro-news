@@ -63,8 +63,8 @@ const SHORT_HISTORY_KEYS = new Set([]);
 const SHORT_HISTORY_MIN_BARS = 30;
 
 const today = new Date().toISOString().slice(0, 10);
-// 目标 = 23 个指数 + 6 个组合标的（纳指100 / 伦敦金 / 上海金 / 伦敦银 / 布伦特 / 人民币中间价）
-const ALL_TARGETS = [...INDICES, ...PORTFOLIO_KLINE];
+// 目标 = 全部指数 + 组合标的（minuteOnly 的 nq 除外：期货不做日 K 定稿）
+const ALL_TARGETS = [...INDICES, ...PORTFOLIO_KLINE.filter((i) => !i.minuteOnly)];
 const list = ONLY ? ALL_TARGETS.filter((i) => i.key === ONLY) : ALL_TARGETS;
 
 console.log(`[update-kline-full] 目标 ${list.length} 个标的 · limit=${LIMIT}${DRY ? '（dry-run）' : ''}`);

@@ -704,6 +704,19 @@ export const PORTFOLIO_KLINE = [
     klineNote: '',
   },
   {
+    // 纳指期货（CME E-mini NQ 当月连续）：2026-12-10 接入，**只做分钟级**。
+    //   · 唯一实测可用的 secid 是 103.NQ00Y（101~/102~/104~107、NQ2603、MNQ00Y 全部 data=null）；
+    //     东财 name = 「小型纳指当月连续」，5 分钟 K 按美东自然日 276 根/天，
+    //     其中 16:00-20:00 ET 有 36 根、隔夜 00:00-09:30 ET 全覆盖 —— 补的就是现货 23/5 的空窗。
+    //   · 刻意**不做日/周/月**（minuteOnly）：期货日 K 切日 = 北京 07:00（= CME 18:00 ET），
+    //     成交量恒 0，且连续合约换月跳空真实存在（47 个季度换月日里 16 天残差 >0.3pp、最大 2.13pp）。
+    //     这些口径与本站「指数收盘」不是同一序列，写进日 K 定稿会把两种价格混在一条线上。
+    //   · 全量日 K（update-kline-full）与 collect 的日/周/月都按 minuteOnly 过滤，不会生成文件。
+    key: 'nq', name: '纳指期货', market: 'FUT', secid: '103.NQ00Y', sina: null, tx: null,
+    minuteOnly: true,
+    klineNote: 'CME 纳指100期货当月连续（E-mini NQ）。仅分钟级：日 K 以北京 07:00 切日、无成交量、换月跳空，故不做日/周/月定稿；近 30 日基差 +0.27%±0.36%，换月日可超 2pp，与纳指100现指不是同一价格序列',
+  },
+  {
     // 伦敦金：日/周/月 = 新浪外盘 XAU（现货，2006 起 5183 根）；
     // 分钟 = 东财 122.XAU「黄金/美元·现货」。
     // 口径核对（2026-11-03，15 个交易日）：两者同日收盘最大差 **0.054%**，是同一标的同一条线。
@@ -1263,6 +1276,16 @@ function klineProviders(idx, period, limit) {
       return binanceKlines(idx.binance, iv, limit);
     },
   });
+
+  // 期货（minuteOnly）：只有东财分钟级。日/周/月**明确拒绝**而不是静默降级 ——
+  //   否则 fetchKline('nq','1d') 会拿到东财那条「北京 07:00 切日 + 无量 + 换月跳空」的序列，
+  //   被 collect / update-kline-full 当成指数日线写盘（见 PORTFOLIO_KLINE 的 nq 注释）。
+  if (idx.minuteOnly) {
+    const dailyPeriod = period === '1d' || period === '1w' || period === '1M';
+    if (dailyPeriod) throw new Error(`${idx.key} 只提供分钟级 K 线（不做日/周/月定稿）`);
+    pushEm();
+    return P;
+  }
 
   if (idx.binance) { pushBinance(); return P; }
   if (idx.sinaGlobal) {

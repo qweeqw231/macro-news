@@ -192,6 +192,20 @@
       tz: 'Asia/Shanghai', windows: [[0, 1440]], always: true,
       note: '7×24 连续：无休市，北京 08:00 切日（= UTC 00:00）',
     },
+    // FUT（CME 股指期货，站内只有 NQ 纳指100期货）：周日 18:00 ET 开 → 周五 17:00 ET 收，
+    //   每天 17:00-18:00 ET 是日结算暂停（实测 5 分钟 K 到 18:05 才恢复第一根）。
+    //   · 与现货 US 的 23/5 **正好错位**：现货 20:00-21:00 ET 维护暂停，期货这时照常交易；
+    //     期货 17:00-18:00 ET 暂停，现货这时还在延长时段。⇒ 不能复用 US 配置。
+    //   · 刻意**不**放进 MARKET_SESSIONS：期货不做日 K 定稿（src/kline-finalize.mjs 用
+    //     `MARKET_SESSIONS[market]` 是否存在判定「交易所日线」），放进同一张表会让
+    //     FUT 的日 K 走错分支、写出未收盘的 bar。
+    //   · 期货没有对应假日表（CME 假期与美股不同）⇒ cfg.markets 为空，节假日会显示「交易中」，
+    //     这是已知能力边界，不伪造。windows 只作口径记录，实际判定在 futuresSession()。
+    FUT: {
+      tz: 'America/New_York', windows: [[1080, 2460]],
+      futures: true, maintenance: [1020, 1080],
+      note: 'CME 股指期货：周日 18:00 → 周五 17:00（ET），每日 17:00-18:00 结算暂停',
+    },
   };
   var cfgFor = function (market) { return MARKET_SESSIONS[market] || CONTINUOUS_SESSIONS[market]; };
 
@@ -365,6 +379,63 @@
   }
 
   /**
+   * 期货时段（目前只有 CME 股指期货 FUT）。
+   * 与 24h 连续市场 / 交易所时段的区别：
+   *   · 周日晚 18:00 ET 开新一周，周五 17:00 ET 收（不是「周一开、周五收」）；
+   *   · 每天 17:00-18:00 ET 结算暂停（phase=post + maintenance）；
+   *   · 00:00-17:00 属于**前一晚 18:00 开始**的那一节，所以全天先判「在盘中」；
+   *   · 09:30-16:00 ET 视为 regular（与现货同一段），其余 open 一律 extended。
+   * ⚠ 没有假日表：节假日按「交易日」处理（已知边界，见 CONTINUOUS_SESSIONS.FUT 注释）。
+   */
+  function futuresSession(base, cfg, market, p, calendar) {
+    var close = (cfg.maintenance || [1020, 1080])[0];
+    var resume = (cfg.maintenance || [1020, 1080])[1];
+    if (p.wd === 0) {
+      // 周日 18:00 开新一周（周一必须是交易日，与 US 的 sundayFrom 同语义）
+      if (p.minutes >= resume && isTradingDay(market, shiftDate(p.date, 1), calendar)) {
+        base.phase = 'open';
+        base.venue = 'extended';
+        return base;
+      }
+      base.phase = 'weekend';
+      return base;
+    }
+    if (p.wd === 6) { base.phase = 'weekend'; return base; }
+    // 周五 17:00 之后直接进周末（不再有 18:00 的晚盘）
+    if (p.wd === 5 && p.minutes >= close) { base.phase = 'post'; return base; }
+    if (p.minutes >= close && p.minutes < resume) {
+      base.phase = 'post';
+      base.maintenance = true;
+      return base;
+    }
+    base.phase = 'open';
+    base.venue = (p.minutes >= 570 && p.minutes < 960) ? 'regular' : 'extended';
+    return base;
+  }
+
+  /**
+   * 期货「最近一次已完成的收盘」。
+   * 不能复用 closeMinutesAll：FUT 的窗口是 [[1080, 2460]]（18:00 → 次日 17:00），
+   * 按「日期 D + 2460 分钟」换算会把周五的收盘算成周六 17:00，
+   * 导致周末把「已收盘」误标成「延迟」。
+   * 这里改为直接按**工作日 17:00 ET** 回溯：周六/周日没有收盘，节假日不排除。
+   */
+  function futuresLastClose(cfg, now, p) {
+    var close = (cfg.maintenance || [1020, 1080])[0];
+    for (var i = 0; i <= 10; i++) {
+      var date = shiftDate(p.date, -i);
+      var wd = weekdayOf(date);
+      if (wd === 0 || wd === 6) continue;
+      var ms = zonedToUtc(date, close, cfg.tz);
+      if (ms <= Number(now)) {
+        var q = tzParts(ms, cfg.tz);
+        return { ms: ms, date: q.date, hm: pad(q.hh) + ':' + pad(q.mm) };
+      }
+    }
+    return null;
+  }
+
+  /**
    * 当前市场阶段：open / lunch / pre / post / weekend / holiday / unknown
    * @returns {{known:boolean, phase:string, local?:object, tz?:string,
    *            venue?:'regular'|'extended', maintenance?:boolean}}
@@ -386,6 +457,7 @@
     }
     if (cfg.always) { base.phase = 'open'; return base; }
     if (cfg.extended) return extendedSession(base, cfg, market, p, calendar);
+    if (cfg.futures) return futuresSession(base, cfg, market, p, calendar);
     if (p.wd === 0 || p.wd === 6) {
       // 上海金周五夜盘会跨到周六 02:30：周六凌晨仍算交易中，周日整日休市
       if (p.wd === 6 && cfg.tail && p.minutes < cfg.tail) { base.phase = 'open'; return base; }
@@ -429,6 +501,7 @@
     var cfg = cfgFor(market);
     if (!cfg) return null;
     var p = tzParts(now, cfg.tz);
+    if (cfg.futures) return futuresLastClose(cfg, now, p);
     for (var i = 0; i <= 14; i++) {
       var date = shiftDate(p.date, -i);
       if (!isTradingDay(market, date, calendar)) continue;
@@ -596,7 +669,10 @@
     // 维护暂停（美股 23/5 每日 20:00-21:00 ET）：不是收盘，也不是延迟，
     // 也不能把最近一次 16:00 收盘时刻写成“现在”。
     if (c.maintenance) {
-      var mCard = '维护暂停（20:00–21:00 ET）';
+      // 期货的每日 17:00-18:00 ET 是日结算暂停，不是现货 20:00-21:00 ET 的维护窗口
+      var mCard = opts.market === 'FUT'
+        ? '结算暂停（17:00–18:00 ET）'
+        : '维护暂停（20:00–21:00 ET）';
       var mClose = c.lastClose && c.lastClose.hm ? ' · 最近收盘 ' + c.lastClose.hm + ' ET' : '';
       return {
         state: 'closed',

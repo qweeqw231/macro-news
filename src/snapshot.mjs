@@ -193,9 +193,12 @@ function buildTargets() {
       amBar: '11:30',
     });
   }
-  // 组合 7 个 key：日频/24 小时连续，无分钟级历史 → 只在当日有效
+  // 组合 8 个 key：日频/24 小时连续，无分钟级历史 → 只在当日有效
   for (const [key, name, market] of [
     ['ndx', '纳指100', 'US'],
+    // 纳指期货（2026-12-10）：报价走新浪 hf_NQ，目标是「采集时点的连续合约报价」。
+    // 它没有日 K（minuteOnly），快照只记录当时的期指点位，不是收盘价。
+    ['nq', '纳指期货', 'FUT'],
     ['xau', '伦敦金', 'CMDTY'],
     ['xag', '伦敦银', 'CMDTY'],
     ['brent', '布伦特原油', 'CMDTY'],
@@ -385,7 +388,8 @@ async function buildSnapshot(date, session) {
         priceSource: 'daily',
         // 24 小时连续品种：写入的是「采集时点的报价」，不是交易所收盘价，必须如实标注。
         // 2.15.0 起把 FX 交叉盘也纳入这一口径（此前只有 xau）。
-        note: CONTINUOUS_24H.has(t.key) ? '24小时连续交易，非收盘价' : '',
+        note: CONTINUOUS_24H.has(t.key) ? '24小时连续交易，非收盘价'
+          : t.market === 'FUT' ? '期货连续合约：采集时点报价，非收盘价（每日 17:00 ET 结算）' : '',
       };
       priced++;
       continue;

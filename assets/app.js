@@ -180,14 +180,15 @@
     CN: 'A股', HK: '港股', US: '美股', JP: '日本', EU: '欧洲', UK: '英国', KR: '韩国',
     IN: '印度', VN: '越南',
     CMDTY: '大宗商品', SGE: '上海金', CRYPTO: '数字货币', FX: '外汇', ETF: '场内ETF',
+    FUT: '期货',
   };
 
   // 行情分组顺序（2.8.1 按实际关注顺序重排）：
-  //   A股 → 场内ETF → 港股 → 美股 → 欧洲 → 英国 → 大宗商品 → 上海金 → 数字货币 → 外汇
+  //   A股 → 场内ETF → 港股 → 美股 → 期货 → 欧洲 → 英国 → 大宗商品 → 上海金 → 数字货币 → 外汇
   //   → 日本 → 韩国 → 印度 → 越南
   // 不在此表里的市场排到最后：原先用 ORDER.indexOf 直接相减，未收录的市场得到 -1，
   // 会被静默顶到最前面（2.8.0 的印度 / 越南就是这样跑到 CN 上面的）。
-  const MARKET_ORDER = ['CN', 'ETF', 'HK', 'US', 'EU', 'UK', 'CMDTY', 'SGE', 'CRYPTO', 'FX', 'JP', 'KR', 'IN', 'VN'];
+  const MARKET_ORDER = ['CN', 'ETF', 'HK', 'US', 'FUT', 'EU', 'UK', 'CMDTY', 'SGE', 'CRYPTO', 'FX', 'JP', 'KR', 'IN', 'VN'];
   const marketRank = (mk) => {
     const i = MARKET_ORDER.indexOf(mk);
     return i < 0 ? MARKET_ORDER.length : i;
@@ -209,6 +210,7 @@
   // 分组名（港股 / 美股 / 大宗商品…）也进匹配，输入即筛整组。
   const MKT_ALIAS = {
     ndx: '纳指 nasdaq',
+    nq: '纳指期货 纳斯达克期货 纳指 期货 nq nq00y 迷你纳指 cme 隔夜 夜盘',
     xau: '黄金 金价 gold',
     xag: '白银 银价 silver',
     brent: '原油 油价 布油 oil',
@@ -248,7 +250,7 @@
     dji: 'DJI', ixic: 'IXIC', spx: 'SPX', sox: 'SOX', n225: 'N225',
     dax: 'DAX', cac40: 'CAC40', ukx: 'FTSE',
     sensex: 'SENSEX', vnindex: 'VNINDEX',
-    ndx: 'NDX', xau: 'XAU', xag: 'XAG', brent: 'BRENT', btc: 'BTC',
+    ndx: 'NDX', nq: 'NQ00Y', xau: 'XAU', xag: 'XAG', brent: 'BRENT', btc: 'BTC',
     sge_au9999: 'AU9999', usdcny: 'USDCNH', usdcny_mid: 'CNY', dxy: 'DXY', cgb_1y: 'CGB1Y',
     eurcny: 'EURCNY', gbpcny: 'GBPCNY', jpycny: 'JPYCNY', krwcny: 'KRWCNY', audcny: 'AUDCNY',
     eurusd: 'EURUSD', gbpusd: 'GBPUSD', usdjpy: 'USDJPY', usdkrw: 'USDKRW',
@@ -3383,6 +3385,8 @@
   };
   // 日频标的（1Y国债收益率）可用的周期
   const DAILY_PERIODS = ['1d', '1w', '1M', '1y'];
+  // 只有分钟级序列的标的（纳指期货 nq）：期货日 K 切日/无量/换月跳空，服务端不生成日/周/月
+  const MINUTE_PERIODS = ['1m', '5m', '15m', '30m', '60m'];
   // 均线：日/周/月/分钟用 5/10/20/30/60/120/250；年K 只用 5/10/20/30（单位是年），
   // 且数据长度不足 n 根时，MA_n 及更长的均线不绘制、对应按钮置灰。
   const YEAR_MA = [5, 10, 20, 30];
@@ -3518,8 +3522,13 @@
     // 1Y国债收益率是**逐日一条曲线**（中债只有日频），既没有分钟源也没有腾讯代码
     // ⇒ 分钟周期对它必然是空的，直接不渲染这几个页签，别让用户点了只得到一句「加载失败」
     const dailyOnly = key === 'cgb_1y';
+    // 纳指期货：只有分钟级（见 market.js 的 nq 注释）。若从 uiState 恢复成 '1d'，
+    // 必须先夹回 5m —— 否则会去请求一条服务端刻意不生成的日 K，得到空图。
+    const minuteOnly = key === 'nq';
+    if (minuteOnly && !MINUTE_PERIODS.includes(period)) period = '5m';
     Object.keys(PERIOD_LABEL).forEach((p) => {
       if (dailyOnly && !DAILY_PERIODS.includes(p)) return;
+      if (minuteOnly && !MINUTE_PERIODS.includes(p)) return;
       const b = el('button', 'pchip', PERIOD_LABEL[p]);
       b.dataset.period = p;
       b.onclick = () => loadKline(key, p);
