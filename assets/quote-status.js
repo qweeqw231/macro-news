@@ -570,7 +570,10 @@
       // 延长时段（美股 23/5 的盘前/盘后/夜盘）：东财报价停在 16:00 ET 是**源的能力边界**，
       //   不是本站抓取延迟。只要源时间已达最近一次 16:00 收盘，就归「延长时段」，
       //   由文案写明“源未更新（16:00）”，不能标“延迟”。
-      if (info.venue === 'extended') {
+      // ⚠ 期货（FUT）不走这条：CME 23 小时连续交易，新浪 hf_NQ 与东财都不会停在 17:00 ET，
+      //   报价久未更新就是采集/上游链路滞后 ⇒ 仍归「延迟」，否则会写成“源未更新（17:00）”。
+      var cfgM = cfgFor(market);
+      if (info.venue === 'extended' && !(cfgM && cfgM.futures)) {
         var lcE = lastCloseBefore(market, now, calendar);
         var srcE = Date.parse(sourceTime || '');
         if (lcE && Number.isFinite(srcE) && srcE >= lcE.ms - 2 * 60 * 1000) {

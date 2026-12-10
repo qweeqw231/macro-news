@@ -325,6 +325,29 @@ test('期货 FUT 不得混进 MARKET_SESSIONS（日 K 定稿只看这张表）',
   assert.equal(QS.dayCloseMs('FUT', '2026-12-09', CAL), null);
 });
 
+// 2026-12-10 复检补丁：期货是 23 小时连续交易，报价源不会在 17:00 ET 停手。
+// 「源未更新（17:00）」是现货源的文案，套到期货上会把本站采集滞后说成源的能力边界。
+test('期货 FUT：报价久未更新时标「延迟」，不写「源未更新（17:00）」', () => {
+  // 周二 20:30 ET = 北京周三 09:30（现货 US 维护暂停、期货照常），源时间停在 09:00
+  const stale = QS.quoteStatus({
+    sourceTime: '2026-12-10T09:00:00+08:00',
+    now: BJ('2026-12-10T09:30:00'),
+    market: 'FUT',
+    calendar: CAL,
+  });
+  assert.equal(stale.state, 'delayed');
+  assert.equal(stale.card, '09:00 · 延迟');
+  // 源时间新鲜时照常标实时
+  const fresh = QS.quoteStatus({
+    sourceTime: '2026-12-10T09:29:00+08:00',
+    now: BJ('2026-12-10T09:30:00'),
+    market: 'FUT',
+    calendar: CAL,
+  });
+  assert.equal(fresh.state, 'realtime');
+  assert.equal(fresh.card, '09:29 · 实时');
+});
+
 test('港股半日市：源返回上一交易日旧价也归已收盘，不标延迟', () => {
   const r = QS.quoteStatus({
     sourceTime: '2026-12-23T16:00:00+08:00',
