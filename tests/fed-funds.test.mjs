@@ -421,3 +421,67 @@ test('data/fed/events.json 与 dots.json 的统计自洽', (t) => {
     if (p.matchesHtml !== null) assert.equal(p.matchesHtml, true, `${p.date} 与官网中位数不一致`);
   }
 });
+
+// ── 弹窗几何契约（3.9.3） ────────────────────────────────────────────────
+// 触发缺陷的视口：1600×900 / 1440×900 / 1366×768 / 1280×800 / 1024×768。
+// 这些尺寸既不走 ≤640px 的底部抽屉断点，也不走 max-height:560px 的矮窗口断点，
+// 于是 .km-box 只有 max-height、没有 overflow ⇒ 内容按自然高度画到卡片圆角之外、
+// 直接压在遮罩上（看着像被遮罩压暗），紧贴的页脚「仓库提 issue」被夹在这片溢出区里。
+// 真实视口矩阵由 CDP 脚本取证，这里锁住让那五个尺寸坏掉的 CSS 前提。
+
+test('弹窗卡片自己被 max-height 截断时必须自己滚（.km-box 基础规则就要有 overflow）', () => {
+  const css = read('assets/style.css');
+  const box = css.match(/^\.km-box \{[\s\S]*?\n\}/m);
+  assert.ok(box, '缺少 .km-box 基础规则');
+  assert.match(box[0], /max-height:\s*92vh/);
+  assert.match(box[0], /overflow-y:\s*auto/,
+    '.km-box 只有 max-height 没有 overflow 时，内容会画到卡片外（3.9.3 的根因）');
+  assert.match(box[0], /display:\s*flex; flex-direction:\s*column/);
+  // 兜底不能只靠断点：≤640px 与 ≤560px 高两条断点里的 overflow 只是补丁
+  const mediaPatches = css.match(/\.km-box[^{]*\{[^}]*overflow-y:\s*auto[^}]*\}/g) || [];
+  assert.ok(mediaPatches.length >= 1);
+});
+
+test('会议列表不再自带内滚：滚动容器只留卡片一个', () => {
+  const css = read('assets/style.css');
+  const list = css.match(/^\.fe-list \{[\s\S]*?\n\}/m);
+  assert.ok(list, '缺少 .fe-list 规则');
+  assert.ok(!/max-height/.test(list[0]), '.fe-list 限高 + 内滚会让「滚到底」变成两段动作');
+  assert.ok(!/overflow/.test(list[0]), '.fe-list 不再做第二层滚动容器');
+  assert.match(list[0], /display:\s*grid/, '列表本身仍是网格布局');
+});
+
+test('弹窗自带脚注：免责声明与 issue 入口在卡片内部、在口径说明之后', () => {
+  const html = read('index.html');
+  const start = html.indexOf('id="fedModal"');
+  const end = html.indexOf('<!-- ============ 站内阅读器');
+  assert.ok(start > 0 && end > start, '未找到联邦基金弹窗块');
+  const modal = html.slice(start, end);
+  assert.match(modal, /class="km-foot" id="fedFoot"/);
+  assert.match(modal, /仓库提 issue/);
+  assert.ok(modal.indexOf('id="fdNote"') < modal.indexOf('id="fedFoot"'),
+    '脚注必须排在口径说明之后，才算卡片底部那一行');
+  // 脚注是静态 HTML：脚本失败时也在，且不会被 openFed 的 textContent 覆盖
+  const app = read('assets/app.js');
+  assert.ok(!app.includes("$('#fedFoot')"), 'openFed 不得覆写脚注（那是静态免责声明）');
+  const css = read('assets/style.css');
+  const foot = css.match(/^\.km-foot \{[\s\S]*?\n\}/m);
+  assert.ok(foot, '缺少 .km-foot 样式');
+  assert.match(foot[0], /border-top/, '脚注与正文之间要有分隔线');
+  assert.match(foot[0], /font-size:\s*\.74rem/);
+});
+
+test('遮罩铺满视口且高于页脚：页脚不得自带定位或层级', () => {
+  const css = read('assets/style.css');
+  const modal = css.match(/^\.kline-modal \{[\s\S]*?\n\}/m);
+  assert.ok(modal, '缺少 .kline-modal 规则');
+  assert.match(modal[0], /position:\s*fixed/);
+  assert.match(modal[0], /inset:\s*0/, '遮罩必须铺满整个视口');
+  assert.match(modal[0], /z-index:\s*200/);
+  const ft = css.match(/^\.ft \{[\s\S]*?\n\}/m);
+  assert.ok(ft, '缺少 .ft 规则');
+  assert.ok(!/z-index/.test(ft[0]), '页脚一旦有 z-index 就会浮到遮罩之上');
+  assert.ok(!/position:\s*(fixed|sticky|absolute)/.test(ft[0]), '页脚不得脱离文档流');
+  // 打开时锁住背景滚动
+  assert.match(css, /body\.kline-open \{ overflow: hidden; \}/);
+});

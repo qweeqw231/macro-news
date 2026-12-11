@@ -706,6 +706,13 @@ body.kline-open { overflow: hidden; }
   display: flex; flex-direction: column;
   padding: 1rem 1.15rem 1.15rem;
   box-shadow: 0 12px 28px rgba(0,0,0,.16);
+  /* 3.9.3：卡片自己被 max-height 截断时必须自己滚。
+     此前这里没有 overflow（只有 ≤640px 宽 / ≤560px 高两个断点补了 overflow-y:auto），
+     于是 641px 以上、560px 以上的窗口里，内容一旦高过 92vh 就照自然高度画出去：
+     联邦基金弹窗的会议列表、口径说明会越过卡片圆角、直接画在遮罩上（看着像被压暗），
+     紧挨着的页脚「仓库提 issue」又被夹在这片溢出区里。溢出裁到卡片内，滚动交还卡片。 */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .km-hd { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .6rem; }
 .km-title { display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap; }
@@ -757,6 +764,18 @@ body.kline-open { overflow: hidden; }
   margin-top: .6rem; font-size: .8rem; color: var(--ink-mute);
   font-family: var(--sans);
 }
+/* 3.9.3：弹窗自带的脚注（数据来源 + 反馈入口）。
+   此前弹窗底部没有这一行，卡片内容一溢出，紧贴着的**页脚**「仓库提 issue」就被看成
+   卡片的一部分：既没跟着卡片走，也没被遮罩压暗成一个整体。放进卡片里，
+   它就只跟内容一起在卡片内部滚动。 */
+.km-foot {
+  margin: .6rem 0 0; padding-top: .5rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--sans); font-size: .74rem; line-height: 1.6;
+  color: var(--ink-faint);
+}
+.km-foot a { color: var(--accent); text-decoration: none; }
+.km-foot a:hover { text-decoration: underline; }
 /* ===== 3.8.0 联邦基金利率：图例 / 事件列表 / 悬停浮窗 ===== */
 .fed-list { margin-bottom: .7rem; }
 .fed-canvas { position: relative; }
@@ -777,9 +796,12 @@ body.kline-open { overflow: hidden; }
 .fed-legend .fl-sq { width: 7px; height: 7px; background: var(--accent); }
 .fed-events { margin-top: .55rem; font-family: var(--sans); }
 .fe-hd { font-size: .72rem; color: var(--ink-faint); margin-bottom: .3rem; }
+/* 3.9.3：会议列表不再自己限高 + 内滚。
+   滚动容器只留 .km-box 一个：两层滚动（卡片 + 列表）会让「滚到底」变成两段动作，
+   手机上还容易卡在内层列表里出不来；限高 148px 也正是上一版列表越过卡片下缘的起点。 */
 .fe-list {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: .2rem .5rem; max-height: 148px; overflow: auto;
+  gap: .2rem .5rem;
 }
 .fed-ev {
   display: flex; align-items: center; gap: .35rem;
