@@ -8,8 +8,10 @@ Automated collection and archive of global macro news: **rates · FX · policy �
 |---|---|
 | Site | **https://qweeqw231.github.io/macro-news/** |
 | Form | Pure static site (GitHub Pages) + scheduled collection writing JSON; **no server / database needed** |
-| Data scale | **70 quote instruments** (26 indices + 32 on-exchange ETFs + 12 portfolio), 5 macro indicators, 8 news sources |
+| Data scale | **<!--doc:quoteInstruments-->79<!--/doc:quoteInstruments--> quote instruments** (<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> on-exchange ETFs + <!--doc:quotePortfolio-->14<!--/doc:quotePortfolio--> portfolio), <!--doc:macroIndicators-->5<!--/doc:macroIndicators--> macro indicators, <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
 | Frontend | Vanilla JS + hand-drawn Canvas K-lines, zero dependencies |
+
+> **Scale numbers are generated, not hand-written**: the instrument / index / ETF / portfolio / macro / source / tab counts above and below are computed by `node scripts/doc-numbers.mjs` from `src/sources.mjs` (`SOURCES` / `INDICES` / `PORTFOLIO_KLINE`), `src/etf.mjs`, `data/quotes.json`, `data/macro/index.json` and `index.html`, then written into `<!--doc:key-->` HTML-comment markers (not rendered). `node --test "tests/*.test.mjs"` fails when docs drift from the generated values — **change the script, not the numbers**.
 
 **Reading guide**: §1 is the global map; §2–3 are **specifications (facts)**; §4 is the data contract; §5–7 cover usage / deployment / troubleshooting; **design rationale is concentrated in §8** and kept apart from operational steps. History and abandoned approaches are at the end.
 
@@ -17,14 +19,14 @@ Automated collection and archive of global macro news: **rates · FX · policy �
 
 ## 1. What it is
 
-The site has four tabs (top on desktop/tablet, bottom on phones):
+The site has <!--doc:views-->6<!--/doc:views--> tabs (top on desktop/tablet, bottom on phones):
 
 | Tab | Content |
 |---|---|
 | Headlines | Search + channel filters + latest news (default view) |
-| Markets | Quote cards for 70 instruments, searchable by name / code / English abbreviation; click a card to open the K-line drawer |
+| Markets | Quote cards for <!--doc:quoteInstruments-->79<!--/doc:quoteInstruments--> instruments, searchable by name / code / English abbreviation; click a card to open the K-line drawer |
 | Archive | Lists item counts by day; click a day to see everything for that day |
-| Sources | Status / item count / elapsed time / errors for the 8 news sources |
+| Sources | Status / item count / elapsed time / errors for the <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
 
 The collection summary (last collection time / new items / quote items / total in the database) is rendered in the **footer** and stays visible in every view.
 
@@ -32,9 +34,9 @@ The collection summary (last collection time / new items / quote items / total i
 
 | Width | Navigation | Layout |
 |---|---|---|
-| ≤640px (phone) | Only the logo stays at the top; **four tabs fixed at the bottom** | Quote cards in 2 columns; K-line/reader bottom drawer; periods and moving averages each in a horizontally scrolling row |
-| 641–900px (tablet) | Four tabs at the top | Quote cards in 3–4 columns |
-| >900px (desktop) | Four tabs at the top | Quote cards in 4–5 columns |
+| ≤640px (phone) | Only the logo stays at the top; **<!--doc:views-->6<!--/doc:views--> tabs fixed at the bottom** | Quote cards in 2 columns; K-line/reader bottom drawer; periods and moving averages each in a horizontally scrolling row |
+| 641–900px (tablet) | <!--doc:views-->6<!--/doc:views--> tabs at the top | Quote cards in 3–4 columns |
+| >900px (desktop) | <!--doc:views-->6<!--/doc:views--> tabs at the top | Quote cards in 4–5 columns |
 
 - Verified on real pages at five widths — **320 / 390 / 430 / 768 / 1024** — with no horizontal overflow.
 - Notched screens / bottom gesture bars: `viewport-fit=cover` + `env(safe-area-inset-top/bottom)`.
@@ -61,7 +63,7 @@ Collection is split into five automatic pipelines (the briefing and history slic
 ```
                       ┌──────────────────── Pipeline ① every 15 minutes ────────────────────┐
 Cloudflare Worker ──> │ collect.yml → collect.mjs                                           │
-(external cron)       │   news + 53 instrument quotes + 6 portfolio quotes                  │──> commit/push
+(external cron)       │   news + index/ETF quotes + portfolio quotes                        │──> commit/push
                       └─────────────────────────────────────────────────────────────────────┘
                       ┌──────────────────────── Pipeline ② K-lines ─────────────────────────┐
                       │ kline-full.yml    full daily/weekly/monthly K at 12:23              │
@@ -77,7 +79,7 @@ Cloudflare Worker ──> │ after 17:00: collect-macro-if-due.mjs (idempotent)
 
 - **Trigger**: Cloudflare Worker Cron → GitHub `workflow_dispatch` (the in-repo `schedule` is only redundancy).
 - **Action**: `node src/collect.mjs --no-kline`
-- **Quotes**: Eastmoney `ulist.np` fetches all **59** instruments in one batch (26 indices + 32 ETFs + Nasdaq 100);
+- **Quotes**: Eastmoney `ulist.np` fetches all indices and ETFs in one batch (**<!--doc:quoteIndices-->33<!--/doc:quoteIndices-->** indices + **<!--doc:quoteEtfs-->32<!--/doc:quoteEtfs-->** ETFs), with Nasdaq 100 / Nasdaq futures folded into the same table;
   portfolio quotes are filled in by `fetchPortfolioQuotesFast`: `xau/xag/brent` refresh every round
   (since 2.7.0 the front end also calls Tencent `hf_*` directly, so their cards can show "live"),
   `sge_au9999` fetches Eastmoney `118.AU9999` every round while trading (day 09:00-15:30, night 20:00-02:30),
@@ -154,8 +156,8 @@ both return the name "上证50" (verified 2026-11-02; see CHANGELOG).
 ### 2.2 Pipeline ②: K-lines (full daily run + last bar hourly)
 
 - **Full run** (`kline-full.yml`, UTC 04:23 = 12:23 Beijing):
-  - `scripts/update-kline-full.mjs`: full daily K for 36 instruments (26 indices + 10 portfolio) (`_full.json`)
-  - `node src/collect.mjs --kline-only`: 36 instruments × daily/weekly/monthly (`<key>.json` / `_1w` / `_1M`)
+  - `scripts/update-kline-full.mjs`: full daily K for <!--doc:klineFullInstruments-->44<!--/doc:klineFullInstruments--> instruments (<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices + <!--doc:klinePortfolio-->11<!--/doc:klinePortfolio--> portfolio) (`_full.json`)
+  - `node src/collect.mjs --kline-only`: <!--doc:klineFullInstruments-->44<!--/doc:klineFullInstruments--> instruments × daily/weekly/monthly (`<key>.json` / `_1w` / `_1M`)
 - **Minutes + last bar** (`kline-minute.yml`, one round per hour): the script throttles duplicate triggers
   (CF :17/:47 + GH :02) to **1 effective round/hour**; `--force` is only for code pushes / manual debugging.
   - `scripts/update-kline-minute.mjs`: 23 instruments × minute periods (`min/`)
@@ -193,7 +195,7 @@ both return the name "上证50" (verified 2026-11-02; see CHANGELOG).
 
 ### 2.4 Pipeline ④: macro (after 17:00, cloud)
 
-`node src/portfolio-collect.mjs` → 5 macro indicators + 1Y government-bond daily K.
+`node src/portfolio-collect.mjs` → <!--doc:macroIndicators-->5<!--/doc:macroIndicators--> macro indicators + 1Y government-bond daily K.
 Hooked into `snapshot.yml`: `scripts/collect-macro-if-due.mjs` checks every 30 minutes and
 collects only after **17:00 on a Beijing working day when the day has no record yet** (17:13 / 17:43 are natural retries).
 17:00 is the lower bound: the ChinaBond 1Y curve is published after 17:00, and collecting at 16:30 would treat yesterday's value as today's.
@@ -434,7 +436,7 @@ Each record carries `price / prevClose / changePct / asOf / priceSource / note`.
 
 | Instrument | Refresh |
 |---|---|
-| 26 indices + 32 ETFs + `ndx` | Every 15 minutes (Eastmoney batch; Nasdaq 100 is same-source with the K-line `100.NDX100`) |
+| <!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> ETFs + `ndx` | Every 15 minutes (Eastmoney batch; Nasdaq 100 is same-source with the K-line `100.NDX100`) |
 | `xau` / `xag` / `brent` | Server every 15 minutes; the front end also calls Tencent `hf_XAU` / `hf_XAG` / `hf_OIL` on every load (2.7.0) |
 | `sge_au9999` | Every round while trading (day 09:00-15:30 / night 20:00-02:30) from Eastmoney `118.AU9999`; after 15:30 the official SGE daily quote overrides (2.6.0) |
 | `usdcny_mid` | After 09:15 and only when the stored value is not today (China Foreign Exchange Trade System; one value per day, no history) |
@@ -497,7 +499,7 @@ What must hold is that it **updates with collection**:
 
 | File | Content | Written by |
 |---|---|---|
-| `data/quotes.json` | Snapshots for 70 instruments (26 indices + 32 ETFs + 12 portfolio) | Pipeline ① |
+| `data/quotes.json` | Snapshots for <!--doc:quoteInstruments-->79<!--/doc:quoteInstruments--> instruments (<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> ETFs + <!--doc:quotePortfolio-->14<!--/doc:quotePortfolio--> portfolio) | Pipeline ① |
 | `data/snapshots/YYYY-MM-DD_am.json` | Morning point-in-time prices (item count follows the instrument list; historical files keep the count at generation time) | Pipeline ③ |
 | `data/snapshots/YYYY-MM-DD_pm.json` | Closing point-in-time prices (61 items; historical files before new instruments have 57/58/59/60) | Pipeline ③ |
 | `data/archive/YYYY-MM-DD.json` | News archived by day, **with full text** | Pipeline ① |
@@ -507,10 +509,10 @@ What must hold is that it **updates with collection**:
 | `data/latest.json` | Latest 200 items (first screen) | Pipeline ① |
 | `data/search.json` | Search index for the latest 62 news days (**title/source/time/link, no summary**, about 6 MB) | Pipeline ① |
 | `data/index.json` | By-day archive index (with `hasBriefing` / `briefLine` / `source`) | Pipeline ① |
-| `data/kline/<key>.json` / `_1w` / `_1M` | 36 instruments × daily/weekly/monthly | Pipeline ② |
-| `data/kline/<key>_full.json` | Full daily K for 36 instruments (26 indices + 10 portfolio) (compact arrays `[t,o,c,h,l,v]`) | Pipeline ② |
+| `data/kline/<key>.json` / `_1w` / `_1M` | <!--doc:klineFullInstruments-->44<!--/doc:klineFullInstruments--> instruments × daily/weekly/monthly | Pipeline ② |
+| `data/kline/<key>_full.json` | Full daily K for <!--doc:klineFullInstruments-->44<!--/doc:klineFullInstruments--> instruments (<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices + <!--doc:klinePortfolio-->11<!--/doc:klinePortfolio--> portfolio) (compact arrays `[t,o,c,h,l,v]`) | Pipeline ② |
 | `data/kline/min/<key>_<period>.json` | 23 instruments × minute periods (including London gold, PHLX Semiconductor and DXY; source split in 2.2) | Pipeline ② |
-| `data/macro/daily.json` | Daily series for 5 macro indicators | Pipeline ④ |
+| `data/macro/daily.json` | Daily series for <!--doc:macroIndicators-->5<!--/doc:macroIndicators--> macro indicators | Pipeline ④ |
 | `data/_last-run.json` | Run status per pipeline (fields coexist, read-modify-write) | All pipelines |
 | `data/_briefing-status.json` | Briefing generation status (last 14 days, read by the footer) | `scripts/briefing/*` |
 
@@ -621,7 +623,7 @@ and the collector do not call `workers.dev`; readers connect directly to Eastmon
 `workers.dev` is **reachable on this machine only when a proxy is enabled** (the domain is DNS-poisoned), so it is used only for development verification and backup sampling.
 From 2.4.0 the `/quote` fallback order is: Eastmoney three mirrors (`push2` / `1.push2` / `push2delay`) → Tencent `qt.gtimg.cn`
 → Yahoo chart; each `quotes[]` entry carries `source: eastmoney|tencent|yahoo` and `updatedAt` (source time).
-`/kline` covers only the 26 indices (`INDICES`); portfolio instruments (xau/xag/brent, etc.) return 400, and the frontend never uses this path for K-lines.
+`/kline` covers only the <!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices (`INDICES`); portfolio instruments (xau/xag/brent, etc.) return 400, and the frontend never uses this path for K-lines.
 
 GitHub's built-in `schedule` only fires about 3% of the time in practice, so triggers moved outside the repository:
 
@@ -911,7 +913,7 @@ feature nor cheap enough to justify the same scheduling cost, so we skip it.
 
 | Category | Source | What it provides | Fallback |
 |---|---|---|---|
-| Quotes | Eastmoney `ulist.np` | Latest prices for 26 indices + 32 ETFs (1 request) | Tencent `qt.gtimg.cn` |
+| Quotes | Eastmoney `ulist.np` | Latest prices for <!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> ETFs (1 request) | Tencent `qt.gtimg.cn` |
 | K-lines | Eastmoney `push2his` | Daily/weekly/monthly + minute | Tencent `ifzq.gtimg.cn`; Sina (CN 10 indices only) |
 | Portfolio | Tencent `hf_XAU` / `hf_XAG` / `hf_OIL` / `usNDX` | London gold/silver, Brent, Nasdaq 100 | Eastmoney `100.NDX100` |
 | Portfolio | SGE official site | Shanghai gold Au99.99 | estimated fallback (note=estimated) |
@@ -944,12 +946,12 @@ macro-news/
 ├── src/
 │   ├── collect.mjs    news + quote main program (--no-kline / --kline-only)
 │   ├── brief-meta.mjs briefing index metadata (hasBriefing / briefLine)
-│   ├── sources.mjs    news sources + 26 index adapters + fetchKline
+│   ├── sources.mjs    news sources + index adapters + fetchKline
 │   ├── quotes.mjs     batch quotes (Eastmoney → Tencent)
 │   ├── kline.mjs      daily K / 5-minute K (Eastmoney → Tencent)
 │   ├── em.mjs         mirrors / rate limit / backoff / circuit breaker / cache
 │   ├── snapshot.mjs   point-in-time snapshots (am/pm, with the close-time table in §3.1)
-│   ├── portfolio.mjs  12 portfolio quotes + 5 macro indicators
+│   ├── portfolio.mjs  portfolio quotes + macro indicators
 │   └── portfolio-collect.mjs  macro + 1Y government-bond daily K (after 17:00 on workdays, cloud)
 ├── scripts/           serve · export-history · push-data.sh · update-kline-{full,minute,last} · PowerShell tasks
 ├── scripts/briefing/  prepare · publish · pipeline · generate · ensure · core · run-ensure.ps1 (briefing three stages and fallback)
@@ -962,7 +964,7 @@ macro-news/
 - **GitHub schedule era**: once declared `*/5` for 5 minutes, but measured only once every 3~6 hours; replaced by the Worker external trigger.
 - **Cloudflare Worker quote proxy**: early on it was meant to bypass CORS and serve readers, but `workers.dev` was measured to be DNS-poisoned
   and unreachable from mainland China; Eastmoney endpoints already send CORS anyway ⇒ **no longer a reader-facing entry point**. Re-enabled in 2.4.0 as a **scheduled sampling backup**
-  (Eastmoney three mirrors → Tencent → Yahoo, output `source`); neither the frontend nor the collector depends on it; `/kline` covers only 26 indices.
+  (Eastmoney three mirrors → Tencent → Yahoo, output `source`); neither the frontend nor the collector depends on it; `/kline` covers only <!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices.
 - **Serial K-line fallback**: replaced by the three-source concurrent race.
 - **16:30 portfolio quote pipeline**: merged into the 15-minute pipeline; macro moved to the cloud **after 17:00** (2026-10-31).
 - **minimax scheduled tasks**: once handled 12:05 / 16:30 snapshots, 16:30 macro, and 4-hour sync;

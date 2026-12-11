@@ -1,0 +1,59 @@
+name: 文档数字漂移检查
+
+# 为什么单独一条 workflow：
+#   README（中英双版）里的「79 个标的 / 8 个新闻源 / 5 个宏观指标 / 6 个页签」原本是人工写的，
+#   每加一个标的就过期一次（仓库 About 一度还停在 59）。现在这些数字由
+#   scripts/doc-numbers.mjs 从 src/sources.mjs、src/etf.mjs、data/quotes.json、
+#   data/macro/index.json、index.html 算出并回填标记；这里只负责「不一致就红」。
+#
+# 为什么 paths 里**不含 data/quotes.json**：
+#   该文件每 15 分钟被采集链路重写一次（只有价格在变），把它列进 paths 会变成
+#   每天近百次无意义的检查。真的是「新增标的」时，src/sources.mjs / src/etf.mjs
+#   一定会一起改（见 add-market-instrument 流程），那条改动会触发本检查。
+#
+# 与 pages.yml 的关系：pages.yml 的 paths-ignore 已排除 **/*.md，纯文档提交不会重新部署；
+# 本 workflow 只读仓库、不写分支、不占 pages 并发组。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'README.md'
+      - 'README.en.md'
+      - 'src/sources.mjs'
+      - 'src/etf.mjs'
+      - 'index.html'
+      - 'scripts/doc-numbers.mjs'
+      - 'tests/doc-numbers.test.mjs'
+      - '.github/workflows/doc-check.yml'
+  pull_request:
+    paths:
+      - 'README.md'
+      - 'README.en.md'
+      - 'src/sources.mjs'
+      - 'src/etf.mjs'
+      - 'index.html'
+      - 'scripts/doc-numbers.mjs'
+      - 'tests/doc-numbers.test.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  doc-numbers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      # 先打印唯一来源算出的数字并比对，失败时日志里直接能看到「文档写 X，应为 Y」
+      - name: 检查 README 的规模数字
+        run: node scripts/doc-numbers.mjs
+
+      # 再跑一次测试：锚点被整段删掉、页签数与 view 区块数不一致这类问题只有测试能发现
+      - name: 运行 doc-numbers 测试
+        run: node --test tests/doc-numbers.test.mjs

@@ -8,8 +8,14 @@
 |---|---|
 | 站点 | **https://qweeqw231.github.io/macro-news/** |
 | 形态 | 纯静态站（GitHub Pages）+ 定时采集写 JSON，**不需要服务器 / 数据库** |
-| 数据规模 | **79 个行情标的**（33 指数 + 32 场内 ETF + 14 组合）、5 个宏观指标、8 个新闻源 |
+| 数据规模 | **<!--doc:quoteInstruments-->79<!--/doc:quoteInstruments--> 个行情标的**（<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> 指数 + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> 场内 ETF + <!--doc:quotePortfolio-->14<!--/doc:quotePortfolio--> 组合）、<!--doc:macroIndicators-->5<!--/doc:macroIndicators--> 个宏观指标、<!--doc:newsSources-->8<!--/doc:newsSources--> 个新闻源 |
 | 前端 | 原生 JS + Canvas 手绘 K 线，零依赖 |
+
+> **规模数字不手写**：上表与下文的标的 / 指数 / ETF / 组合 / 宏观指标 / 新闻源 / 页签数量，
+> 由 `node scripts/doc-numbers.mjs` 从 `src/sources.mjs`（`SOURCES` / `INDICES` / `PORTFOLIO_KLINE`）、
+> `src/etf.mjs`、`data/quotes.json`、`data/macro/index.json`、`index.html` 算出，回填到
+> `<!--doc:key-->` 这类 HTML 注释标记里（渲染时不显示）。`node --test "tests/*.test.mjs"` 会在
+> 文档与实际不一致时失败；**要改口径改脚本，不要手改数字**。
 
 **读法**：第 1 节是全局地图；第 2~3 节是**规格（事实）**；第 4 节是数据契约；第 5~7 节是使用/部署/排障；**设计原因集中在第 8 节**，不和操作步骤混在一起。历史与被弃用的方案放最后。
 
@@ -17,16 +23,16 @@
 
 ## 1. 它是什么
 
-站点六个页签（桌面/平板在顶部，手机在底部）：
+站点 <!--doc:views-->6<!--/doc:views--> 个页签（桌面/平板在顶部，手机在底部）：
 
 | 页签 | 内容 |
 |---|---|
 | 首页 | 第一次打开裸域名的说明页：定位、四个关键数字、今日早报摘要、行情与宏观速览、最新周期报告、栏目说明、口径与免责（纯静态，运行时零请求） |
 | 要闻流 | 搜索 + 频道筛选 + 最新快讯（无 hash 且已看过首页时的默认视图） |
-| 行情 | 78 个标的的行情卡，支持按名称 / 代码 / 英文缩写搜索；点卡片打开 K 线抽屉 |
-| 宏观 | 5 个宏观指标的长历史曲线（点开才拉大文件） |
+| 行情 | <!--doc:quoteInstruments-->79<!--/doc:quoteInstruments--> 个标的的行情卡，支持按名称 / 代码 / 英文缩写搜索；点卡片打开 K 线抽屉 |
+| 宏观 | <!--doc:macroIndicators-->5<!--/doc:macroIndicators--> 个宏观指标的长历史曲线（点开才拉大文件） |
 | 归档 | 按天列出条目数，点某天看当天全部；周报 / 月报 / 年报在同一页展开 |
-| 来源 | 8 个新闻源的状态 / 条数 / 耗时 / 错误 |
+| 来源 | <!--doc:newsSources-->8<!--/doc:newsSources--> 个新闻源的状态 / 条数 / 耗时 / 错误 |
 
 首页**只对「第一次打开裸域名」生效**，带 hash 的深链永远直达目标视图、不会先闪首页；
 判定规则与内容来源见 [`docs/home.md`](docs/home.md)。
@@ -37,9 +43,9 @@
 
 | 宽度 | 导航 | 布局 |
 |---|---|---|
-| ≤640px（手机） | 顶部只留 logo，**底部常驻六栏** | 行情卡 2 列；K 线/阅读器底部抽屉；周期与均线各一行横向滑动 |
-| 641~900px（平板） | 顶部六页签 | 行情卡 3~4 列 |
-| >900px（桌面） | 顶部六页签 | 行情卡 4~5 列 |
+| ≤640px（手机） | 顶部只留 logo，**底部常驻 <!--doc:views-->6<!--/doc:views--> 栏** | 行情卡 2 列；K 线/阅读器底部抽屉；周期与均线各一行横向滑动 |
+| 641~900px（平板） | 顶部 <!--doc:views-->6<!--/doc:views--> 页签 | 行情卡 3~4 列 |
+| >900px（桌面） | 顶部 <!--doc:views-->6<!--/doc:views--> 页签 | 行情卡 4~5 列 |
 
 - 已用真实页面在 **320 / 390 / 430 / 768 / 1024** 五个宽度验证：无横向溢出。
 - 刘海屏 / 底部手势条：`viewport-fit=cover` + `env(safe-area-inset-top/bottom)`。
@@ -67,7 +73,7 @@
 ```
                       ┌──────────────── 链路 ① 每 15 分钟 ───────────────┐
 Cloudflare Worker ──> │ collect.yml → collect.mjs                        │
-（外部 cron）        │   新闻 + 65 个标的行情 + 14 个组合行情             │──> commit/push
+（外部 cron）        │   新闻 + 指数/ETF 行情 + 组合行情                 │──> commit/push
                       └──────────────────────────────────────────────────┘
                       ┌──────────────── 链路 ② K 线 ─────────────────────┐
                       │ kline-full.yml   每天 12:23 全量日/周/月K          │
@@ -83,7 +89,7 @@ Cloudflare Worker ──> │ 17:00 后：collect-macro-if-due.mjs（幂等补�
 
 - **触发**：Cloudflare Worker Cron → GitHub `workflow_dispatch`（仓库内 `schedule` 只作冗余）。
 - **动作**：`node src/collect.mjs --no-kline`
-- **行情**：东财 `ulist.np` 批量一次拿完 **67 个**（33 指数 + 32 ETF + 纳指100 + 纳指期货）；
+- **行情**：东财 `ulist.np` 批量一次拿完**指数与 ETF**（<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> 指数 + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> ETF），纳指100 / 纳指期货并入同一张表；
   组合行情由 `fetchPortfolioQuotesFast` 补充：`xau/xag/brent` 每轮刷新（2.7.0 起前端另直连腾讯 `hf_*`，卡片可标「实时」），
   `sge_au9999` 盘中（日盘 09:00-15:30 / 夜盘 20:00-次日 02:30）每轮取东财 `118.AU9999`，
   15:30 收盘后再取一次上金所官方日行情覆盖（2.6.0）；
@@ -116,7 +122,7 @@ Cloudflare Worker ──> │ 17:00 后：collect-macro-if-due.mjs（幂等补�
   历史错日可用 `node scripts/backfill-pbc-days.mjs --root <仓库根>` 幂等回填。
 - **推送**：`scripts/push-data.sh`（fetch + rebase 重试，只有 `data/` 变化才提交）。
 
-**指数名录（26 个）**
+**指数名录（<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> 个）**
 
 | 分组 | key | 名称 | 代码 | 东财 secid | 腾讯 |
 |---|---|---|---|---|---|
@@ -191,9 +197,9 @@ Cloudflare Worker ──> │ 17:00 后：collect-macro-if-due.mjs（幂等补�
 ### 2.2 链路 ②：K 线（每天全量 + 盘中 4 次最后一根）
 
 - **全量**（`kline-full.yml`，UTC 04:23 = 北京 12:23）：
-  - `scripts/update-kline-full.mjs`：44 个标的（33 指数 + 11 组合）的全量日 K（`_full.json`）
+  - `scripts/update-kline-full.mjs`：<!--doc:klineFullInstruments-->44<!--/doc:klineFullInstruments--> 个标的（<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> 指数 + <!--doc:klinePortfolio-->11<!--/doc:klinePortfolio--> 组合）的全量日 K（`_full.json`）
     （纳指期货 `nq` 是 `minuteOnly`，**不进**全量与日/周/月，见 2.1 的期货说明）
-  - `node src/collect.mjs --kline-only`：44 个标的 × 日/周/月（`<key>.json` / `_1w` / `_1M`）
+  - `node src/collect.mjs --kline-only`：<!--doc:klineFullInstruments-->44<!--/doc:klineFullInstruments--> 个标的 × 日/周/月（`<key>.json` / `_1w` / `_1M`）
 - **分钟 + 最后一根**（`kline-minute.yml`，每轮 :17）：入口节流到 **1 轮/小时**
   （CF 的 :17/:47 与 GH 兜底 :02 只有一轮真正执行；`--force` 仅用于代码 push / 人工排查）：
   - `scripts/update-kline-minute.mjs`：25 个标的 × 分钟周期（`min/`）
@@ -235,7 +241,7 @@ Cloudflare Worker ──> │ 17:00 后：collect-macro-if-due.mjs（幂等补�
 
 ### 2.4 链路 ④：宏观（17:00 后，云端）
 
-`node src/portfolio-collect.mjs` → 5 个宏观指标 + 1Y 国债日 K。
+`node src/portfolio-collect.mjs` → <!--doc:macroIndicators-->5<!--/doc:macroIndicators--> 个宏观指标 + 1Y 国债日 K。
 挂在 `snapshot.yml` 里：`scripts/collect-macro-if-due.mjs` 每 30 分钟检查一次，
 只有**北京工作日 17:00 后、且当天还没有记录**时才真正采集（17:13 / 17:43 天然重试）。
 17:00 是下限：中债 1Y 曲线要 17:00 后才发布，16:30 采会把昨天的值当今天。
@@ -566,7 +572,7 @@ K 线抽屉头部 `#kmMeta` 显示 `来源 · 日期 时间 · 陈旧度 · 三�
 
 | 文件 | 内容 | 谁写 |
 |---|---|---|
-| `data/quotes.json` | 79 个标的快照（33 指数 + 32 ETF + 14 组合） | 链路 ① |
+| `data/quotes.json` | <!--doc:quoteInstruments-->79<!--/doc:quoteInstruments--> 个标的快照（<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> 指数 + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> ETF + <!--doc:quotePortfolio-->14<!--/doc:quotePortfolio--> 组合） | 链路 ① |
 | `data/snapshots/YYYY-MM-DD_am.json` | 上午盘时点价（项数随标的增减；历史文件保持生成当时的项数） | 链路 ③ |
 | `data/snapshots/YYYY-MM-DD_pm.json` | 收盘时点价（项数随标的增减；历史文件保持生成当时的项数） | 链路 ③ |
 | `data/archive/YYYY-MM-DD.json` | 按天归档新闻，**含正文** | 链路 ① |
@@ -576,10 +582,10 @@ K 线抽屉头部 `#kmMeta` 显示 `来源 · 日期 时间 · 陈旧度 · 三�
 | `data/latest.json` | 最近 200 条（首屏） | 链路 ① |
 | `data/search.json` | 最近 62 个新闻日检索索引（**标题/来源/时间/链接，无摘要**，约 6 MB） | 链路 ① |
 | `data/index.json` | 按天归档索引（含 `hasBriefing` / `briefLine` / `source`） | 链路 ① |
-| `data/kline/<key>.json` / `_1w` / `_1M` | 44 个标的 × 日/周/月 | 链路 ② |
-| `data/kline/<key>_full.json` | 44 个标的（33 指数 + 11 组合）的全量日 K（紧凑数组 `[t,o,c,h,l,v]`，仅收盘行多一位 `1`） | 链路 ② |
+| `data/kline/<key>.json` / `_1w` / `_1M` | <!--doc:klineFullInstruments-->44<!--/doc:klineFullInstruments--> 个标的 × 日/周/月 | 链路 ② |
+| `data/kline/<key>_full.json` | <!--doc:klineFullInstruments-->44<!--/doc:klineFullInstruments--> 个标的（<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> 指数 + <!--doc:klinePortfolio-->11<!--/doc:klinePortfolio--> 组合）的全量日 K（紧凑数组 `[t,o,c,h,l,v]`，仅收盘行多一位 `1`） | 链路 ② |
 | `data/kline/min/<key>_<period>.json` | 25 个标的 × 分钟周期（含比特币、伦敦金、费城半导体、美元指数、纳指期货；外汇源分工见 2.2） | 链路 ② |
-| `data/macro/daily.json` | 5 个宏观指标日频序列（每日快照，AI/月度分析用） | 链路 ④ |
+| `data/macro/daily.json` | <!--doc:macroIndicators-->5<!--/doc:macroIndicators--> 个宏观指标日频序列（每日快照，AI/月度分析用） | 链路 ④ |
 | `data/macro/index.json` | 宏观列表卡片（最新值/上期值/所属期/来源/根数） | 链路 ④ |
 | `data/macro/<key>.json` | 单指标历史序列（`bars:[{t,v}]`；日频 `YYYY-MM-DD`、月频 `YYYY-MM`） | 链路 ④ |
 | `data/_last-run.json` | 各链路运行状态（字段并存，读改写） | 所有链路 |
@@ -693,7 +699,7 @@ node --test "tests/*.test.mjs"
 `workers.dev` 在本机**仅开代理时可访问**（域名被 DNS 污染），所以它只用于开发验证与备用采样。
 2.4.0 起 `/quote` 的回退顺序为：东财三镜像（`push2` / `1.push2` / `push2delay`）→ 腾讯 `qt.gtimg.cn`
 → Yahoo chart；每条 `quotes[]` 带 `source: eastmoney|tencent|yahoo` 与 `updatedAt`（源时间）。
-`/kline` 只覆盖 33 个指数（`INDICES`），组合标的（xau/xag/brent 等）返回 400，前端不经此路径取 K 线。
+`/kline` 只覆盖 <!--doc:quoteIndices-->33<!--/doc:quoteIndices--> 个指数（`INDICES`），组合标的（xau/xag/brent 等）返回 400，前端不经此路径取 K 线。
 
 GitHub 自带 `schedule` 实测只兑现约 3%，所以触发搬到仓库外：
 
@@ -1044,7 +1050,7 @@ macro-news/
 │   ├── kline.mjs      日 K / 5 分钟 K（东财 → 腾讯）
 │   ├── em.mjs         镜像 / 限速 / 退避 / 熔断 / 缓存
 │   ├── snapshot.mjs   时点快照（am/pm，含 §3.1 收盘时刻表）
-│   ├── portfolio.mjs  12 个组合行情 + 5 个宏观指标
+│   ├── portfolio.mjs  组合行情 + 宏观指标
 │   └── portfolio-collect.mjs  宏观 + 1Y国债日K（每工作日 17:00 后，云端）
 ├── scripts/           serve · export-history · push-data.sh · update-kline-{full,minute,last} · 各 PowerShell 任务
 ├── scripts/briefing/  prepare · publish · pipeline · generate · ensure · core · run-ensure.ps1（早报三段式与兜底）
