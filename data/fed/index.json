@@ -1,0 +1,90 @@
+{
+ "generatedAt": "2026-12-11T16:44:01.848Z",
+ "key": "fed_funds",
+ "name": "联邦基金利率",
+ "unit": "%",
+ "decimals": 2,
+ "latest": {
+  "t": "2026-12-10",
+  "v": 4.14,
+  "granularity": "日频",
+  "targetFrom": 4,
+  "targetTo": 4.25
+ },
+ "bandFrom": "2008-12-16",
+ "segments": [
+  {
+   "id": "discount",
+   "label": "贴现率（年度）",
+   "granularity": "年度",
+   "freq": "A",
+   "dashed": true,
+   "from": "1945-12-31",
+   "to": "1954-06-30",
+   "count": 10
+  },
+  {
+   "id": "h15",
+   "label": "联邦基金有效利率（周均）",
+   "granularity": "周频",
+   "freq": "W",
+   "dashed": false,
+   "from": "1954-07-07",
+   "to": "2000-06-28",
+   "count": 2400
+  },
+  {
+   "id": "effr",
+   "label": "联邦基金有效利率（日频）",
+   "granularity": "日频",
+   "freq": "D",
+   "dashed": false,
+   "from": "2000-07-03",
+   "to": "2026-12-10",
+   "count": 6644
+  }
+ ],
+ "breaks": [
+  {
+   "t": "1954-07-07",
+   "kind": "gap",
+   "from": "discount",
+   "to": "h15",
+   "closed": false,
+   "label": "贴现率 → 有效利率",
+   "note": "口径与粒度同时切换（年度 → 周频），此处断线、不连线",
+   "active": true
+  },
+  {
+   "t": "2000-07-03",
+   "kind": "density",
+   "from": "h15",
+   "to": "effr",
+   "closed": true,
+   "label": "周频 → 日频",
+   "note": "同为有效利率，无台阶，只是密度从周均变日频",
+   "active": true
+  }
+ ],
+ "counts": {
+  "target": 74
+ },
+ "events": {
+  "total": 134,
+  "future": 8,
+  "first": "2012-01-25",
+  "last": "2027-11-17",
+  "sep": 60,
+  "today": "2026-12-11"
+ },
+ "sources": {
+  "weekly": "ddp",
+  "effr": "nyfed"
+ },
+ "steps": {
+  "ddp": "ok",
+  "bis": "unused",
+  "nyfed": "ok",
+  "events": "ok"
+ }
+}
