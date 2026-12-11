@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decideBars, mergeBars, barTime, barVolume, upsertBars, hkVolumeScaleVerdict, canonicalBars, barsChanged } from '../src/kline-guard.mjs';
+import { fetchKline } from '../src/sources.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -196,6 +197,33 @@ test('写 K 线的脚本都接入共享守卫', () => {
       collectSrc.indexOf('await writeJSONIfChanged(file, {'),
     '键序规范化必须早于写盘'
   );
+});
+
+test('取数出口统一键序：原生 t,o,l,h,c 进 ⇒ 规范 t,o,c,h,l,v 出，数值与根数不变（2026-12-12）', async () => {
+  // 日线链是「东财 → 新浪外汇」：只放行新浪外汇、东财直接 404，
+  // 这样验的是 fetchKline 出口本身，而不是某个 provider。
+  const JSONP = 'var _data=("2026-12-08,1.1700,1.1650,1.1750,1.1720|2026-12-09,1.1720,1.1680,1.1740,1.1690")';
+  const resp = (body) => ({ ok: true, status: 200, text: async () => body, json: async () => JSON.parse(body) });
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('forex')) return resp(JSONP);
+    throw new Error('HTTP 404');
+  };
+  try {
+    const bars = await fetchKline('eurusd', '1d', 5);
+    assert.equal(bars.length, 2, '根数不能变');
+    for (const b of bars) assert.deepEqual(Object.keys(b), ['t', 'o', 'c', 'h', 'l', 'v'], '出口必须是规范键序');
+    assert.deepEqual(
+      bars,
+      [
+        { t: '2026-12-08', o: 1.17, c: 1.172, h: 1.175, l: 1.165, v: 0 },
+        { t: '2026-12-09', o: 1.172, c: 1.169, h: 1.174, l: 1.168, v: 0 },
+      ],
+      '数值、字段一个都不能动'
+    );
+  } finally {
+    globalThis.fetch = original;
+  }
 });
 
 test('只刷新最后一根的脚本也必须经过守卫（2.4.11 漏网点）', () => {

@@ -10,6 +10,7 @@ import { nasdaqKline } from './nasdaq.mjs';
 import { titleFromText } from './news-title.mjs';
 import { pbcTimeFromUrl } from './pbc-time.mjs';
 import { describeSourceError } from './source-error.mjs';
+import { canonicalBars } from './kline-guard.mjs';
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
@@ -1361,7 +1362,7 @@ function klineProviders(idx, period, limit) {
  *        ⚠ 默认（false）保持**顺序链、先成功先返回**：日常采集每天要跑 21×3 次请求，
  *        每个源都试一遍会明显加重限流压力。
  */
-export async function fetchKline(key, period = '1d', limit = 250, opts = {}) {
+async function fetchKlineRaw(key, period = '1d', limit = 250, opts = {}) {
   const idx = klineTarget(key);
   if (!idx || !klineAvailable(key)) throw new Error(`${key} 暂无可用 K 线数据源`);
   const providers = klineProviders(idx, period, limit);
@@ -1400,6 +1401,23 @@ export async function fetchKline(key, period = '1d', limit = 250, opts = {}) {
   }
   throw new Error(`K线不可得：${errors.join('；')}`);
 }
+
+/**
+ * K 线取数出口（唯一）。
+ *
+ * 2026-12-12：出口层统一键序，只此一处。各 provider 落的键序本来就不同
+ * （新浪外汇 t,o,l,h,c、上金所 t,o,c,l,h、东财 t,o,h,l,c…），而写盘侧
+ * 用的是规范键序 t,o,c,h,l,v,z —— 只要有一个调用方拿到源端原生键序直接写，
+ * 就会和别的写盘路径互为翻转：数值一根没变，整个文件照样重写。
+ * 见 docs/kline-churn-review.md（本周 10 次翻转提交 4,009,399 行）。
+ *
+ * 这里**只改键序**：不增删根数、不动任何数值、不加字段；紧凑数组行原样返回。
+ * 新闻/报价等非 K 线取数不经过本函数。
+ */
+export async function fetchKline(key, period = '1d', limit = 250, opts = {}) {
+  return canonicalBars(await fetchKlineRaw(key, period, limit, opts));
+}
+
 export const SOURCES = [
   { id: 'wallstreetcn', label: '华尔街见闻', run: wallstreetcn },
   { id: 'eastmoney', label: '东方财富', run: eastmoneyNews },
