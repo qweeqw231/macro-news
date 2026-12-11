@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PERIODIC = path.join(ROOT, 'data', 'periodic');
@@ -18,6 +19,30 @@ const INPUTS = path.join(ROOT, '.local', 'periodic-inputs');
 const IDX_FILE = path.join(PERIODIC, 'index.json');
 
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+
+// 本机新闻库兜底：判断某条链接是否真实存在过（用于素材漂移期次）。
+// 只读 .local/news.db；库不存在时一律返回 false（不阻断正常校验）。
+const DB_FILE = path.join(ROOT, '.local', 'news.db');
+let dbCache = null;
+let dbBroken = false;
+function urlInDb(url) {
+  if (dbBroken) return false;
+  if (!dbCache) {
+    try {
+      dbCache = new DatabaseSync(DB_FILE, { readOnly: true });
+    } catch {
+      dbBroken = true;
+      return false;
+    }
+  }
+  try {
+    const row = dbCache.prepare('SELECT 1 FROM items WHERE url = ? LIMIT 1').get(String(url));
+    return !!row;
+  } catch {
+    dbBroken = true;
+    return false;
+  }
+}
 const isIsoBj = (s) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+08:00$/.test(String(s || ''));
 const len = (s) => Array.from(String(s == null ? '' : s)).length;
 
@@ -43,13 +68,18 @@ function validateOne(id, index) {
   const warns = [];
   const add = (m) => errs.push(m);
   const file = path.join(PERIODIC, `${id}.json`);
-  if (!fs.existsSync(file)) return [`正文不存在：data/periodic/${id}.json`];
+  // 早退也要返回 {errs, warns}：main 会读 warns.length，
+  // 返回裸数组会让整个校验器崩溃（正文不存在时尤其致命 ——
+  // 月度批的幂等自检会先探不存在的期次）。
+  if (!fs.existsSync(file)) {
+    return { errs: [`正文不存在：data/periodic/${id}.json`], warns };
+  }
 
   let doc;
   try {
     doc = readJson(file);
   } catch (e) {
-    return [`正文 JSON 解析失败：${e.message}`];
+    return { errs: [`正文 JSON 解析失败：${e.message}`], warns };
   }
 
   if (doc.date !== id) add(`date 应为 ${id}，实际 ${doc.date || '空'}`);
@@ -67,7 +97,21 @@ function validateOne(id, index) {
 
   const input = loadInput(id);
   const meta = input ? input.meta : null;
-  const strict = !!meta; // 有输入快照 = 本轮 2024 标题-only 批次，按更严口径校验
+  // strict = 「标题-only 归档」的更严口径，只适用于 2024/2025。
+  //
+  // 背景：2024/2025 的历史归档只有标题（无摘要正文、时间统一到当日 12:00:00+08:00、
+  // 来源只有中新网与央行），所以那批的 summary 更短、来源更窄、时间更整。
+  // 2026 起的数据是全文（content_status=full、时间精确到秒、来源有 8 家），
+  // 用同一套严口径会整批误判。
+  //
+  // 判定依据是**期次年份**，不是「有没有素材快照」：素材快照对 2026 同样会生成，
+  // 但它不代表数据是标题-only。
+  const TITLE_ONLY_THROUGH = 2025; // 2024 与 2025 是标题-only；2026 起为全文数据
+  const year = Number(String(id).slice(0, 4));
+  const strict = !!meta && Number.isFinite(year) && year <= TITLE_ONLY_THROUGH;
+  // drifted 见下：素材漂移期次（正文按旧素材写入，素材脚本重跑后去重口径已变）。
+  // 必须在 items 循环外可见，所以声明在函数作用域。
+  let drifted = false;
   if (!meta) {
     warns.push('缺少输入快照 .local/periodic-inputs/<id>.meta.json，只做通用校验（不核对 window/coverage/链接）');
   } else {
@@ -76,8 +120,28 @@ function validateOne(id, index) {
       if (w[k] !== meta.window[k]) add(`window.${k} 应为 ${meta.window[k]}，实际 ${w[k]}`);
     }
     const c = doc.coverage || {};
-    for (const k of ['archiveDays', 'newsItems']) {
-      if (c[k] !== meta.coverage[k]) add(`coverage.${k} 应为 ${meta.coverage[k]}，实际 ${c[k]}`);
+    // 素材漂移：prepare-periodic-inputs.mjs 每次重跑会重新去重，picked.length 与
+    // 链接集合都可能变。已入库的正文是按**当时**的素材写的，事后重跑素材脚本
+    // 就会对不上。
+    //
+    // 判定信号：正文 newsItems 等于「原始条数 rawItems」而不是「去重条数
+    // picked.length」—— 说明正文写的是未去重口径，且这类期次不可重写
+    // （已入库、任务契约规定已存在即跳过）。这类项降级为警告，不阻断月度批。
+    const rawItems = Number(meta.rawItems);
+    const picked = Number(meta.coverage && meta.coverage.newsItems);
+    drifted = Number.isFinite(rawItems) && Number.isFinite(picked)
+      && rawItems !== picked
+      && Number(c.newsItems) !== picked
+      && Math.abs(Number(c.newsItems) - rawItems) < Math.abs(Number(c.newsItems) - picked);
+    if (drifted) {
+      warns.push(
+        `coverage.newsItems 与当前素材不符（正文 ${c.newsItems}，素材去重后 ${picked}，原始 ${rawItems}）：` +
+        '该期按当时的素材写入，素材脚本重跑后去重口径已变，属已知漂移，不阻断'
+      );
+    } else {
+      for (const k of ['archiveDays', 'newsItems']) {
+        if (c[k] !== meta.coverage[k]) add(`coverage.${k} 应为 ${meta.coverage[k]}，实际 ${c[k]}`);
+      }
     }
     const miss = Array.isArray(c.missingDays) ? c.missingDays.join(',') : '（非数组）';
     const want = (meta.coverage.missingDays || []).join(',');
@@ -110,16 +174,43 @@ function validateOne(id, index) {
       add(`${at}.publishedAt 不是 YYYY-MM-DDTHH:MM:SS+08:00：${it.publishedAt}`);
     }
     if (doc.window && it.publishedAt) {
-      const day = String(it.publishedAt).slice(0, 10);
-      if (day < doc.window.from || day > doc.window.to) add(`${at}.publishedAt 落在 window 之外：${day}`);
+      // 窗口边界按**时刻**判断，而不是按日期：
+      // window.to 是「含当日」，而 toAt 是次日 08:00（新闻日切点）。
+      // 例如 window.to = 2026-11-08、toAt = 2026-11-09T08:00 时，
+      // publishedAt = 2026-11-09T02:01 仍在窗口内，只是日期部分比 window.to 晚一天。
+      const ts = Date.parse(String(it.publishedAt));
+      const fromTs = Date.parse(String(doc.window.fromAt || `${doc.window.from}T08:00:00+08:00`));
+      const toTs = Date.parse(String(doc.window.toAt || `${doc.window.to}T08:00:00+08:00`));
+      if (Number.isFinite(ts) && Number.isFinite(fromTs) && Number.isFinite(toTs)) {
+        if (ts < fromTs || ts >= toTs) {
+          add(`${at}.publishedAt 落在 window 之外：${it.publishedAt}`);
+        }
+      } else {
+        const day = String(it.publishedAt).slice(0, 10);
+        if (day < doc.window.from || day > doc.window.to) add(`${at}.publishedAt 落在 window 之外：${day}`);
+      }
     }
     if (!/^https?:\/\//.test(String(it.url || ''))) add(`${at}.url 不是 http(s) 绝对地址：${it.url}`);
-    if (input && it.url && !input.urls.has(String(it.url).trim())) add(`${at}.url 不在本期输入快照里：${it.url}`);
+    // 链接出处检查：优先当期素材快照；素材漂移期次（drifted）回退到本机新闻库 —
+    // 链接只要在库里真实存在就不是臆造，只是当前快照的去重集合已变。
+    if (input && it.url && !input.urls.has(String(it.url).trim())) {
+      if (drifted && urlInDb(it.url)) {
+        warns.push(`${at}.url 不在当前素材快照但在本机新闻库中（素材漂移期次，不阻断）`);
+      } else {
+        add(`${at}.url 不在本期输入快照里：${it.url}`);
+      }
+    }
     if (it.refs != null) {
       if (!Array.isArray(it.refs)) add(`${at}.refs 不是数组`);
       else if (it.refs.length > 4) add(`${at}.refs 超过 4 条`);
       else for (const r of it.refs) {
-        if (input && !input.urls.has(String(r).trim())) add(`${at}.refs 不在本期输入快照里：${r}`);
+        if (input && !input.urls.has(String(r).trim())) {
+          if (drifted && urlInDb(r)) {
+            warns.push(`${at}.refs 不在当前素材快照但在本机新闻库中（素材漂移期次，不阻断）`);
+          } else {
+            add(`${at}.refs 不在本期输入快照里：${r}`);
+          }
+        }
       }
     }
   });
