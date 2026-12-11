@@ -1,0 +1,55 @@
+name: 资源缓存串守卫
+
+# 为什么要这条 workflow：
+#   3.8.0 改了 assets/app.js 却没改 index.html 里 `assets/app.js?v=…` 的缓存串。Pages 对
+#   HTML 与 assets 都返回 max-age=600，于是发布后十几分钟里用户拿到「新 HTML + 缓存里
+#   的旧 app.js」，宏观页的联邦基金卡片永久停在「载入中…」（CHANGELOG 3.9.2）。
+#   这类问题每次发版都可能重演，只能靠自动检查兜住：scripts/asset-version-guard.mjs
+#   记录每个资源在某个缓存串下的内容指纹，指纹变了而串没变就红。
+#
+# 为什么 paths 里**没有 data/**：
+#   采集链路每 15 分钟就重写一批 data/*.json，把它们列进 paths 等于每天近百次无意义检查。
+#   这里只关心三样东西：页面引用（index.html）、资源本身（assets/**）、记录（lock）。
+#   纯文档提交也不会触发（*.md 不在列表里）。
+#
+# 与 pages.yml 的关系：本 workflow 只读仓库，不写分支、不发部署、不占 pages 并发组。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'assets/**'
+      - 'assets-version.lock.json'
+      - 'scripts/asset-version-guard.mjs'
+      - 'tests/asset-version-guard.test.mjs'
+      - '.github/workflows/asset-version-check.yml'
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'assets/**'
+      - 'assets-version.lock.json'
+      - 'scripts/asset-version-guard.mjs'
+      - 'tests/asset-version-guard.test.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  asset-version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      # 先跑检查：失败时日志里直接能看到「哪个文件、记录里的串、页面实际的串、该改成什么」
+      - name: 检查内容指纹与 ?v= 缓存串是否同步
+        run: node scripts/asset-version-guard.mjs
+
+      # 再跑一次测试：口径之外的细节（混用串、裸引用、记录覆盖集合）只有测试能发现
+      - name: 运行 asset-version-guard 测试
+        run: node --test tests/asset-version-guard.test.mjs

@@ -1,0 +1,81 @@
+{
+  "note": "由 scripts/asset-version-guard.mjs --write 生成：每个 index.html 引用的 assets/ 资源的缓存串与本文件指纹。sha256_16 取内容 sha256 的前 16 位；内容变了就必须同步改 index.html 的 ?v=。",
+  "assets": {
+    "assets/app.js": {
+      "v": "20261212e",
+      "sha256_16": "8efd76c39848df27"
+    },
+    "assets/archive-time.js": {
+      "v": "20261123c",
+      "sha256_16": "a6df35d2dba570be"
+    },
+    "assets/brief-timing.js": {
+      "v": "20261115c",
+      "sha256_16": "6220fd7c1ad7f52a"
+    },
+    "assets/config.js": {
+      "v": "20261203b",
+      "sha256_16": "e6365e220d9ccd05"
+    },
+    "assets/day-source.js": {
+      "v": "20261115f",
+      "sha256_16": "d1ae75e0a27e0912"
+    },
+    "assets/fed-chart.js": {
+      "v": "20261212e",
+      "sha256_16": "09fed8d5678b74eb"
+    },
+    "assets/fuse.min.js": {
+      "v": "20261113c",
+      "sha256_16": "e3621b53cb77b4ec"
+    },
+    "assets/history-summary.js": {
+      "v": "20261113c",
+      "sha256_16": "8e042c302be8ae48"
+    },
+    "assets/home-route.js": {
+      "v": "20261212e",
+      "sha256_16": "44356cc683ff837c"
+    },
+    "assets/icon.svg": {
+      "v": "20261113c",
+      "sha256_16": "aa7f1f0d68a2828f"
+    },
+    "assets/kline.js": {
+      "v": "20261120c",
+      "sha256_16": "80bec5e376ce7cbb"
+    },
+    "assets/local-sync.js": {
+      "v": "20261113c",
+      "sha256_16": "65c5d08382375af0"
+    },
+    "assets/macro-chart.js": {
+      "v": "20261123b",
+      "sha256_16": "3b87d814f21f8490"
+    },
+    "assets/macro.js": {
+      "v": "20261122a",
+      "sha256_16": "a12903fea3282236"
+    },
+    "assets/market.js": {
+      "v": "20261210a",
+      "sha256_16": "b0c3fc0c8fbe1ac6"
+    },
+    "assets/news-day.js": {
+      "v": "20261113c",
+      "sha256_16": "51f6d3690643754b"
+    },
+    "assets/quote-status.js": {
+      "v": "20261210b",
+      "sha256_16": "9dd498df3c72c50f"
+    },
+    "assets/search-history.js": {
+      "v": "20261212e",
+      "sha256_16": "c23c496e1be2ba4b"
+    },
+    "assets/style.css": {
+      "v": "20261212e",
+      "sha256_16": "33c61e2c10ed5557"
+    }
+  }
+}
