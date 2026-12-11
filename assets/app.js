@@ -142,6 +142,14 @@
         } : null,
         // 2.36.0：宏观图抽屉（key + 区间），刷新后原样恢复
         macro: macroOpen && macroKey ? { key: macroKey, range: macroRange } : null,
+        // 3.9.5：联邦基金详情（#view-macro/fed）。URL 负责「开不开」，这里负责
+        //   「开在哪」：区间 + 卡片内滚动位置。刷新后落回原处，而不是每次停在顶部。
+        fed: (() => {
+          const m = $('#fedModal');
+          if (!m || m.hidden) return null;
+          const box = m.querySelector('.km-box');
+          return { range: fedRange, scroll: Math.round(box ? box.scrollTop : 0) };
+        })(),
         // 2.4.12：归档页打开的某一天（刷新后仍在原位，不回到最新要闻流）
         day: S.view === 'feed' && openedDay ? { day: openedDay.day, kind: openedDay.kind } : null,
         briefOpen,
@@ -1729,11 +1737,24 @@
 
   function viewFromHash() {
     // 3.9.0：语法与 assets/home-route.js 的 parseHash() 保持一致（首页同样是 hash 路由）
-    const m = String(location.hash || '').match(/^#view-(home|feed|market|macro|archive|sources)$/);
+    // 3.9.5：允许带详情子段（#view-macro/fed）；子段白名单在 home-route.js 里判定，
+    //        这里只负责取视图名，未知子段不影响视图切换。
+    const R = window.MacroHomeRoute;
+    if (R && R.parseHash) return R.parseHash(location.hash);
+    const m = String(location.hash || '').match(/^#view-(home|feed|market|macro|archive|sources)(?:\/[A-Za-z0-9_-]*)?$/);
     if (m) return m[1];
     // 3.0.0：归档层级 hash（#archive/2026/11 等）同样属于「归档」视图
     if (/^#archive(\/|$)/.test(String(location.hash || ''))) return 'archive';
     return null;
+  }
+
+  // 3.9.5：#view-macro/fed ⇔ 联邦基金详情开着。
+  //   刷新、直接粘贴链接、前进后退都靠它把弹窗还原；无效子段（#view-macro/xxx）
+  //   在这里判为 false —— 落到宏观列表，而不是弹出一张空白卡片。
+  function fedDetailFromHash() {
+    const R = window.MacroHomeRoute;
+    if (R && R.fedOpenFromHash) return R.fedOpenFromHash(location.hash);
+    return /^#view-macro\/fed$/.test(String(location.hash || ''));
   }
 
   function showView(v, instant) {
@@ -1741,6 +1762,10 @@
     S.view = v;
     if (v === 'feed') openedDay = null;   // 切回要闻流才清；openDay 在 showView 之后重新设置
     closeReader();
+    // 3.9.5：切到别的视图时把联邦基金详情一并关掉（silent：URL 由下面统一改写，
+    //   别在这里再 replaceState 一次，否则会和页签的 URL 打架）
+    const fedBoxEl = $('#fedModal');
+    if (v !== 'macro' && fedBoxEl && !fedBoxEl.hidden) closeFed({ silent: true });
     document.querySelectorAll('.tab, .mnav-item').forEach((t) => {
       const on = t.dataset.view === v;
       t.classList.toggle('active', on);
@@ -1766,7 +1791,14 @@
     if (viewFromHash() !== v) history.replaceState(null, '', '#view-' + v);
     // 需要数据的视图在切过去时才去取（懒加载）
     if (v === 'sources') renderSources();
-    if (v === 'macro') { renderMacroList(); renderFedList(); }
+    if (v === 'macro') {
+      // 3.9.5：视图本身只渲染这一遍；详情是**叠在它上面**的，
+      //   带 #view-macro/fed 打开时直接补开详情，不重建列表、不闪一下。
+      renderMacroList(); renderFedList();
+      if (fedDetailFromHash()) openFed({ restore: true });
+      // 无效/过期子段（#view-macro/xxx）规范回列表地址，避免刷新后再次误判
+      else if (/^#view-macro\/./.test(String(location.hash || ''))) history.replaceState(null, '', '#view-macro');
+    }
   }
 
   // ---------- 归档 ----------
@@ -3845,6 +3877,16 @@
       const r = await fetch(url, { cache: 'no-cache' });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       fedIndexDoc = await r.json();
+      // 3.9.5：深链（#view-macro/fed）会让详情先于列表渲染被打开，
+      //   索引到了只补头部三个字段，不重画弹窗内容（避免闪一下、丢滚动位置）。
+      const modal = $('#fedModal');
+      if (modal && !modal.hidden && !fedRates) {
+        $('#fdName').textContent = fedIndexDoc.name || '联邦基金利率';
+        if (fedIndexDoc.latest) {
+          $('#fdValue').textContent = pct2(fedIndexDoc.latest.v);
+          $('#fdAsOf').textContent = `所属日 ${fedIndexDoc.latest.t} · 目标 ${fedBand(fedIndexDoc.latest.targetFrom, fedIndexDoc.latest.targetTo)}`;
+        }
+      }
       box.innerHTML = '';
       const grid = el('div', 'macro-grid');
       grid.appendChild(fedCard(fedIndexDoc));
@@ -3946,9 +3988,55 @@
     });
   }
 
-  async function openFed() {
+  // 3.9.5：恢复卡片内滚动位置。内容长度与视口都可能和上次不同，
+  //   所以夹到 [0, max] 之间 —— 至少不会停在「到底了却是空白」的错位处。
+  function restoreFedScroll() {
+    const box = document.querySelector('#fedModal .km-box');
+    const saved = uiState && uiState.fed;
+    if (!box || !saved) return;
+    const max = Math.max(0, box.scrollHeight - box.clientHeight);
+    box.scrollTop = Math.min(max, Math.max(0, Number(saved.scroll) || 0));
+  }
+
+  // 3.9.5：hash 与弹窗状态对齐（前进/后退、手改地址、切回宏观页都走这里）。
+  //   只开合详情，不碰列表渲染。
+  function syncFedFromHash() {
+    if (S.view !== 'macro') return;
+    const el2 = $('#fedModal');
+    if (!el2) return;
+    const open = !el2.hidden;
+    if (fedDetailFromHash()) {
+      if (!open) openFed({ restore: true });      // 前进键 / 直接粘贴链接
+    } else if (open) {
+      closeFed({ silent: true });                 // 后退键：URL 已经是 #view-macro 了
+    }
+    // 3.9.5：手改成未知子段（#view-macro/xxx）时弹窗不开，但地址也要规范回列表 ——
+    //   否则刷新一次会再走一遍无效判定。replaceState 不入栈，后退仍回到上一屏。
+    //   （同视图内的 hash 改动不会走 showView，只在 hashchange 里同步，所以这里也要做。）
+    if (!fedDetailFromHash() && /^#view-macro\/./.test(String(location.hash || ''))) {
+      history.replaceState(null, '', '#view-macro');
+    }
+  }
+
+  async function openFed(opts) {
+    const o = opts || {};
     if (!window.FedChart) return;
+    // 同一张详情再次打开（前进键 / 刷新恢复）：只补 URL 与滚动，
+    // 不重取 500 KB、不重建列表 —— 否则图表会闪一下、卡片跳回顶部。
+    if (!$('#fedModal').hidden && fedRates && fdChart) {
+      if (!fedDetailFromHash()) history.replaceState(null, '', '#view-macro/fed');
+      if (o.restore) restoreFedScroll();
+      return;
+    }
+    // 恢复时把上次的区间带回来；从卡片点开则沿用当前区间、滚动归零
+    const saved = o.restore && uiState && uiState.fed ? uiState.fed : null;
+    if (saved && FED_RANGES.some((r) => r.id === saved.range)) fedRange = saved.range;
+    // URL 先落位（pushState 会新增一条历史：后退 = 关掉详情，前进 = 再打开）
+    if (!fedDetailFromHash()) history.pushState(null, '', '#view-macro/fed');
     $('#fedModal').hidden = false;
+    // 从卡片点开 = 从头看；恢复（刷新/前进）才沿用上次的滚动位置
+    const cardEl = document.querySelector('#fedModal .km-box');
+    if (cardEl && !o.restore) cardEl.scrollTop = 0;
     document.body.classList.add('kline-open');
     const idx = fedIndexDoc;
     $('#fdName').textContent = (idx && idx.name) || '联邦基金利率';
@@ -3990,16 +4078,23 @@
         $('#fdValue').textContent = pct2(latest.v);
         $('#fdAsOf').textContent = `所属日 ${latest.t} · 目标 ${fedBand(latest.targetFrom, latest.targetTo)}`;
       }
+      // 事件列表撑开内容之后才落位，滚动上限这时才是准的
+      if (o.restore) restoreFedScroll();
     } catch (e) {
       if (myId !== fedReqId) return;
       $('#fdEvents').innerHTML = '<div class="fe-empty">联邦基金利率数据暂不可用（等待 data/fed/rates.json）。</div>';
       $('#fdNote').textContent = '数据由 .github/workflows/fed.yml 每日生成，文件缺失时这里会保持空白。';
+      if (o.restore) restoreFedScroll();
     }
   }
 
-  function closeFed() {
+  function closeFed(opts) {
+    const o = opts || {};
     $('#fedModal').hidden = true;
     document.body.classList.remove('kline-open');
+    // 3.9.5：关掉详情就回到宏观列表的地址。replaceState 不新增历史条目，
+    //   配合 openFed 的 pushState，「后退 = 关闭 / 前进 = 再开」正好一一对应。
+    if (!o.silent && fedDetailFromHash()) history.replaceState(null, '', '#view-macro');
     saveUI();
   }
 
@@ -4555,7 +4650,10 @@
         if (!r || r.level === 'default') { renderArchive(null); return; }
         // nav: true ⇒ 新层没有历史滚动位置时落到「新层层头」，不是归档视图顶部
         if (AT.routeKey(r) !== archKey(archRoute)) renderArchive(r, { nav: true });
+        return;
       }
+      // 3.9.5：同一个宏观页内前进/后退 —— 只开合详情，列表保持原样
+      if (v === 'macro') syncFedFromHash();
     });
     // 带着 #view-xxx 打开时直接进对应视图（instant：首帧不要看到平滑滚动）
     // 没有 hash 时退回刷新前保存的视图；hash 优先，避免分享链接被本地状态覆盖。

@@ -112,3 +112,38 @@ test('首页是纯静态的：区块内没有 fetch / app.js 调用 / 版本串�
   assert.ok(!/fetch\(|MacroApp|\.json/.test(block), '首页区块不能发请求或依赖 app.js');
   assert.ok(block.includes('home:auto:start') && block.includes('home:auto:end'), '缺少部署期生成标记');
 });
+
+// ── 3.9.5：联邦基金详情的深链（刷新恢复 / 粘贴链接 / 前进后退）──────────────
+// 产品规则：详情状态必须能从 URL 还原；不认识的子段回到列表，不弹空白详情。
+
+test('详情深链 #view-macro/fed：解析成宏观视图，且判定为「详情打开」', () => {
+  assert.equal(R.parseHash('#view-macro/fed'), 'macro');
+  assert.equal(R.fedOpenFromHash('#view-macro/fed'), true);
+  const d = R.decide({ hash: '#view-macro/fed', sessionView: null, homeSeen: false });
+  assert.equal(d.view, 'macro', '深链不能被首页截走，否则刷新会掉回首页');
+});
+
+test('无效 / 过期详情标识一律落到宏观列表（不是空白详情）', () => {
+  for (const h of ['#view-macro', '#view-macro/', '#view-macro/xyz', '#view-macro/fedx', '#view-feed/fed', '#view-macro/fed/2']) {
+    assert.equal(R.fedOpenFromHash(h), false, `${h} 不应被当成详情`);
+  }
+  assert.equal(R.parseHash('#view-macro/xyz'), 'macro', '未知子段仍要停在宏观视图');
+  assert.equal(R.fedOpenFromHash(''), false);
+});
+
+test('URL 契约：打开 pushState、关闭 replaceState、hashchange 只开合详情', () => {
+  const app = read('assets/app.js');
+  // 打开详情新增一条历史（后退 = 关闭，前进 = 再打开）
+  assert.match(app, /history\.pushState\(null, '', '#view-macro\/fed'\)/);
+  // 关闭详情退回列表地址，且不新增条目
+  assert.match(app, /history\.replaceState\(null, '', '#view-macro'\)/);
+  // 站内前进/后退：同一视图内只同步详情，不重建列表
+  assert.match(app, /function syncFedFromHash\(\)/);
+  assert.match(app, /if \(v === 'macro'\) syncFedFromHash\(\);/);
+  // 恢复路径复用已加载数据（不重取 500KB、不重建列表、不闪）
+  assert.match(app, /if \(!\$\('#fedModal'\)\.hidden && fedRates && fdChart\)/);
+  // 详情开着时的区间 + 卡片内滚动位置要随会话保存，刷新后落回原处
+  assert.match(app, /fed: \(\(\) => \{[\s\S]{0,200}range: fedRange, scroll:/);
+  assert.match(app, /function restoreFedScroll\(\)/);
+  assert.match(app, /uiState && uiState\.fed/);
+});

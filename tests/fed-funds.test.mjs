@@ -324,7 +324,8 @@ test('页面接线：卡片 → 抽屉、事件列表按可见区间过滤、hov
   assert.match(app, /fdChart\.highlightDate\(row\.dataset\.date\)/);
   assert.match(app, /fdChart\.panBy\(-15\)/);
   assert.match(app, /fdChart\.zoomBy\(1 \/ 1\.2, 0\.5\)/);
-  assert.match(app, /if \(v === 'macro'\) \{ renderMacroList\(\); renderFedList\(\); \}/);
+  // 3.9.5：切到宏观页时列表照旧渲染一遍，详情（#view-macro/fed）由 URL 决定是否叠上去
+  assert.match(app, /if \(v === 'macro'\) \{[\s\S]{0,120}renderMacroList\(\); renderFedList\(\);/);
   // 不改宏观图：fed 图表逻辑必须落在独立文件里
   assert.ok(!read('assets/macro-chart.js').includes('FedChart'));
 });

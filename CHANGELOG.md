@@ -1,5 +1,33 @@
 # 更新日志
 
+## [3.9.5] - 2026-12-12
+
+### 修复：宏观页的利率详情刷新后掉回列表；详情状态改为可分享的 URL
+
+- **现象**：在宏观页点开「联邦基金利率」详情（会议 / 点阵图都在里面），按 F5 刷新会掉回
+  宏观列表；把地址栏那条链接发给别人、或用前进/后退键，也回不到同一张详情。
+- **根因**：详情只活在内存里（`#fedModal` 的 `hidden` 与两个闭包变量），URL 里没有任何
+  可还原的标识；`showView('macro')` 每次都只渲染列表，从不问「地址里写着要开详情吗」。
+  `#view-macro` 与 `#view-macro/fed` 在 URL 层被当成同一个地址，浏览器历史里也就没有
+  「关掉详情」这一步，前进/后退自然无效。
+- **修复**（URL 负责「开不开」，`sessionStorage` 负责「开在哪」）：
+  - `assets/home-route.js` 新增 `parseRouteHash()` / `fedOpenFromHash()`：`#view-macro/fed`
+    解析成宏观视图且判为「详情打开」；子段走**白名单**，手改成 `#view-macro/xxx` 仍停在
+    宏观视图、但不算详情（落到列表，不弹空白卡片）。`parseHash()` 行为不变。
+  - `assets/app.js`：打开用 `pushState('#view-macro/fed')`（后退 = 关掉详情），关闭用
+    `replaceState('#view-macro')`（不新增条目）；`hashchange` 在**同一视图内**只调
+    `syncFedFromHash()` 开合详情，不重建列表 —— 前进/后退不会再闪一下或把滚动位置打回顶部；
+    未知子段由 `syncFedFromHash()` 把地址规范回 `#view-macro`。
+  - 恢复路径复用已加载数据（`if (!$('#fedModal').hidden && fedRates && fdChart)`）：
+    刷新时不再重取 500 KB 的 `rates.json`、不重建事件列表；区间与卡片内滚动位置
+    （`uiState.fed.range/scroll`）随会话保存，`restoreFedScroll()` 把位置夹到
+    `[0, scrollHeight - clientHeight]`，内容变短也不会停在空白处。从卡片点开仍从顶部看。
+- **验证**：`node --test "tests/*.test.mjs"` 全量 614/614 通过（新增 3 条：深链解析、
+  无效子段回列表、URL 与恢复路径的契约）。CDP 六步取证（1366×768）：点开 → `#view-macro/fed`
+  / 事件 41 条 / 滚动 180；刷新 → 仍是同一张详情、滚动仍 180、`rates.json` 只请求 1 次；
+  后退 → 关详情回 `#view-macro`；前进 → 再开且滚动回 180；`#view-macro/xyz` → 地址规范回
+  `#view-macro`、弹窗保持关闭；清空会话后整页打开 `#view-macro/fed` → 直接进详情（滚动在顶部）。
+
 ## [3.9.4] - 2026-12-12
 
 ### 修复：首页「行情」时间跨 0 点往回跳 10 小时；宏观时间只取第一个指标

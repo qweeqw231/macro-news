@@ -24,13 +24,35 @@
 
   // hash → 视图。与 app.js 的 viewFromHash 保持同一套语法：
   //   #view-<name>              → 对应视图
+  //   #view-<name>/<sub>        → 视图下的某个详情（目前只有 #view-macro/fed）
   //   #archive、#archive/...    → 归档（层级由 archive-time.js 解析）
-  function parseHash(hash) {
+  //
+  // 3.9.5：详情状态要能从 URL 还原（刷新、粘贴链接、前进后退）。
+  //   子段必须**白名单**：手改成 #view-macro/xxx 时仍解析成 macro，
+  //   由 fedOpenFromHash() 判为「没有详情」，落到宏观列表而不是一张空卡片。
+  var SUB_FED = 'fed';
+  var SUB_ALLOWED = { macro: { fed: true } };
+
+  function parseRouteHash(hash) {
     var h = String(hash || '');
-    var m = h.match(/^#view-(home|feed|market|macro|archive|sources)$/);
-    if (m) return m[1];
-    if (/^#archive(\/|$)/.test(h)) return 'archive';
+    var m = h.match(/^#view-(home|feed|market|macro|archive|sources)(?:\/([A-Za-z0-9_-]*))?$/);
+    if (m) return { view: m[1], sub: m[2] || '' };
+    if (/^#archive(\/|$)/.test(h)) return { view: 'archive', sub: '' };
     return null;
+  }
+
+  function parseHash(hash) {
+    var r = parseRouteHash(hash);
+    return r ? r.view : null;
+  }
+
+  // 是否落在「联邦基金利率详情」：只有 #view-macro/fed 为真；
+  // 未知子段（#view-macro/xxx、#view-feed/fed）一律为假 → 显示宏观列表。
+  function fedOpenFromHash(hash) {
+    var r = parseRouteHash(hash);
+    if (!r || r.view !== 'macro') return false;
+    var allowed = SUB_ALLOWED.macro;
+    return !!(r.sub && allowed[r.sub]);
   }
 
   // 判定首屏该显示哪个视图。
@@ -63,7 +85,10 @@
     VIEWS: VIEWS,
     HOME_SEEN_KEY: HOME_SEEN_KEY,
     UI_KEY: UI_KEY,
+    SUB_FED: SUB_FED,
+    parseRouteHash: parseRouteHash,
     parseHash: parseHash,
+    fedOpenFromHash: fedOpenFromHash,
     decide: decide,
   };
 
