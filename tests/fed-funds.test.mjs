@@ -1,0 +1,373 @@
+// 3.8.0：联邦基金利率三段长历史 + 目标区间 + FOMC 事件层 + 点阵图中位数。
+// 纯函数直接 import 真实模块；图表与页面接线用仓库既有的「源码契约」断言
+// （见 tests/macro-chart-interaction.test.mjs 的同款做法）。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  BREAK_GAP_DATE, BREAK_DENSITY_DATE, DISCOUNT_ANNUAL, SEP_HORIZONS, DAY,
+  parseDdpCsv, parseEffrPayload, buildRates, targetAt,
+  parseFomcCalendar, parseHistoricalMeetings, statementDatesFromRss, mergeEvents,
+  filterEventsByRange, eventsDoc, roundToEighth, medianFromBins,
+  sepMediansFromHtml, dotsDoc, dotsMedianMatches,
+} from '../src/fed-funds.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const exists = (p) => fs.existsSync(path.join(ROOT, p));
+const readJson = (p) => JSON.parse(read(p));
+
+// ── 三段拼接 ──────────────────────────────────────────────────────────
+
+test('三段不重叠：贴现率末点严格早于 1954-07-07，1954-07 处断线不连', () => {
+  const doc = buildRates({
+    discount: DISCOUNT_ANNUAL,
+    weekly: [
+      { t: '1954-07-07', v: 1.13 },
+      { t: '1954-07-14', v: 1.25 },
+      { t: '1999-12-31', v: 5.5 },
+    ],
+    effr: [{ t: '2000-07-03', v: 6.54 }],
+    target: [{ t: '2000-07-03', from: 6.5, to: 6.5 }],
+  });
+  const seg = Object.fromEntries(doc.segments.map((s) => [s.id, s]));
+  assert.equal(seg.discount.count, DISCOUNT_ANNUAL.length);
+  assert.ok(seg.discount.to < BREAK_GAP_DATE, `贴现率末点 ${seg.discount.to} 必须早于 ${BREAK_GAP_DATE}`);
+  assert.equal(seg.h15.from, BREAK_GAP_DATE);
+  // 段与段分属不同数组 → 前端按段分别 stroke，天然不会连线
+  assert.ok(!seg.h15.bars.some((b) => b.t < BREAK_GAP_DATE));
+  assert.ok(!seg.discount.bars.some((b) => b.t >= BREAK_GAP_DATE));
+
+  const gap = doc.breaks.find((b) => b.kind === 'gap');
+  assert.equal(gap.t, BREAK_GAP_DATE);
+  assert.equal(gap.closed, false, '1954-07 是口径+粒度同时切换，必须断线');
+  assert.equal(gap.active, true);
+});
+
+test('周频 → 日频只换密度不断线：2000-07-03 处 closed=true', () => {
+  const doc = buildRates({
+    discount: DISCOUNT_ANNUAL,
+    weekly: [{ t: '1954-07-07', v: 1.13 }, { t: '2000-06-28', v: 6.52 }],
+    effr: [{ t: '2000-07-03', v: 6.54 }, { t: '2000-07-05', v: 6.55 }],
+    target: [{ t: '2000-07-03', from: 6.5, to: 6.5 }],
+  });
+  const seg = Object.fromEntries(doc.segments.map((s) => [s.id, s]));
+  assert.equal(seg.h15.to, '2000-06-28');
+  assert.equal(seg.effr.from, BREAK_DENSITY_DATE);
+  const density = doc.breaks.find((b) => b.kind === 'density');
+  assert.equal(density.t, BREAK_DENSITY_DATE);
+  assert.equal(density.closed, true);
+  assert.equal(density.active, true);
+
+  // 反例：只有日频、没有年度段也没有周均段时，两个断点都不该 active
+  const only = buildRates({ discount: [], weekly: [], effr: [{ t: '2000-07-03', v: 6.54 }], target: [] });
+  assert.equal(only.breaks.every((b) => !b.active), true);
+});
+
+test('2008-12-16：目标区间从单值变带的起点由数据算出', () => {
+  const json = {
+    refRates: [
+      { effectiveDate: '2008-12-17', percentRate: 0.15, targetRateFrom: 0, targetRateTo: 0.25 },
+      { effectiveDate: '2008-12-16', percentRate: 0.2, targetRateFrom: 0, targetRateTo: 0.25 },
+      { effectiveDate: '2008-10-29', percentRate: 0.97, targetRateFrom: 1, targetRateTo: 1 },
+      { effectiveDate: '2007-09-18', percentRate: 4.9, targetRateFrom: 4.75, targetRateTo: 4.75 },
+    ],
+  };
+  const { effr, target } = parseEffrPayload(json);
+  assert.equal(effr[0].t, '2007-09-18', 'EFFR 必须按日期升序');
+  // 2008 前 targetRateTo 缺省时沿用 from，语义仍是「单值」
+  assert.deepEqual(target[0], { t: '2007-09-18', from: 4.75, to: 4.75 });
+
+  const doc = buildRates({ weekly: [], effr, target });
+  assert.equal(doc.bandFrom, '2008-12-16');
+  assert.equal(targetAt(doc.target, '2008-12-15').from, 1);
+  assert.equal(targetAt(doc.target, '2008-12-15').to, 1, '2008-12-15 仍是单值');
+  const after = targetAt(doc.target, '2009-01-05');
+  assert.equal(after.from, 0);
+  assert.equal(after.to, 0.25);
+  assert.equal(doc.latest.targetTo, 0.25);
+});
+
+test('目标区间只在区间变化时落台阶（同一区间不重复写点）', () => {
+  const json = {
+    refRates: [
+      { effectiveDate: '2020-03-16', percentRate: 0.07, targetRateFrom: 0, targetRateTo: 0.25 },
+      { effectiveDate: '2020-03-17', percentRate: 0.08, targetRateFrom: 0, targetRateTo: 0.25 },
+      { effectiveDate: '2020-03-18', percentRate: 0.09, targetRateFrom: 0, targetRateTo: 0.25 },
+    ],
+  };
+  const { target } = parseEffrPayload(json);
+  assert.equal(target.length, 1);
+  assert.equal(target[0].t, '2020-03-16');
+});
+
+// ── 解析 ──────────────────────────────────────────────────────────────
+
+test('DDP CSV：跳过元数据行，按日期升序，带引号也能读', () => {
+  const csv = [
+    'Description:,H.15 Selected Interest Rates',
+    'Series:,8e83f7f17c5cea4d190d85ae6737639f',
+    'Time Period,Rate',
+    '"2000-06-28",6.52',
+    '1954-07-07,1.13',
+    '1954-07-14,"1.25"',
+    'not,a,date',
+  ].join('\n');
+  const bars = parseDdpCsv(csv);
+  assert.equal(bars.length, 3);
+  assert.deepEqual(bars.map((b) => b.t), ['1954-07-07', '1954-07-14', '2000-06-28']);
+  assert.equal(bars[0].v, 1.13);
+});
+
+test('EFFR 的 targetRateTo 缺失时等价于单值，不做区间外推', () => {
+  const { target } = parseEffrPayload({
+    refRates: [
+      { effectiveDate: '2000-07-03', percentRate: 6.54, targetRateFrom: 6.5 },
+      { effectiveDate: '2000-07-05', percentRate: 6.55, targetRateFrom: 6.5 },
+    ],
+  });
+  assert.equal(target.length, 1);
+  assert.deepEqual(target[0], { t: '2000-07-03', from: 6.5, to: 6.5 });
+});
+
+test('日历页解析：已开会议带声明链接，未开会议 scheduled=true', () => {
+  const html = `
+    <h4>2027 FOMC Meetings</h4>
+    <div class="fomc-meeting">
+      <div class="fomc-meeting__month"><strong>January</strong><span class="fomc-meeting__date">26-27</span></div>
+      <div class="fomc-meeting__month"><strong>March</strong><span class="fomc-meeting__date">16-17*</span></div>
+    </div>
+    <h4>2026 FOMC Meetings</h4>
+    <div class="fomc-meeting">
+      <div class="fomc-meeting__month"><strong>December</strong><span class="fomc-meeting__date">8-9*</span></div>
+    </div>`;
+  // 只有 2026-12-09 那场在页面上带 SEP 链接
+  const withLink = html.replace(
+    '<div class="fomc-meeting__month"><strong>December</strong>',
+    '<div class="fomc-meeting__month"><a href="/monetarypolicy/fomcprojtabl20261209.htm"><strong>December</strong></a>',
+  );
+  const evs = parseFomcCalendar(withLink);
+  assert.equal(evs.length, 3);
+  const future = evs.filter((e) => e.scheduled);
+  assert.equal(future.length, 2, '没有声明/SEP 链接的场次应标为未召开');
+  const dec = evs.find((e) => e.date === '2026-12-09');
+  assert.equal(dec.sep, true);
+  assert.equal(dec.scheduled, false);
+});
+
+test('历史页只收当年声明；RSS 按美东日期归日', () => {
+  const hist = parseHistoricalMeetings(
+    '<a href="/newsevents/pressreleases/monetary20120125a.htm">Statement</a>'
+    + '<a href="/newsevents/pressreleases/monetary20130320a.htm">Statement</a>'
+    + '<a href="/newsevents/pressreleases/monetary20120125a1.htm">Implementation</a>',
+    2012,
+  );
+  assert.deepEqual(hist.map((e) => e.date), ['2012-01-25']);
+
+  const rss = `<rss><channel>
+    <item><title>FOMC statement</title><pubDate>Wed, 09 Dec 2026 14:00:00 GMT</pubDate><link>https://x/1</link></item>
+    <item><title>Federal Reserve issues FOMC statement</title><pubDate>Wed, 16 Dec 2026 19:00:00 GMT</pubDate><link>https://x/2</link></item>
+    <item><title>Minutes of the Federal Open Market Committee</title><pubDate>Wed, 16 Dec 2026 19:00:00 GMT</pubDate><link>https://x/3</link></item>
+  </channel></rss>`;
+  const evs = statementDatesFromRss(rss);
+  assert.equal(evs.length, 2);
+  assert.equal(evs[0].date, '2026-12-09');
+});
+
+test('合并去重：同一天保留信息更全的一条，scheduled 只都未开才算未来', () => {
+  const merged = mergeEvents(
+    [{ date: '2026-12-09', scheduled: true, sep: false, statementUrl: '', sepUrl: '' }],
+    [{ date: '2026-12-09', scheduled: false, sep: true, statementUrl: 'u', sepUrl: 's' }],
+    [{ date: '2027-01-27', scheduled: true, sep: false, statementUrl: '', sepUrl: '' }],
+  );
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0].scheduled, false);
+  assert.equal(merged[0].sep, true);
+  assert.equal(merged[0].statementUrl, 'u');
+  assert.equal(merged[1].scheduled, true);
+});
+
+// ── 事件层按可见区间过滤 ──────────────────────────────────────────────
+
+test('事件层按可见区间过滤，未召开的未来会议不被丢掉', () => {
+  const evs = [
+    { date: '2024-01-31', scheduled: false },
+    { date: '2025-12-09', scheduled: false },
+    { date: '2026-12-09', scheduled: false },
+    { date: '2027-01-27', scheduled: true },
+  ];
+  const from = Date.parse('2025-01-01T00:00:00Z');
+  const to = Date.parse('2027-06-01T00:00:00Z');
+  const hit = filterEventsByRange(evs, from, to);
+  assert.deepEqual(hit.map((e) => e.date), ['2025-12-09', '2026-12-09', '2027-01-27']);
+  assert.equal(hit.filter((e) => e.scheduled).length, 1);
+
+  // 边界包含端点：正好落在可见窗口末端的那一场必须进入列表
+  const edge = filterEventsByRange(evs, Date.parse('2027-01-27T00:00:00Z'), Date.parse('2027-01-27T00:00:00Z'));
+  assert.deepEqual(edge.map((e) => e.date), ['2027-01-27']);
+
+  // 窗口内没有任何会议时返回空数组（前端显示「当前区间没有会议」）
+  assert.equal(filterEventsByRange(evs, Date.parse('2024-02-01T00:00:00Z'), Date.parse('2024-12-31T00:00:00Z')).length, 0);
+  assert.equal(DAY, 86400000);
+});
+
+test('事件文档统计与源码一致（future / count 由同一份列表算出）', () => {
+  const doc = eventsDoc([
+    { date: '2026-12-09', scheduled: false },
+    { date: '2027-01-27', scheduled: true },
+    { date: '2026-12-09', scheduled: false },
+  ], '2026-01-01T00:00:00.000Z');
+  assert.equal(doc.count, 2);
+  assert.equal(doc.future, 1);
+  assert.deepEqual(doc.events.map((e) => e.date), ['2026-12-09', '2027-01-27']);
+});
+
+// ── 点阵图 ────────────────────────────────────────────────────────────
+
+test('点阵图中位数取整按 1/8pp，且允许落在半格上', () => {
+  // 正好落在半格上时向上并入相邻格（中位数本身不按格取整，由 medianFromBins 保留半格）
+  assert.equal(roundToEighth(3.0625), 3.125);
+  assert.equal(roundToEighth(4.1), 4.125);
+  assert.equal(roundToEighth(2.02), 2);
+  assert.equal(roundToEighth(-0.01), 0);
+
+  // 18 个点（偶数）：中间两数分别落在相邻两个 1/8 格 → 中位数落在半格上
+  const bins = { '3': 9, '3.125': 9 };
+  assert.equal(medianFromBins(bins), 3.0625);
+  assert.equal(medianFromBins({ '3.125': 5, '3.25': 7, '3.375': 7 }), 3.25);
+  assert.equal(medianFromBins({}), null);
+});
+
+test('点阵图中位数与官网 HTML 的一致性判定：差值 ≤ 半格（0.0625）', () => {
+  const hz = (medians) => medians.map((m, i) => ({ key: `h${i}`, label: SEP_HORIZONS[i], median: m, n: 19, bins: {} }));
+  // 官网 1 位小数 vs 点阵图 1/8 格
+  assert.equal(dotsMedianMatches({ htmlMedians: [3.9, 3.4, 3.1, 3.0], horizons: hz([3.875, 3.375, 3.125, 3]) }), true);
+  // 差一个整格（0.125）就不算一致
+  assert.equal(dotsMedianMatches({ htmlMedians: [3.9, 3.4, 3.1, 3.0], horizons: hz([3.875, 3.375, 3.125, 2.875]) }), false);
+  // 视野数不一致（官网少一列）判否，不能越界比较
+  assert.equal(dotsMedianMatches({ htmlMedians: [3.9, 3.4], horizons: hz([3.875, 3.375, 3.125, 3]) }), false);
+});
+
+test('SEP HTML 中位数：跳过区间单元格与上一期 projection 行', () => {
+  const html = `<table>
+    <tr><td>Federal funds rate</td>
+      <td class="data" headers="xa1">3.6–4.1</td>
+      <td class="data" headers="xa2">3.9</td>
+      <td class="data" headers="xa2">3.4</td>
+      <td class="data" headers="xa2">3.1</td>
+      <td class="data" headers="xa2">3.0</td>
+    </tr>
+    <tr><td>December projection</td>
+      <td class="data" headers="xa2">4.9</td>
+      <td class="data" headers="xa2">4.4</td>
+    </tr>
+  </table>`;
+  assert.deepEqual(sepMediansFromHtml(html), [3.9, 3.4, 3.1, 3.0]);
+  assert.equal(sepMediansFromHtml('<table></table>'), null);
+});
+
+test('点阵图文档：视野标签补齐、bins 原样保留', () => {
+  const doc = dotsDoc([{
+    date: '2026-12-09',
+    horizons: [{ key: 'h0', n: 19, median: 3.0625, bins: { '3': 9, '3.125': 10 } }],
+    htmlMedians: [3.1],
+    medianError: 0.0375,
+    matchesHtml: true,
+  }], '2026-12-10T00:00:00.000Z');
+  assert.equal(doc.precision, 0.125);
+  assert.equal(doc.periods[0].horizons[0].label, SEP_HORIZONS[0]);
+  assert.equal(doc.periods[0].horizons[0].median, 3.0625);
+  assert.equal(doc.periods[0].matchesHtml, true);
+});
+
+// ── 前端接线（源码契约） ──────────────────────────────────────────────
+
+test('fed-chart 交互与宏观图同一套语义：滚轮档位/锚点/160ms/拖动/双击', () => {
+  const src = read('assets/fed-chart.js');
+  assert.match(src, /const step = e\.ctrlKey \? 0\.08 : 0\.2/);
+  assert.match(src, /const factor = 1 \+ \(e\.deltaY > 0 \? step : -step\)/);
+  assert.match(src, /const anchor = Math\.max\(0, Math\.min\(1, \(e\.clientX - rect\.left - pad\.l\) \/ plotW\)\)/);
+  assert.match(src, /const dur = 160/);
+  assert.match(src, /1 - Math\.pow\(1 - k, 3\)/);
+  assert.match(src, /closest\('\.kline-modal'\)/);
+  assert.match(src, /addEventListener\('dblclick'/);
+  assert.match(src, /\{ passive: false \}/);
+  // 时间线性横轴：不能退回点序号
+  assert.match(src, /const xOf = \(m\) => PAD\.l \+ \(\(m - from\) \/ Math\.max\(1, to - from\)\) \* plotW/);
+});
+
+test('fed-chart 绘制：三段分开 stroke（1954 断线）、虚线年度点、SEP 方块', () => {
+  const src = read('assets/fed-chart.js');
+  assert.match(src, /for \(const s of this\.dt\.segments \|\| \[\]\)/);
+  assert.match(src, /ctx\.setLineDash\(s\.dashed \? \[4, 3\] : \[\]\)/);
+  assert.match(src, /if \(s\.dashed\) \{/);
+  assert.match(src, /if \(ev\.sep\) ctx\.fillRect\(x - 2\.5, y - 2\.5, 5, 5\)/);
+  assert.match(src, /ctx\.setLineDash\(ev\.scheduled \? \[2, 4\] : \[3, 3\]\)/);
+  // 目标区间：有宽度才画带，否则画单值阶梯线
+  assert.match(src, /if \(s\.to > s\.from\) \{/);
+  assert.match(src, /ctx\.globalAlpha = 0\.13/);
+});
+
+test('页面接线：卡片 → 抽屉、事件列表按可见区间过滤、hover 双向高亮', () => {
+  const html = read('index.html');
+  assert.match(html, /id="fedList"/);
+  assert.match(html, /id="fedModal"/);
+  assert.match(html, /id="fdCanvas"/);
+  assert.match(html, /src="assets\/fed-chart\.js\?v=/);
+
+  const app = read('assets/app.js');
+  assert.match(app, /new window\.FedChart\(box, \{/);
+  assert.match(app, /onEventHover: \(ev\) => fedHighlightRow\(ev \? ev\.date : ''\)/);
+  assert.match(app, /const \{ from, to \} = fdChart\.visibleRange\(\);/);
+  assert.match(app, /fdChart\.highlightDate\(row\.dataset\.date\)/);
+  assert.match(app, /fdChart\.panBy\(-15\)/);
+  assert.match(app, /fdChart\.zoomBy\(1 \/ 1\.2, 0\.5\)/);
+  assert.match(app, /if \(v === 'macro'\) \{ renderMacroList\(\); renderFedList\(\); \}/);
+  // 不改宏观图：fed 图表逻辑必须落在独立文件里
+  assert.ok(!read('assets/macro-chart.js').includes('FedChart'));
+});
+
+// ── 产物一致性（数据存在才断言，允许仓库尚未生成） ─────────────────────
+
+test('data/fed/rates.json：三段齐全、断点两条、区间起点不早于 2008', (t) => {
+  if (!exists('data/fed/rates.json')) { t.skip('尚未生成 data/fed/rates.json'); return; }
+  const doc = readJson('data/fed/rates.json');
+  assert.equal(doc.segments.length, 3);
+  const seg = Object.fromEntries(doc.segments.map((s) => [s.id, s]));
+  assert.ok(seg.discount.count >= 10);
+  assert.ok(seg.discount.to <= BREAK_GAP_DATE);
+  assert.ok(seg.h15.count >= 2000);
+  assert.ok(seg.h15.from >= BREAK_GAP_DATE && seg.h15.from <= '1954-07-31');
+  assert.ok(seg.effr.count >= 3000);
+  assert.ok(seg.effr.from <= BREAK_DENSITY_DATE);
+  assert.equal(doc.breaks.length, 2);
+  assert.equal(doc.breaks[0].closed, false);
+  assert.ok(doc.bandFrom >= '2008-01-01', `bandFrom=${doc.bandFrom}`);
+  assert.ok(doc.target.every((s) => s.to >= s.from));
+});
+
+test('data/fed/events.json 与 dots.json 的统计自洽', (t) => {
+  if (!exists('data/fed/events.json')) { t.skip('尚未生成 data/fed/events.json'); return; }
+  const ev = readJson('data/fed/events.json');
+  assert.ok(ev.events.length >= 100);
+  assert.equal(ev.count, ev.events.length);
+  assert.equal(ev.future, ev.events.filter((e) => e.scheduled).length);
+  const dates = ev.events.map((e) => e.date);
+  assert.deepEqual(dates, [...dates].sort());
+  assert.equal(new Set(dates).size, dates.length, '事件日期必须唯一');
+
+  if (!exists('data/fed/dots.json')) return;
+  const dots = readJson('data/fed/dots.json');
+  assert.ok(dots.periods.length >= 1 && dots.periods.length <= 8, '试点上限 8 期');
+  for (const p of dots.periods) {
+    assert.match(p.date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(p.horizons.length >= 4 && p.horizons.length <= 5);
+    for (const hz of p.horizons) {
+      assert.ok(hz.n >= 12, `${p.date} ${hz.label} 参与者 ${hz.n}`);
+      assert.equal(Math.abs(hz.median * 8 - Math.round(hz.median * 8)) < 1e-6 || Math.abs(hz.median * 16 - Math.round(hz.median * 16)) < 1e-6, true);
+    }
+    if (p.matchesHtml !== null) assert.equal(p.matchesHtml, true, `${p.date} 与官网中位数不一致`);
+  }
+});

@@ -757,6 +757,58 @@ body.kline-open { overflow: hidden; }
   margin-top: .6rem; font-size: .8rem; color: var(--ink-mute);
   font-family: var(--sans);
 }
+/* ===== 3.8.0 联邦基金利率：图例 / 事件列表 / 悬停浮窗 ===== */
+.fed-list { margin-bottom: .7rem; }
+.fed-canvas { position: relative; }
+.fed-canvas canvas { display: block; width: 100%; height: 100%; }
+.fed-legend {
+  display: flex; flex-wrap: wrap; gap: .45rem 1rem;
+  margin: .2rem 0 .5rem; font-family: var(--sans); font-size: .68rem;
+  color: var(--ink-mute);
+}
+.fed-legend .fl { display: inline-flex; align-items: center; gap: .35rem; }
+.fed-legend .fl-line { width: 18px; height: 0; border-top: 2px solid var(--accent); }
+.fed-legend .fl.dashed .fl-line { border-top-style: dashed; border-top-color: #b9b3a4; }
+.fed-legend .fl-band {
+  width: 18px; height: 8px;
+  background: rgba(138, 90, 43, .16);
+  border-top: 1px solid var(--accent); border-bottom: 1px solid var(--accent);
+}
+.fed-legend .fl-sq { width: 7px; height: 7px; background: var(--accent); }
+.fed-events { margin-top: .55rem; font-family: var(--sans); }
+.fe-hd { font-size: .72rem; color: var(--ink-faint); margin-bottom: .3rem; }
+.fe-list {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: .2rem .5rem; max-height: 148px; overflow: auto;
+}
+.fed-ev {
+  display: flex; align-items: center; gap: .35rem;
+  padding: .16rem .35rem; background: none; border: 1px solid transparent;
+  border-radius: 4px; font: inherit; font-size: .7rem; color: var(--ink);
+  text-align: left; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.fed-ev:hover, .fed-ev.on { border-color: var(--rule); background: rgba(138, 90, 43, .06); }
+.fed-ev.future { color: var(--ink-faint); }
+.fed-ev .fe-d { flex: 1 1 auto; white-space: nowrap; }
+.fed-ev .fe-t { color: var(--ink-mute); }
+.fed-ev.sep .fe-s { color: var(--accent); }
+.fe-empty { font-size: .72rem; color: var(--ink-faint); }
+.fed-tip {
+  position: absolute; z-index: 5; min-width: 150px; max-width: 280px;
+  max-height: 62%; overflow: auto; padding: .45rem .55rem;
+  background: rgba(255, 255, 255, .97); border: 1px solid #c9c4b7;
+  border-radius: 5px; box-shadow: 0 2px 10px rgba(0, 0, 0, .08);
+  font-family: var(--sans); font-size: .68rem; line-height: 1.45;
+  color: var(--ink); pointer-events: none;
+}
+.fed-tip .ft-d { font-weight: 600; margin-bottom: .15rem; }
+.fed-tip .ft-d em { font-style: normal; color: var(--ink-faint); font-weight: 400; }
+.fed-tip .ft-k { color: var(--ink-faint); display: inline-block; min-width: 4.2em; }
+.fed-tip .ft-v { display: inline; font-variant-numeric: tabular-nums; }
+.fed-tip .ft-l a { color: var(--accent); margin-right: .3rem; pointer-events: auto; }
+.fed-tip .ft-dots { margin-top: .3rem; border-top: 1px dashed var(--rule); padding-top: .25rem; }
+.fed-tip .ft-h { font-size: .66rem; }
+.fed-tip .ft-b { display: block; color: var(--ink-faint); }
 /* 3.1.1：末根状态 + 两个涨跌幅并列（今日涨跌 / 末两根日 K） */
 .km-last {
   margin-top: .55rem; display: grid; gap: .22rem;

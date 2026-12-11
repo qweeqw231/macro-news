@@ -1,0 +1,94 @@
+name: 联邦基金利率与FOMC事件
+
+# 每天刷新一次 data/fed/：
+#   rates.json  —— 三段长历史（贴现率年度 / H.15 周均 / 纽约联储 EFFR 日频）+ 目标区间
+#   events.json —— FOMC 会议（含未来日程）、SEP 标记、官网 HTML 中位数
+#   dots.json   —— 最近 8 期 SEP 点阵图取值分布（scripts/sep-dots.py）
+#   index.json  —— 列表页用的小摘要
+#
+# 为什么是「日更」而不是像行情那样的分钟级：
+#   EFFR 由纽约联储每个工作日约 09:00 ET 发布一次；FOMC 日历/声明按天变。
+#   抓得太勤只会反复写同样的 400KB JSON，还会和 collect / kline 抢 push。
+#
+# cron 选择：15:17 UTC（= 10:17 ET，EFFR 已发布）
+#   避开 collect 的 :12/:42、snapshot 的 :03/:33、kline-minute 的 :02、
+#   Cloudflare 的 07/22/37/52 分，减少同一分钟写 main 的概率。
+#
+# 数据源降级（scripts/update-fed.mjs）：
+#   1. DDP H.15 周均（1954-07-07 起）
+#   2. BIS CBPOL（DDP 失败才用）
+#   3. 只用纽约联储 EFFR（2000-07-03 起）
+#   任一档失败都不会让整条链路归零：失败段沿用旧文件里的同名段落。
+
+on:
+  schedule:
+    - cron: '17 15 * * *'
+  workflow_dispatch:
+  # 改了取数 / 提取逻辑立刻验证一次。
+  # ⚠ 路径过滤刻意不含 data/**：本 workflow 自己提交 data/fed/*.json。
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/fed.yml'
+      - 'scripts/update-fed.mjs'
+      - 'scripts/fed-probe.mjs'
+      - 'scripts/sep-dots.py'
+      - 'src/fed-funds.mjs'
+
+permissions:
+  contents: write
+  # push-data.sh 推送成功后会 dispatch pages.yml；GITHUB_TOKEN 需要 actions:write
+  actions: write
+
+concurrency:
+  group: macro-news-fed
+  cancel-in-progress: false
+
+jobs:
+  fed:
+    runs-on: ubuntu-latest
+    # DDP 全量（3,780 行）+ BIS 兜底（284KB 但要 20s+）+ 历史日历页回填
+    # + SEP HEAD 探测 + 8 期 SEP HTML，正常 2~4 分钟，留足余量。
+    timeout-minutes: 20
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 需要完整历史才能 git push
+
+      - name: 准备 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # 三域名出口探测：只报告、不参与写盘决定（0 退出码）。
+      # 结果同时进日志与 step summary —— 首轮用它确认 Actions 出口是否放行
+      # federalreserve.gov / data.bis.org / markets.newyorkfed.org。
+      - name: 出口探测（三域名）
+        run: node scripts/fed-probe.mjs
+
+      - name: 抓取利率与事件
+        run: node scripts/update-fed.mjs
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安装 PDF 解析依赖
+        run: python -m pip install --quiet pymupdf
+
+      # 点阵图提取失败（版式变动 / 网络）不能拖垮利率与事件的更新：
+      # 脚本自身也不会覆盖旧 dots.json。
+      - name: 提取 SEP 点阵图（试点 8 期）
+        continue-on-error: true
+        run: python scripts/sep-dots.py --limit 8
+
+      - name: 提交并推送（仅在数据有变化时）
+        # ⚠ 必须整行加引号：plain scalar 里的 `: ` 会让 YAML 解析失败
+        # ⚠ GITHUB_TOKEN 不会自动进步骤环境，必须显式注入，否则 push-data.sh
+        #   里的 Pages dispatch 会因取不到 token 静默跳过
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: 'bash scripts/push-data.sh data/fed MSG_PREFIX="data: 联邦基金利率与FOMC事件"'

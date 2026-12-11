@@ -250,6 +250,8 @@
         <span class="board-time" id="macroTime"></span>
       </div>
       <p class="macro-sub">日频：两融余额、10Y美债；月频：社融、CPI、PMI · 每交易日 16:30 更新</p>
+      <!-- 3.8.0：联邦基金利率长历史单列一张卡（数据链路独立，见 data/fed/） -->
+      <div class="macro-list fed-list" id="fedList"><div class="skeleton">联邦基金利率载入中…</div></div>
       <div class="macro-list" id="macroList"><div class="skeleton">宏观数据载入中…</div></div>
     </section>
   </section>
@@ -399,6 +401,25 @@
     </div>
   </div>
 
+  <!-- ============ 联邦基金利率抽屉（3.8.0：三段长历史 + 目标区间 + FOMC 事件层） ============ -->
+  <div class="kline-modal" id="fedModal" hidden>
+    <div class="km-box">
+      <div class="km-hd">
+        <div class="km-title">
+          <strong id="fdName">联邦基金利率</strong>
+          <span class="km-price" id="fdValue"></span>
+          <span class="km-meta" id="fdAsOf"></span>
+        </div>
+        <button class="km-close" id="fdClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="km-periods" id="fdRanges"></div>
+      <div class="fed-legend" id="fdLegend"></div>
+      <div class="km-canvas fed-canvas" id="fdCanvas"></div>
+      <div class="fed-events" id="fdEvents"></div>
+      <div class="km-note" id="fdNote"></div>
+    </div>
+  </div>
+
   <!-- ============ 站内阅读器 ============ -->
   <div class="reader-modal" id="readerModal" hidden>
     <div class="rd-box" role="dialog" aria-modal="true" aria-labelledby="rdTitle">
@@ -457,6 +478,7 @@
 <script src="assets/kline.js?v=20261120c"></script>
 <script src="assets/macro.js?v=20261122a"></script>
 <script src="assets/macro-chart.js?v=20261123b"></script>
+<script src="assets/fed-chart.js?v=20261212a"></script>
 <script src="assets/search-history.js?v=20261212b"></script>
 <script src="assets/app.js?v=20261212b"></script>
 </body>

@@ -1,0 +1,572 @@
+// assets/fed-chart.js
+// 联邦基金利率长历史图（3.8.0）。
+//
+// 与 assets/macro-chart.js 的**有意偏离**：横轴是**时间线性**（ms），不是点序号。
+// 原因：三段点数差三个数量级（10 个年度点 / 2,400 个周均 / 6,600 个日频），
+// 用点序号会把 1945–1954 压成 0.1% 宽度，长历史等于不可见。
+// 视窗语义因此也改成「时间窗口」：span（毫秒）+ t1（右边缘）。
+//
+// 交互手感与 K 线 / 宏观图保持一致：
+//   滚轮 0.2（Ctrl 0.08）、以光标为锚点、160ms easeOutCubic、拖动平移、
+//   双击回最新、←/→ 平移、+/- 缩放（按键绑定在 app.js）。
+
+(function () {
+  'use strict';
+
+  const DAY = 86400000;
+  const PAD = { l: 12, r: 62, t: 22, b: 34 };
+  const MIN_SPAN = 30 * DAY;
+  const RANGES = { '1y': 365 * DAY, '3y': 3 * 365 * DAY, '5y': 5 * 365 * DAY, all: 0 };
+
+  const cssVar = (name, fallback) => {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name);
+    return (v && v.trim()) || fallback;
+  };
+  const ms = (t) => Date.parse(`${String(t).slice(0, 10)}T00:00:00Z`);
+  const fmtDate = (m) => {
+    const d = new Date(m);
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  };
+  const fmtRate = (v) => (Number.isFinite(Number(v)) ? String(Number(v)) : '—');
+  const fmtPct = (v) => (Number.isFinite(v) ? `${Number(v).toFixed(2)}%` : '—');
+  const fmtRange = (from, to) => {
+    if (!Number.isFinite(from)) return '—';
+    if (!Number.isFinite(to) || to === from) return `${Number(from).toFixed(2)}%`;
+    return `${Number(from).toFixed(2)}–${Number(to).toFixed(2)}%`;
+  };
+
+  class FedChart {
+    constructor(root, opts) {
+      this.root = root.tagName === 'CANVAS' ? root.parentElement : root;
+      this.canvas = root.tagName === 'CANVAS' ? root : document.createElement('canvas');
+      if (this.canvas.parentElement !== this.root) this.root.appendChild(this.canvas);
+      this.ctx = this.canvas.getContext('2d');
+      this.onEventHover = (opts && opts.onEventHover) || null;
+      this.onView = (opts && opts.onView) || null;
+
+      this.dt = null;              // rates.json
+      this.events = [];
+      this.dotsByDate = new Map();
+      this.rangeKey = '5y';
+      this.span = RANGES['5y'];
+      this.t1 = Date.now();
+      this.anim = null;
+      this.hover = null;           // {x, date, event}
+      this.highlight = '';         // 与事件列表双向高亮的日期
+      this._dragX = 0;
+      this._dragT1 = 0;
+      this._dragging = false;
+
+      this._tip = document.createElement('div');
+      this._tip.className = 'fed-tip';
+      this._tip.hidden = true;
+      this.root.appendChild(this._tip);
+
+      this._bind();
+    }
+
+    // ── 数据 ────────────────────────────────────────────────────────────
+
+    setData(doc) {
+      this.dt = doc && doc.rates ? doc.rates : doc;
+      this.events = (doc && doc.events && doc.events.events) || (doc && doc.events) || [];
+      const dots = (doc && doc.dots && doc.dots.periods) || [];
+      this.dotsByDate = new Map(dots.map((p) => [p.date, p]));
+      this._bounds();
+      this.setRange(this.rangeKey, true);
+      return this;
+    }
+
+    _bounds() {
+      const first = [], last = [];
+      for (const s of (this.dt && this.dt.segments) || []) {
+        if (s.bars && s.bars.length) { first.push(ms(s.bars[0].t)); last.push(ms(s.bars[s.bars.length - 1].t)); }
+      }
+      this.tMin = first.length ? Math.min(...first) : Date.parse('1945-01-01T00:00:00Z');
+      const dataLast = last.length ? Math.max(...last) : Date.now();
+      const evLast = this.events.length ? ms(this.events[this.events.length - 1].date) : 0;
+      this.tMax = Math.max(dataLast, evLast) + 45 * DAY;
+      this.dataLast = dataLast;
+    }
+
+    setRange(key, silent) {
+      this.rangeKey = key in RANGES ? key : '5y';
+      const full = this.tMax - this.tMin;
+      const want = RANGES[this.rangeKey] || full;
+      this.span = Math.max(MIN_SPAN, Math.min(full, want));
+      this.t1 = this.rangeKey === 'all' ? this.tMax : Math.min(this.tMax, this.dataLast + 45 * DAY);
+      if (this.span >= full - DAY) { this.t1 = this.tMax; }
+      if (!silent) this._notifyView();
+      this.render();
+    }
+
+    visibleRange() {
+      const t1 = this.t1;
+      const t0 = Math.max(this.tMin, t1 - this.span);
+      return { from: t0, to: t1 };
+    }
+
+    // ── 坐标 ────────────────────────────────────────────────────────────
+
+    _geom() {
+      const w = Math.max(1, this.root.clientWidth);
+      const h = Math.max(1, this.root.clientHeight);
+      const plotW = Math.max(1, w - PAD.l - PAD.r);
+      const plotH = Math.max(1, h - PAD.t - PAD.b);
+      const { from, to } = this.visibleRange();
+      const xOf = (m) => PAD.l + ((m - from) / Math.max(1, to - from)) * plotW;
+      const msAt = (x) => from + ((x - PAD.l) / plotW) * (to - from);
+      return { w, h, plotW, plotH, xOf, msAt, from, to };
+    }
+
+    _domain(g) {
+      let lo = Infinity, hi = -Infinity;
+      const add = (v) => { if (Number.isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } };
+      for (const s of (this.dt && this.dt.segments) || []) {
+        for (const b of s.bars || []) {
+          const m = ms(b.t);
+          if (m < g.from - 2 * DAY || m > g.to + 2 * DAY) continue;
+          add(b.v);
+        }
+      }
+      for (const st of (this.dt && this.dt.target) || []) {
+        const m = ms(st.t);
+        if (m < g.from - 40 * DAY || m > g.to + 2 * DAY) continue;
+        add(st.from); add(st.to);
+      }
+      if (!Number.isFinite(lo)) { lo = 0; hi = 5; }
+      if (hi - lo < 0.4) { lo -= 0.2; hi += 0.2; }
+      const padV = (hi - lo) * 0.12;
+      lo = Math.max(0, lo - padV);
+      hi += padV;
+      return { lo, hi };
+    }
+
+    // ── 交互（语义与 macro-chart.js 一致） ──────────────────────────────
+
+    _bind() {
+      const surface = this.root.closest('.kline-modal') || this.root;
+
+      this.canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const rect = this.canvas.getBoundingClientRect();
+        const pad = PAD;
+        const plotW = Math.max(1, rect.width - pad.l - pad.r);
+        const anchor = Math.max(0, Math.min(1, (e.clientX - rect.left - pad.l) / plotW));
+        const step = e.ctrlKey ? 0.08 : 0.2;
+        const factor = 1 + (e.deltaY > 0 ? step : -step);
+        this.zoomTo(this._targetSpan(factor), anchor, true);
+      }, { passive: false });
+
+      this.canvas.addEventListener('mousemove', (e) => this._onMove(e));
+      this.canvas.addEventListener('mouseleave', () => {
+        this.hover = null;
+        this._tip.hidden = true;
+        if (this.onEventHover) this.onEventHover(null);
+        this.render();
+      });
+
+      surface.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        if (e.target.closest && e.target.closest('.km-close')) return;
+        this._dragging = true;
+        this._dragX = e.clientX;
+        this._dragT1 = this.t1;
+        this.canvas.style.cursor = 'grabbing';
+        document.addEventListener('mousemove', this._onDocMove);
+        document.addEventListener('mouseup', this._onDocUp);
+      });
+      this._onDocMove = (e) => {
+        if (!this._dragging) return;
+        const g = this._geom();
+        const dx = e.clientX - this._dragX;
+        const shift = (dx / g.plotW) * this.span;
+        this.t1 = this._clampT1(this._dragT1 - shift);
+        this._notifyView();
+        this.render();
+      };
+      this._onDocUp = () => {
+        this._dragging = false;
+        this.canvas.style.cursor = '';
+        document.removeEventListener('mousemove', this._onDocMove);
+        document.removeEventListener('mouseup', this._onDocUp);
+      };
+
+      this.canvas.addEventListener('dblclick', () => {
+        this.reset();
+      });
+
+      window.addEventListener('resize', () => this.render());
+    }
+
+    _clampT1(t1, span) {
+      const full = this.tMax - this.tMin;
+      const s = Math.min(Number.isFinite(span) ? span : this.span, full);
+      const minT1 = this.tMin + s;
+      return Math.max(minT1, Math.min(this.tMax, t1));
+    }
+
+    _targetSpan(factor) {
+      const full = this.tMax - this.tMin;
+      return Math.max(MIN_SPAN, Math.min(full, this.span * factor));
+    }
+
+    zoomTo(nextSpan, anchor, animate) {
+      const span = Math.max(MIN_SPAN, Math.min(this.tMax - this.tMin, nextSpan));
+      const a = Number.isFinite(anchor) ? Math.max(0, Math.min(1, anchor)) : 1;
+      const from = this.t1 - this.span;
+      const anchorMs = from + this.span * a;
+      const nextT1 = this._clampT1(anchorMs + span * (1 - a), span);
+      this._animateTo(nextT1, span, animate);
+    }
+
+    zoomBy(factor, anchor, animate) {
+      this.zoomTo(this.span * factor, anchor, animate);
+    }
+
+    panBy(px) {
+      const g = this._geom();
+      this._animateTo(this._clampT1(this.t1 + (px / g.plotW) * this.span), this.span, true);
+    }
+
+    reset() {
+      this.setRange(this.rangeKey);
+    }
+
+    _animateTo(t1, span, animate) {
+      cancelAnimationFrame(this._raf);
+      if (!animate) {
+        this.t1 = t1; this.span = span; this._notifyView(); this.render(); return;
+      }
+      const t0 = performance.now();
+      const dur = 160;
+      const s0 = this.t1, w0 = this.span;
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / dur);
+        const e = 1 - Math.pow(1 - k, 3);
+        this.t1 = s0 + (t1 - s0) * e;
+        this.span = w0 + (span - w0) * e;
+        this.render();
+        if (k < 1) this._raf = requestAnimationFrame(step);
+        else this._notifyView();
+      };
+      this._raf = requestAnimationFrame(step);
+    }
+
+    _notifyView() {
+      if (this.onView) this.onView(this.visibleRange(), this.rangeKey);
+    }
+
+    highlightDate(date) {
+      this.highlight = date || '';
+      this.render();
+    }
+
+    // ── 悬停 ────────────────────────────────────────────────────────────
+
+    _onMove(e) {
+      const rect = this.canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const g = this._geom();
+      let best = null;
+      for (const ev of this.events) {
+        const m = ms(ev.date);
+        if (m < g.from - DAY || m > g.to + DAY) continue;
+        const x = g.xOf(m);
+        const d = Math.abs(x - mx);
+        if (d <= 7 && (!best || d < best.d)) best = { d, ev, x };
+      }
+      const prevDate = this.hover && this.hover.event ? this.hover.event.date : null;
+      this.hover = {
+        x: mx,
+        y: my,
+        ms: g.msAt(mx),
+        event: best ? best.ev : null,
+        eventX: best ? best.x : null,
+      };
+      if (this.onEventHover && (best ? best.ev.date : null) !== prevDate) {
+        this.onEventHover(best ? best.ev : null);
+      }
+      this._showTip(rect, g);
+      this.render();
+    }
+
+    _showTip(rect, g) {
+      const tip = this._tip;
+      const h = this.hover;
+      if (!h) { tip.hidden = true; return; }
+      const ev = h.event;
+      const rows = [];
+      if (ev) {
+        const tgt = this._targetAt(ev.date);
+        rows.push(`<div class="ft-d">${ev.date}${ev.scheduled ? ' <em>未召开</em>' : ''}</div>`);
+        rows.push(`<div class="ft-k">目标区间</div><div class="ft-v">${fmtRange(tgt.from, tgt.to)}</div>`);
+        rows.push(`<div class="ft-k">点阵图 SEP</div><div class="ft-v">${ev.sep ? '有' : '无'}</div>`);
+        const links = [];
+        if (ev.statementUrl) links.push(`<a href="${ev.statementUrl}" target="_blank" rel="noopener">声明</a>`);
+        if (ev.presUrl) links.push(`<a href="${ev.presUrl}" target="_blank" rel="noopener">记者会</a>`);
+        if (ev.sepUrl) links.push(`<a href="${ev.sepUrl}" target="_blank" rel="noopener">SEP</a>`);
+        if (links.length) rows.push(`<div class="ft-l">${links.join(' · ')}</div>`);
+        const period = this.dotsByDate.get(ev.date);
+        if (period) {
+          rows.push('<div class="ft-dots">');
+          for (const hz of period.horizons || []) {
+            const bins = Object.entries(hz.bins || {})
+              .sort((a, b) => Number(a[0]) - Number(b[0]))
+              .map(([v, c]) => `${fmtRate(v)}×${c}`)
+              .join(' ');
+            rows.push(`<div class="ft-h"><b>${hz.label}</b> 中位 ${fmtRate(hz.median)}%`
+              + `<span class="ft-b">${bins}（${hz.n} 人）</span></div>`);
+          }
+          rows.push('</div>');
+        }
+      } else {
+        const v = this._valueAt(h.ms);
+        const tgt = this._targetAt(fmtDate(h.ms));
+        rows.push(`<div class="ft-d">${fmtDate(h.ms)}</div>`);
+        rows.push(`<div class="ft-k">有效利率</div><div class="ft-v">${fmtPct(v)}</div>`);
+        rows.push(`<div class="ft-k">目标区间</div><div class="ft-v">${fmtRange(tgt.from, tgt.to)}</div>`);
+      }
+      tip.innerHTML = rows.join('');
+      tip.hidden = false;
+      const tw = tip.offsetWidth || 200;
+      const left = Math.min(Math.max(8, h.x + 14), Math.max(8, rect.width - tw - 8));
+      tip.style.left = `${left}px`;
+      tip.style.top = `${Math.max(6, Math.min(h.y + 12, rect.height - (tip.offsetHeight || 90) - 8))}px`;
+    }
+
+    _targetAt(dateStr) {
+      const m = ms(dateStr);
+      let hit = { from: NaN, to: NaN };
+      for (const st of (this.dt && this.dt.target) || []) {
+        if (ms(st.t) <= m) hit = st; else break;
+      }
+      return hit;
+    }
+
+    _valueAt(m) {
+      let best = null;
+      for (const s of (this.dt && this.dt.segments) || []) {
+        const bars = s.bars || [];
+        if (!bars.length) continue;
+        if (m < ms(bars[0].t) || m > ms(bars[bars.length - 1].t)) continue;
+        let lo = 0, hi = bars.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (ms(bars[mid].t) < m) lo = mid + 1; else hi = mid;
+        }
+        const b = bars[lo];
+        if (b && (!best || ms(b.t) > ms(best.t))) best = b;
+      }
+      return best ? best.v : NaN;
+    }
+
+    // ── 绘制 ────────────────────────────────────────────────────────────
+
+    render() {
+      if (!this.dt) return;
+      const w = Math.max(1, this.root.clientWidth);
+      const h = Math.max(1, this.root.clientHeight);
+      const dpr = window.devicePixelRatio || 1;
+      if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {
+        this.canvas.width = Math.round(w * dpr);
+        this.canvas.height = Math.round(h * dpr);
+      }
+      const ctx = this.ctx;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const ink = cssVar('--ink', '#2b2b2b');
+      const faint = cssVar('--ink-faint', '#999');
+      const rule = cssVar('--rule', '#e6e2d8');
+      const accent = cssVar('--accent', '#8a5a2b');
+
+      const g = this._geom();
+      const { lo, hi } = this._domain(g);
+      const yOf = (v) => PAD.t + g.plotH - ((v - lo) / (hi - lo)) * g.plotH;
+      this._yOf = yOf;
+
+      // 网格 + 右侧刻度
+      ctx.font = '11px system-ui';
+      ctx.textAlign = 'left';
+      const ticks = 5;
+      for (let k = 0; k <= ticks; k++) {
+        const v = lo + ((hi - lo) * k) / ticks;
+        const y = yOf(v);
+        ctx.strokeStyle = rule;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(PAD.l, y + 0.5);
+        ctx.lineTo(w - PAD.r, y + 0.5);
+        ctx.stroke();
+        ctx.fillStyle = faint;
+        ctx.fillText(`${v.toFixed(1)}%`, w - PAD.r + 6, y + 4);
+      }
+
+      // 横轴年份
+      ctx.textAlign = 'center';
+      for (const t of this._xTicks(g)) {
+        const x = g.xOf(t.ms);
+        if (x < PAD.l || x > w - PAD.r) continue;
+        ctx.strokeStyle = rule;
+        ctx.beginPath();
+        ctx.moveTo(x + 0.5, PAD.t);
+        ctx.lineTo(x + 0.5, PAD.t + g.plotH);
+        ctx.stroke();
+        ctx.fillStyle = faint;
+        ctx.fillText(t.label, x, h - 12);
+      }
+
+      // 目标区间：2008-12-16 前是单值（细阶梯线），之后才是带
+      this._drawTarget(ctx, g, yOf, accent);
+
+      // 三段数据
+      for (const s of this.dt.segments || []) {
+        const bars = s.bars || [];
+        if (!bars.length) continue;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(PAD.l, PAD.t, g.plotW, g.plotH);
+        ctx.clip();
+        ctx.strokeStyle = s.dashed ? '#b9b3a4' : accent;
+        ctx.lineWidth = s.dashed ? 1.4 : 1.6;
+        ctx.setLineDash(s.dashed ? [4, 3] : []);
+        ctx.beginPath();
+        let started = false;
+        for (const b of bars) {
+          const m = ms(b.t);
+          if (m < g.from - DAY || m > g.to + DAY) continue;
+          const x = g.xOf(m), y = yOf(b.v);
+          if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (s.dashed) {                       // 年度点：画成小圆点，避免误读成连续日频
+          ctx.fillStyle = '#b9b3a4';
+          for (const b of bars) {
+            const m = ms(b.t);
+            if (m < g.from - DAY || m > g.to + DAY) continue;
+            ctx.beginPath();
+            ctx.arc(g.xOf(m), yOf(b.v), 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      this._drawBreaks(ctx, g, yOf, faint, rule);
+      this._drawEvents(ctx, g, accent, ink, faint);
+
+      // 悬停竖线
+      if (this.hover && !this._dragging) {
+        ctx.strokeStyle = 'rgba(0,0,0,.18)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(this.hover.x + 0.5, PAD.t);
+        ctx.lineTo(this.hover.x + 0.5, PAD.t + g.plotH);
+        ctx.stroke();
+      }
+    }
+
+    _drawTarget(ctx, g, yOf, accent) {
+      const steps = (this.dt.target || []).filter((s) => Number.isFinite(s.from));
+      if (!steps.length) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(PAD.l, PAD.t, g.plotW, g.plotH);
+      ctx.clip();
+      for (let i = 0; i < steps.length; i++) {
+        const s = steps[i];
+        const next = steps[i + 1];
+        const x0 = Math.max(PAD.l, g.xOf(ms(s.t)));
+        const x1 = next ? Math.min(PAD.l + g.plotW, g.xOf(ms(next.t))) : PAD.l + g.plotW;
+        if (x1 <= PAD.l || x0 >= PAD.l + g.plotW) continue;
+        if (s.to > s.from) {
+          ctx.fillStyle = accent;
+          ctx.globalAlpha = 0.13;
+          ctx.fillRect(x0, yOf(s.to), Math.max(1, x1 - x0), Math.max(1, yOf(s.from) - yOf(s.to)));
+          ctx.globalAlpha = 1;
+        } else {
+          ctx.strokeStyle = accent;
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x0, yOf(s.from));
+          ctx.lineTo(x1, yOf(s.from));
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+      }
+      ctx.restore();
+    }
+
+    _drawBreaks(ctx, g, yOf, faint, rule) {
+      for (const b of (this.dt.breaks || [])) {
+        if (!b.active) continue;
+        const m = ms(b.t);
+        if (m < g.from || m > g.to) continue;
+        const x = g.xOf(m);
+        ctx.strokeStyle = b.closed ? 'rgba(0,0,0,.12)' : 'rgba(0,0,0,.28)';
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath();
+        ctx.moveTo(x, PAD.t);
+        ctx.lineTo(x, PAD.t + g.plotH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = faint;
+        ctx.font = '10px system-ui';
+        ctx.textAlign = 'left';
+        ctx.fillText(b.closed ? '周频→日频' : '1954 · 断点', x + 4, PAD.t + 12);
+      }
+    }
+
+    _drawEvents(ctx, g, accent, ink, faint) {
+      const near = this.hover && this.hover.event ? this.hover.event.date : '';
+      for (const ev of this.events) {
+        const m = ms(ev.date);
+        if (m < g.from || m > g.to) continue;
+        const x = g.xOf(m);
+        const on = ev.date === this.highlight || ev.date === near;
+        ctx.strokeStyle = ev.scheduled ? 'rgba(138,90,43,.22)' : (on ? 'rgba(43,43,43,.65)' : 'rgba(43,43,43,.28)');
+        ctx.lineWidth = 1;
+        ctx.setLineDash(ev.scheduled ? [2, 4] : [3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(x + 0.5, PAD.t);
+        ctx.lineTo(x + 0.5, PAD.t + g.plotH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const y = PAD.t - 6;
+        ctx.fillStyle = ev.scheduled ? 'rgba(138,90,43,.45)' : (on ? ink : accent);
+        if (ev.sep) ctx.fillRect(x - 2.5, y - 2.5, 5, 5);
+        else {
+          ctx.beginPath();
+          ctx.moveTo(x, y - 3.5);
+          ctx.lineTo(x + 3.2, y + 2.5);
+          ctx.lineTo(x - 3.2, y + 2.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+
+    _xTicks(g) {
+      const spanDays = (g.to - g.from) / DAY;
+      const out = [];
+      const y0 = new Date(g.from).getUTCFullYear();
+      const y1 = new Date(g.to).getUTCFullYear();
+      const step = spanDays > 60 * 365 ? 20 : spanDays > 25 * 365 ? 10 : spanDays > 8 * 365 ? 5 : spanDays > 3 * 365 ? 2 : 1;
+      const start = Math.ceil(y0 / step) * step;
+      for (let y = start; y <= y1 + 1; y += step) {
+        const m = Date.UTC(y, 0, 1);
+        if (m < g.from || m > g.to) continue;
+        out.push({ ms: m, label: String(y) });
+      }
+      return out;
+    }
+  }
+
+  FedChart.RANGES = RANGES;
+  window.FedChart = FedChart;
+})();

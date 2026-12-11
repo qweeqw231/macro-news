@@ -1766,7 +1766,7 @@
     if (viewFromHash() !== v) history.replaceState(null, '', '#view-' + v);
     // 需要数据的视图在切过去时才去取（懒加载）
     if (v === 'sources') renderSources();
-    if (v === 'macro') renderMacroList();
+    if (v === 'macro') { renderMacroList(); renderFedList(); }
   }
 
   // ---------- 归档 ----------
@@ -3773,6 +3773,261 @@
   }
 
 
+  // ---- 3.8.0 联邦基金利率：三段长历史 + 目标区间 + FOMC 事件层 ----
+  // 与宏观图一样分层：列表读 data/fed/index.json（小），点开才读 rates/events/dots（约 500 KB）。
+  let fedIndexDoc = null;
+  let fdChart = null;
+  let fedRates = null;
+  let fedEvents = [];
+  let fedDots = null;
+  let fedRange = '5y';
+  let fedReqId = 0;
+  let fedListRaf = 0;
+
+  const FED_RANGES = [
+    { id: '1y', label: '1年' },
+    { id: '3y', label: '3年' },
+    { id: '5y', label: '5年' },
+    { id: 'all', label: '全部' },
+  ];
+
+  const pct2 = (v) => (Number.isFinite(Number(v)) ? `${Number(v).toFixed(2)}%` : '—');
+  const fedBand = (from, to) => {
+    if (!Number.isFinite(Number(from))) return '—';
+    if (!Number.isFinite(Number(to)) || Number(to) === Number(from)) return pct2(from);
+    return `${Number(from).toFixed(2)}–${Number(to).toFixed(2)}%`;
+  };
+  const fedTargetAt = (date) => {
+    const m = Date.parse(`${date}T00:00:00Z`);
+    let hit = { from: NaN, to: NaN };
+    for (const st of (fedRates && fedRates.target) || []) {
+      if (Date.parse(`${st.t}T00:00:00Z`) <= m) hit = st; else break;
+    }
+    return hit;
+  };
+
+  function fedCard(idx) {
+    const card = el('button', 'macro-card fed-card' + (idx && idx.latest ? '' : ' is-empty'));
+    card.type = 'button';
+    card.dataset.key = 'fed';
+    const hd = el('div', 'mc-hd');
+    hd.appendChild(el('span', 'mc-name', (idx && idx.name) || '联邦基金利率'));
+    hd.appendChild(el('span', 'mc-freq day', '日'));
+    card.appendChild(hd);
+    card.appendChild(el('div', 'mc-value', idx && idx.latest ? pct2(idx.latest.v) : '暂无数据'));
+    if (idx && idx.latest) {
+      card.appendChild(el('div', 'mc-chg flat', `目标 ${fedBand(idx.latest.targetFrom, idx.latest.targetTo)}`));
+    }
+    const ft = el('div', 'mc-ft');
+    ft.appendChild(el('span', 'mc-period',
+      idx && idx.latest ? `所属日 ${idx.latest.t}` : ''));
+    ft.appendChild(el('span', 'mc-more', idx && idx.latest ? '图表 ›' : ''));
+    card.appendChild(ft);
+    const seg = (idx && idx.segments || []).map((s) => s.granularity).filter(Boolean);
+    card.appendChild(el('div', 'mc-src', seg.length
+      ? `${seg.join(' · ')} 三段拼接${idx.events && idx.events.total ? ` · FOMC ${idx.events.total} 场` : ''}`
+      : ''));
+    return card;
+  }
+
+  async function renderFedList(force) {
+    const box = $('#fedList');
+    if (!box || !window.FedChart) return;
+    try {
+      const url = `data/fed/index.json${force ? `?t=${Date.now()}` : ''}`;
+      const r = await fetch(url, { cache: 'no-cache' });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      fedIndexDoc = await r.json();
+      box.innerHTML = '';
+      const grid = el('div', 'macro-grid');
+      grid.appendChild(fedCard(fedIndexDoc));
+      box.appendChild(grid);
+    } catch (e) {
+      box.innerHTML = '<div class="empty">联邦基金利率尚未生成：等待 data/fed/index.json。</div>';
+    }
+  }
+
+  function renderFedRanges(cur) {
+    const box = $('#fdRanges');
+    if (!box) return;
+    box.innerHTML = '';
+    FED_RANGES.forEach((r) => {
+      const b = el('button', 'pchip' + (r.id === cur ? ' on' : ''), r.label);
+      b.type = 'button';
+      b.dataset.range = r.id;
+      b.onclick = () => {
+        fedRange = r.id;
+        renderFedRanges(r.id);
+        if (fdChart) fdChart.setRange(r.id);
+        scheduleFedEvents();
+      };
+      box.appendChild(b);
+    });
+  }
+
+  function renderFedLegend() {
+    const box = $('#fdLegend');
+    if (!box || !fedRates) return;
+    box.innerHTML = '';
+    (fedRates.segments || []).forEach((s) => {
+      if (!s.count) return;
+      const line = el('span', 'fl' + (s.dashed ? ' dashed' : ''));
+      line.appendChild(el('i', 'fl-line'));
+      line.appendChild(el('span', '', `${s.label} ${s.granularity} · ${String(s.from).slice(0, 7)}–${String(s.to).slice(0, 7)}`));
+      box.appendChild(line);
+    });
+    if (fedRates.bandFrom) {
+      const band = el('span', 'fl band');
+      band.appendChild(el('i', 'fl-band'));
+      band.appendChild(el('span', '', `目标区间 ${fedRates.bandFrom.slice(0, 7)} 起（此前为单值）`));
+      box.appendChild(band);
+    }
+    const sep = el('span', 'fl sep');
+    sep.appendChild(el('i', 'fl-sq'));
+    sep.appendChild(el('span', '', '方块 = 含 SEP 点阵图；三角 = 其他会议；浅虚线 = 未召开'));
+    box.appendChild(sep);
+  }
+
+  function fedEventRow(ev) {
+    const row = el('button', 'fed-ev' + (ev.scheduled ? ' future' : '') + (ev.sep ? ' sep' : ''));
+    row.type = 'button';
+    row.dataset.date = ev.date;
+    row.appendChild(el('span', 'fe-d', ev.date));
+    const tgt = fedTargetAt(ev.date);
+    row.appendChild(el('span', 'fe-t', fedBand(tgt.from, tgt.to)));
+    row.appendChild(el('span', 'fe-s', ev.sep ? 'SEP' : (ev.scheduled ? '未召开' : '')));
+    row.onclick = () => {
+      const url = ev.statementUrl || ev.sepUrl || ev.presUrl;
+      if (url) window.open(url, '_blank', 'noopener');
+    };
+    return row;
+  }
+
+  function scheduleFedEvents() {
+    if (fedListRaf) return;
+    fedListRaf = requestAnimationFrame(() => {
+      fedListRaf = 0;
+      renderFedEvents();
+    });
+  }
+
+  function renderFedEvents() {
+    const box = $('#fdEvents');
+    if (!box || !fdChart) return;
+    const { from, to } = fdChart.visibleRange();
+    const list = fedEvents.filter((e) => {
+      const m = Date.parse(`${e.date}T00:00:00Z`);
+      return m >= from && m <= to;
+    });
+    box.innerHTML = '';
+    const hd = el('div', 'fe-hd', `FOMC 会议 · 当前可见 ${list.length} 场${fedEvents.length ? `（共 ${fedEvents.length} 场）` : ''}`);
+    box.appendChild(hd);
+    if (!list.length) {
+      box.appendChild(el('div', 'fe-empty', '当前区间没有会议，缩小查看范围或拖动图表。'));
+      return;
+    }
+    const wrap = el('div', 'fe-list');
+    list.forEach((ev) => wrap.appendChild(fedEventRow(ev)));
+    box.appendChild(wrap);
+  }
+
+  function fedHighlightRow(date) {
+    document.querySelectorAll('#fdEvents .fed-ev').forEach((n) => {
+      const on = !!date && n.dataset.date === date;
+      n.classList.toggle('on', on);
+      if (on && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  async function openFed() {
+    if (!window.FedChart) return;
+    $('#fedModal').hidden = false;
+    document.body.classList.add('kline-open');
+    const idx = fedIndexDoc;
+    $('#fdName').textContent = (idx && idx.name) || '联邦基金利率';
+    $('#fdValue').textContent = idx && idx.latest ? pct2(idx.latest.v) : '';
+    $('#fdAsOf').textContent = idx && idx.latest
+      ? `所属日 ${idx.latest.t} · 目标 ${fedBand(idx.latest.targetFrom, idx.latest.targetTo)}` : '';
+    $('#fdNote').textContent = '三段口径：年度贴现率（1945–1954，虚线）→ 周均有效利率（1954-07 起）→ 日频 EFFR（2000-07 起）'
+      + '；1954-07 是口径与粒度同时切换，断线不连；目标区间自 2008-12-16 起由单值变为区间。';
+    $('#fdEvents').innerHTML = '<div class="skeleton">事件载入中…</div>';
+    renderFedRanges(fedRange);
+
+    const box = $('#fdCanvas');
+    if (!fdChart) {
+      fdChart = new window.FedChart(box, {
+        onEventHover: (ev) => fedHighlightRow(ev ? ev.date : ''),
+        onView: () => scheduleFedEvents(),
+      });
+    }
+    fdChart.setRange(fedRange);
+    saveUI();
+
+    const myId = ++fedReqId;
+    try {
+      const [rates, events, dots] = await Promise.all([
+        fetch('data/fed/rates.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(`rates ${r.status}`); return r.json(); }),
+        fetch('data/fed/events.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { events: [] })).catch(() => ({ events: [] })),
+        fetch('data/fed/dots.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]);
+      if (myId !== fedReqId) return;
+      fedRates = rates;
+      fedEvents = (events && events.events) || [];
+      fedDots = dots;
+      fdChart.setData({ rates, events, dots });
+      fdChart.setRange(fedRange);
+      renderFedLegend();
+      renderFedEvents();
+      const latest = rates.latest;
+      if (latest) {
+        $('#fdValue').textContent = pct2(latest.v);
+        $('#fdAsOf').textContent = `所属日 ${latest.t} · 目标 ${fedBand(latest.targetFrom, latest.targetTo)}`;
+      }
+    } catch (e) {
+      if (myId !== fedReqId) return;
+      $('#fdEvents').innerHTML = '<div class="fe-empty">联邦基金利率数据暂不可用（等待 data/fed/rates.json）。</div>';
+      $('#fdNote').textContent = '数据由 .github/workflows/fed.yml 每日生成，文件缺失时这里会保持空白。';
+    }
+  }
+
+  function closeFed() {
+    $('#fedModal').hidden = true;
+    document.body.classList.remove('kline-open');
+    saveUI();
+  }
+
+  function bindFed() {
+    $('#fdClose').onclick = closeFed;
+    $('#fedList').addEventListener('click', (e) => {
+      const card = e.target.closest('.fed-card');
+      if (card) openFed();
+    });
+    $('#fdEvents').addEventListener('mouseover', (e) => {
+      const row = e.target.closest('.fed-ev');
+      if (!row || !fdChart) return;
+      fdChart.highlightDate(row.dataset.date);
+    });
+    $('#fdEvents').addEventListener('mouseleave', () => {
+      if (fdChart) fdChart.highlightDate('');
+    });
+    document.addEventListener('keydown', (e) => {
+      if ($('#fedModal').hidden) return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      if (e.key === 'Escape') { closeFed(); return; }
+      if (!fdChart) return;
+      // 与 K 线/宏观图同一套按键：←/→ 平移、+/- 缩放
+      if (e.key === 'ArrowLeft') { fdChart.panBy(-15); e.preventDefault(); }
+      else if (e.key === 'ArrowRight') { fdChart.panBy(15); e.preventDefault(); }
+      else if (e.key === '+' || e.key === '=') {
+        fdChart.zoomBy(1 / 1.2, 0.5);
+        e.preventDefault();
+      } else if (e.key === '-' || e.key === '_') {
+        fdChart.zoomBy(1.2, 0.5);
+        e.preventDefault();
+      }
+    });
+  }
+
   // ---- K线取数根数（按周期给到「源侧真实上限」，而不是一刀切 1000）----
   //   日K/周K/月K/年K → **20000**：东财 `lmt` **没有上限**，给多少给多少；新浪 `datalen` 同理。
   //   分钟级 → 2000：
@@ -4256,6 +4511,7 @@
 
     bindKline();
     bindMacro();
+    bindFed();
     bindReader();
 
     // 常驻的视口对齐观察器（必须在第一次 showView 之前装好）
