@@ -23,7 +23,7 @@ import { fetchPortfolioQuotesFast } from './portfolio.mjs';
 import { finalizeClosedQuotes } from './quote-finalize.mjs';
 import { readBriefingMeta } from './brief-meta.mjs';
 import { dedupeItems } from './news-dedupe.mjs';
-import { decideBars, extendHistory, HISTORY_EXTENSION_SOURCES, markCloseOnlyBars, barTime } from './kline-guard.mjs';
+import { decideBars, extendHistory, HISTORY_EXTENSION_SOURCES, markCloseOnlyBars, canonicalBars, barTime } from './kline-guard.mjs';
 import { aggregateDaily, collapsePeriodDuplicates } from './aggregate.mjs';
 import { acquireKlineLock, releaseKlineLock, lockSkipText } from './kline-lock.mjs';
 import { newsDay } from './news-day.mjs';
@@ -122,6 +122,7 @@ async function collectKlines(startedAt, onlyKeys) {
   //   格式与 data/kline/min/_status.json 一致：{generatedAt, ok, failed, failures, rejected}。
   const rejected = [];
   let written = 0;
+  let unchanged = 0;
   const { INDICES, PORTFOLIO_KLINE, fetchKline, klineAvailable, klineTarget, getKlineSource } =
     await import('./sources.mjs');
   // 23 个指数 + 组合标的（纳指100 / 伦敦金 / 上海金 / 伦敦银 / 布伦特 / 比特币 / 人民币中间价…）
@@ -258,13 +259,19 @@ async function collectKlines(startedAt, onlyKeys) {
           }
           // 2.18.0：o=h=l=0 且只有收盘的 bar 必须显式标记后进库（不许静默当正常 bar）
           const marked = markCloseOnlyBars(collapsed ? collapsed.bars : decision.bars);
-          const bars = marked.bars;
+          // 2026-12-12：写盘前统一键序（与 scripts/update-kline-last.mjs 同一口径）。
+          //   各取数源给的 bar 键序并不统一（新浪外汇 t,o,l,h,c / 上金所 t,o,c,l,h /
+          //   东财分钟 t,o,h,l,c …），本路径原先直接落源端原生键序，而小时级的末根
+          //   刷新落的是规范键序 t,o,c,h,l,v,z ⇒ 数值一根没变，同一个文件也被整份翻转。
+          //   实测 2026-12-07~12-11：04:5x 与 06:1x 两轮合计 10 次提交、4,009,399 行 churn，
+          //   其中 97.5% 只是键序（见 docs/kline-churn-review.md）。
+          const bars = canonicalBars(marked.bars);
           if (marked.count) {
             console.log(
               `  🏷 ${key} ${spec.period}：${marked.count} 根「仅收盘」已标记 closeOnly（开高低源侧无数据）`
             );
           }
-          await writeJSONIfChanged(file, {
+          const didWrite = await writeJSONIfChanged(file, {
             key,
             name: meta?.name || key,
             market: meta?.market || '',
@@ -278,7 +285,8 @@ async function collectKlines(startedAt, onlyKeys) {
             bars,
           });
           done.push(`${spec.period}:${bars.length}${decision.action === 'merge' ? '/merge' : decision.action === 'derive' ? '/derive' : ''}`);
-          written++;
+          // 内容未变（含只有 generatedAt 变化）⇒ 不写盘，也不刷新 generatedAt
+          if (didWrite) written++; else unchanged++;
         } finally {
           await releaseKlineLock(lock);
         }
@@ -294,7 +302,7 @@ async function collectKlines(startedAt, onlyKeys) {
     else klineSkip.push(key);
   }
   console.log(
-    `[collect] K线：${klineOk.length} 个标的 × ${KLINE_SPEC.length} 个周期，跳过 ${klineSkip.length} 个（${klineSkip.join(', ') || '无'}），锁占用 ${lockSkipped} 次`
+    `[collect] K线：${klineOk.length} 个标的 × ${KLINE_SPEC.length} 个周期，跳过 ${klineSkip.length} 个（${klineSkip.join(', ') || '无'}），内容未变 ${unchanged} 个，锁占用 ${lockSkipped} 次`
   );
   if (klineOk.length) console.log(`[collect] K线明细：${klineOk.join(' ')}`);
 

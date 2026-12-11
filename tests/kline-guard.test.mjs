@@ -171,7 +171,7 @@ test('增量 upsert：只刷新最后几根时保留历史与成交量', () => {
 test('写 K 线的脚本都接入共享守卫', () => {
   assert.match(
     read('src/collect.mjs'),
-    /import \{ decideBars, extendHistory, HISTORY_EXTENSION_SOURCES, markCloseOnlyBars, barTime \} from '\.\/kline-guard\.mjs'/
+    /import \{ decideBars, extendHistory, HISTORY_EXTENSION_SOURCES, markCloseOnlyBars, canonicalBars, barTime \} from '\.\/kline-guard\.mjs'/
   );
   assert.match(read('src/collect.mjs'), /: decideBars\(prev && prev\.bars, incoming\)/);
   // 2026-12-09：补历史源（纳指官网）走 extendHistory —— 只往左追加，重叠段旧值优先
@@ -187,6 +187,15 @@ test('写 K 线的脚本都接入共享守卫', () => {
   // 2.9.0：存量先裁掉未收盘的当天 bar，否则 decideBars 会把它当缺失历史合并回来
   assert.match(read('scripts/update-kline-full.mjs'), /dropUnclosedBars\(old\.bars/);
   assert.match(read('scripts/backfill-cgb1y.mjs'), /decideBars\(old\.bars, bars\)/);
+  // 2026-12-12：路径 A（collect --kline-only）写盘前也必须规范化键序，
+  //   否则它落源端原生键序、末根刷新落规范键序 ⇒ 数值没变也整文件翻转。
+  const collectSrc = read('src/collect.mjs');
+  assert.match(collectSrc, /const bars = canonicalBars\(marked\.bars\)/);
+  assert.ok(
+    collectSrc.indexOf('canonicalBars(marked.bars)') <
+      collectSrc.indexOf('await writeJSONIfChanged(file, {'),
+    '键序规范化必须早于写盘'
+  );
 });
 
 test('只刷新最后一根的脚本也必须经过守卫（2.4.11 漏网点）', () => {
