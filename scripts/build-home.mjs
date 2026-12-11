@@ -15,12 +15,24 @@
 //   理由：首页是门面，不是数据本身；首页数字旧一天，远好过整站发不出去。
 //   所以本脚本对 index.html 的写入是「先算完整字符串、最后一次原子替换」，
 //   中途抛错不会留下半截 HTML。
+//   ⇒ 代价是「失败静默」。所以每版快照都把自己的生成时间写进页面（renderStamp），
+//     时间偏旧就是可见信号，而不是靠人猜。
+//
+// 两个时间的口径（3.9.4 修过一次真 bug）：
+//   · 行情：6 个标的 updatedAt 里**完整时间戳**最大的那个，只显示 HH:MM。
+//     不能先截 HH:MM 再排序 —— 跨 0 点后美盘 01:xx 会输给上一个交易日下午的 16:11。
+//   · 宏观：各宏观卡片 latest.t 的最大值（不是 items[0]，5 个指标频率并不一致）。
+//
+// 规模数字（行情标的 / 宏观卡片）一律取自 scripts/doc-numbers.mjs 的 scaleNumbers()，
+// 与 README 的 <!--doc:*--> 标记共用同一份实现，不在本脚本里另算一遍。
 //
 // 不动 data/periodic/：只读 data/periodic/index.json 的标题与期数，不写任何数据文件。
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { scaleNumbers } from './doc-numbers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'data');
@@ -78,9 +90,75 @@ function pctText(v) {
 const md = (ymd) => String(ymd || '').slice(5).replace('-', '-'); // 2026-12-11 → 12-11
 const ym = (ym) => String(ym || '');
 
+// ISO → 北京时间 HH:MM。
+// ⚠ 必须按完整时间戳解析后再格式化，不能只截 "T" 后面那 5 个字符：
+//   跨 0 点后美盘是 00:xx / 01:xx，纯字符串比较会输给上一个交易日下午的 16:11，
+//   首页「行情」时间就会往回跳 10 小时（2026-12-12 凌晨实测过，见 CHANGELOG 3.9.4）。
+const BJ_HM = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Shanghai',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+// 快照时间戳：sv-SE 的格式就是 "2026-12-12 01:56"，不用自己拼
+const BJ_STAMP = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+// 带 +08:00 偏移的 ISO，供页面内联脚本算「这份快照多久没更新」
+function bjIso(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  const t = new Date(d.getTime() + 8 * 3600 * 1000);
+  return `${t.getUTCFullYear()}-${p(t.getUTCMonth() + 1)}-${p(t.getUTCDate())}T${p(t.getUTCHours())}:${p(t.getUTCMinutes())}:${p(t.getUTCSeconds())}+08:00`;
+}
+
 function hhmm(iso) {
-  const m = String(iso || '').match(/T(\d{2}:\d{2})/);
-  return m ? m[1] : '';
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) {
+    // 非标准时间串（早报窗口里的 "09:00" 这类）：按原样截取，不因它让整块生成失败
+    const m = String(iso || '').match(/T(\d{2}:\d{2})/);
+    return m ? m[1] : '';
+  }
+  return BJ_HM.format(new Date(t));
+}
+
+/** 一组行情里 updatedAt **完整时间戳**最大的那个，返回 HH:MM（导出给测试覆盖跨 0 点） */
+export function latestQuoteAt(quotes) {
+  const ok = (quotes || []).filter((q) => Number.isFinite(Date.parse(q && q.updatedAt)));
+  if (!ok.length) return '';
+  const latest = ok.slice().sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
+  return hhmm(latest.updatedAt);
+}
+
+/** 各宏观卡片 latest.t 的最大值（"YYYY-MM" 与 "YYYY-MM-DD" 混排时前缀序仍然正确） */
+export function latestMacroT(cards) {
+  const ts = (cards || [])
+    .map((m) => String((m && m.latest && m.latest.t) || ''))
+    .filter(Boolean)
+    .sort();
+  return ts.length ? ts[ts.length - 1] : '';
+}
+
+// 联邦基金利率（data/fed/index.json）与 macro item 同形：name / unit / decimals / latest{t,v}。
+// 文件不存在（老检出、该链路还没落库）就退回 5 张卡，首页生成不受影响。
+function readFedCard() {
+  try {
+    const fed = readJson('fed/index.json');
+    if (!fed || !fed.latest || fed.latest.t == null) return null;
+    return {
+      name: fed.name || '联邦基金利率',
+      unit: fed.unit || '',
+      decimals: fed.decimals,
+      latest: fed.latest,
+    };
+  } catch {
+    return null;
+  }
 }
 
 // ---------- 1) 数字区所需的全部输入 ----------
@@ -113,10 +191,22 @@ function collect() {
   const quoteMap = new Map((quotes.quotes || []).map((q) => [q.key, q]));
   const picked = HOME_QUOTE_KEYS.map((k) => quoteMap.get(k)).filter(Boolean);
   if (picked.length < HOME_QUOTE_KEYS.length) throw new Error('quotes.json 缺少首页要展示的标的');
-  const quoteAt = picked.map((q) => hhmm(q.updatedAt)).filter(Boolean).sort().pop() || '';
+  const quoteAt = latestQuoteAt(picked);
 
   const macroItems = macro.items || [];
   if (!macroItems.length) throw new Error('data/macro/index.json 没有 items');
+
+  // 宏观页今天有 6 张卡：5 个指标 + 联邦基金利率。首页按同一口径数卡，
+  // 但日频序列仍是 5（fed 不进 data/macro/daily.json）——两个数分开写，不合并。
+  const fedCard = readFedCard();
+  const cardItems = fedCard ? [...macroItems, fedCard] : macroItems;
+  const macroAt = latestMacroT(cardItems);
+
+  // 卡片数与 README 标记共用 doc-numbers 的同一份实现；对不上就让本次构建失败（保留上一版）
+  const scale = scaleNumbers();
+  if (cardItems.length !== scale.macroCards) {
+    throw new Error(`宏观卡片数不一致：页面 ${cardItems.length} 张，doc-numbers 算 ${scale.macroCards} 张`);
+  }
 
   const reports = periodic.reports || [];
   const byType = (t) => reports.filter((r) => r.type === t)[0] || null;
@@ -128,7 +218,9 @@ function collect() {
 
   return {
     index, history, periodic, macro, quotes,
-    days, brief, briefDay, dayEntry, picked, quoteAt, macroItems, picked2, typeCount, types,
+    days, brief, briefDay, dayEntry, picked, quoteAt,
+    macroItems, cardItems, macroAt, fedCard, scale,
+    picked2, typeCount, types,
   };
 }
 
@@ -140,7 +232,7 @@ function renderStats(d) {
     { v: int(d.index.total), k: '条已归档资讯' },
     { v: int(d.history.total), k: `条全量检索（${int(histDays)} 天）` },
     { v: `${int(reportCount)} 期`, k: '周报 / 月报 / 年报' },
-    { v: `${d.quotes.quotes.length} / ${d.macroItems.length}`, k: '行情标的 / 宏观指标' },
+    { v: `${d.scale.quoteInstruments} / ${d.scale.macroCards}`, k: '行情标的 / 宏观卡片' },
   ];
   return `
     <div class="hm-stats">
@@ -174,7 +266,7 @@ ${watch ? `        <p class="hm-watch"><b>今日盯</b>　${watch}</p>` : ''}
 
 function renderPulse(d) {
   const rows = d.picked.map((q) => `          <div class="hm-row"><span class="hm-nm">${esc(q.name)}</span><span class="hm-vl">${esc(num(q.price, priceDecimals(q)))}</span><span class="hm-ch ${pctClass(q.changePct)}">${esc(pctText(q.changePct))}</span></div>`).join('\n');
-  const macroRows = d.macroItems.map((m) => {
+  const macroRows = d.cardItems.map((m) => {
     const t = String((m.latest && m.latest.t) || '');
     const asof = t.length === 7 ? t : md(t);
     const unit = m.unit ? `${esc(m.unit)} · ` : '';
@@ -182,7 +274,7 @@ function renderPulse(d) {
     const decimals = Number.isInteger(Number(v)) ? 0 : String(v).split('.')[1] ? String(v).split('.')[1].length : 1;
     return `          <div class="hm-row"><span class="hm-nm">${esc(m.name)} <span class="hm-u">${unit}${esc(asof)}</span></span><span class="hm-vl">${esc(num(v, Math.min(decimals, 2)))}</span><span class="hm-ch"></span></div>`;
   }).join('\n');
-  const macroAt = String((d.macroItems[0].latest && d.macroItems[0].latest.t) || '');
+  const macroAt = d.macroAt;
 
   return `
       <section class="hm-card" aria-label="行情与宏观速览">
@@ -197,7 +289,7 @@ ${rows}
           </div>
         </div>
         <div class="hm-sec">
-          <p class="hm-cap">宏观指标 · ${d.macroItems.length} / ${d.macroItems.length}</p>
+          <p class="hm-cap">宏观卡片 · ${d.cardItems.length} / ${d.cardItems.length}</p>
           <div class="hm-plist">
 ${macroRows}
           </div>
@@ -225,6 +317,16 @@ ${rows}
     </section>`;
 }
 
+// 失败可见：首页数字是「构建期快照」，构建失败时线上会继续用仓库里已提交的那一版，
+// 而页面本身看不出任何异常。所以每版快照都把自己的生成时间写进页面（默认就显示，不隐藏），
+// 并在明显偏旧时由一小段内联脚本加重提示。
+// 放在数字区最后、复用既有的 .hm-cap 样式，不新增 CSS、不改 style.css。
+function renderStamp(now) {
+  const shown = BJ_STAMP.format(now); // 2026-12-12 01:56
+  return `    <p class="hm-cap hm-stamp" id="hmStamp" data-ts="${bjIso(now)}" style="margin-top:1rem">数据快照生成于 ${shown}（北京时间）· 发布前由 scripts/build-home.mjs 重写；本行时间偏旧即代表站点仍在用上一版快照</p>
+    <script>(function(){var n=document.getElementById('hmStamp');if(!n)return;var t=Date.parse(n.getAttribute('data-ts')||'');if(!isFinite(t))return;var h=(Date.now()-t)/36e5;if(h<6)return;n.style.color='var(--warm,#8b5a2b)';n.insertAdjacentHTML('afterbegin','<b>⚠ 本页数据已 '+Math.round(h)+' 小时未刷新</b>　');})();</script>`;
+}
+
 // ---------- 3) 写回 ----------
 function main() {
   const data = collect();
@@ -238,6 +340,7 @@ function main() {
     renderPulse(data).replace(/^\n/, ''),
     '    </div>',
     renderReports(data).replace(/^\n/, ''),
+    renderStamp(new Date()).replace(/^\n/, ''),
     '    ',
   ].join('\n');
 
@@ -256,7 +359,7 @@ function main() {
     const tmp = INDEX_HTML + '.tmp';
     fs.writeFileSync(tmp, next, 'utf8');
     fs.renameSync(tmp, INDEX_HTML);
-    console.log(`[home] 已写入首页数字区（${data.briefDay} 早报 / ${data.picked.length} 个行情 / ${data.macroItems.length} 个宏观指标 / ${data.picked2.length} 期报告）`);
+    console.log(`[home] 已写入首页数字区（${data.briefDay} 早报 / ${data.picked.length} 个行情 @ ${data.quoteAt} / ${data.cardItems.length} 张宏观卡片（序列 ${data.scale.macroIndicators}）/ ${data.picked2.length} 期报告）`);
   }
 
   // sitemap 的 lastmod 跟着本次生成走（只改日期，不改条目）
@@ -272,10 +375,15 @@ function main() {
   }
 }
 
-try {
-  main();
-} catch (e) {
-  // 首页是门面不是数据：生成失败保留上一版，绝不让部署挂掉
-  console.warn(`[home] 首页生成失败，保留仓库里的上一版：${e.message}`);
-  process.exitCode = 0;
+// 作为脚本运行时才执行 main()：测试会 import 本文件的纯函数（latestQuoteAt / latestMacroT），
+// 不能一 import 就把 index.html 改了。
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  try {
+    main();
+  } catch (e) {
+    // 首页是门面不是数据：生成失败保留上一版，绝不让部署挂掉
+    console.warn(`[home] 首页生成失败，保留仓库里的上一版：${e.message}`);
+    process.exitCode = 0;
+  }
 }

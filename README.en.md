@@ -8,7 +8,7 @@ Automated collection and archive of global macro news: **rates · FX · policy �
 |---|---|
 | Site | **https://qweeqw231.github.io/macro-news/** |
 | Form | Pure static site (GitHub Pages) + scheduled collection writing JSON; **no server / database needed** |
-| Data scale | **<!--doc:quoteInstruments-->79<!--/doc:quoteInstruments--> quote instruments** (<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> on-exchange ETFs + <!--doc:quotePortfolio-->14<!--/doc:quotePortfolio--> portfolio), <!--doc:macroIndicators-->5<!--/doc:macroIndicators--> macro indicators, <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
+| Data scale | **<!--doc:quoteInstruments-->79<!--/doc:quoteInstruments--> quote instruments** (<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> on-exchange ETFs + <!--doc:quotePortfolio-->14<!--/doc:quotePortfolio--> portfolio), <!--doc:macroCards-->6<!--/doc:macroCards--> macro cards (<!--doc:macroIndicators-->5<!--/doc:macroIndicators--> indicators + fed funds), <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
 | Frontend | Vanilla JS + hand-drawn Canvas K-lines, zero dependencies |
 
 > **Scale numbers are generated, not hand-written**: the instrument / index / ETF / portfolio / macro / source / tab counts above and below are computed by `node scripts/doc-numbers.mjs` from `src/sources.mjs` (`SOURCES` / `INDICES` / `PORTFOLIO_KLINE`), `src/etf.mjs`, `data/quotes.json`, `data/macro/index.json` and `index.html`, then written into `<!--doc:key-->` HTML-comment markers (not rendered). `node --test "tests/*.test.mjs"` fails when docs drift from the generated values — **change the script, not the numbers**.
@@ -25,7 +25,7 @@ The site has <!--doc:views-->6<!--/doc:views--> tabs (top on desktop/tablet, bot
 |---|---|
 | Headlines | Search + channel filters + latest news (default view) |
 | Markets | Quote cards for <!--doc:quoteInstruments-->79<!--/doc:quoteInstruments--> instruments, searchable by name / code / English abbreviation; click a card to open the K-line drawer |
-| Macro | Long-history curves for <!--doc:macroIndicators-->5<!--/doc:macroIndicators--> macro indicators (large files load only when opened); plus a **fed funds** card with three-segment history since 1954 (annual discount rate → weekly effective rate → daily EFFR), the target range, and an FOMC event layer with SEP dot plots |
+| Macro | <!--doc:macroCards-->6<!--/doc:macroCards--> macro cards: long-history curves for <!--doc:macroIndicators-->5<!--/doc:macroIndicators--> macro indicators (large files load only when opened), plus a **fed funds** card (three-segment history since 1954: annual discount rate → weekly effective rate → daily EFFR, with the target range, an FOMC event layer and SEP dot plots) |
 | Archive | Lists item counts by day; click a day to see everything for that day |
 | Sources | Status / item count / elapsed time / errors for the <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
 

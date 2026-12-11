@@ -74,12 +74,13 @@ HTML 的默认视图是要闻流（搜索框 + 快讯列表）。对**每天都�
 | # | 区块 | 内容 | 数据来源 | 是否由脚本生成 |
 |---|---|---|---|---|
 | 1 | 定位说明 | 一句话定位 + 两个入口按钮（要闻流 / 行情） | 手写文案 | 否 |
-| 2 | 四个关键数字 | 已归档资讯条数、全量检索条数与天数、周期报告期数、行情标的/宏观指标数 | `data/index.json`（`total`）、`data/history/index.json`（`total`、`days`）、`data/periodic/index.json`（`count`）、`data/quotes.json`（`quotes.length`）、`data/macro/index.json`（`items.length`） | 是 |
+| 2 | 四个关键数字 | 已归档资讯条数、全量检索条数与天数、周期报告期数、行情标的/宏观卡片数 | `data/index.json`（`total`）、`data/history/index.json`（`total`、`days`）、`data/periodic/index.json`（`count`）；行情标的与宏观卡片数取自 `scripts/doc-numbers.mjs` 的 `scaleNumbers()`（与 README 标记同一份实现，不在首页脚本里另算） | 是 |
 | 3 | 今日早报摘要 | 日期、覆盖区间与条数、`overview` 全文、前 3 条要点、`watch`、跳该新闻日归档 | `data/briefings/<day>.json` + `data/index.json` 的当日 `count` | 是 |
-| 4 | 六加五速览 | 6 个固定行情标的（上证 / 恒生 / 纳斯达克100 / 伦敦金 / 布伦特 / 美元指数）的价与涨跌幅；5 个宏观指标的最新值与所属期 | `data/quotes.json`、`data/macro/index.json` 的 `latest.t / latest.v / unit` | 是 |
+| 4 | 六加六速览 | 6 个固定行情标的（上证 / 恒生 / 纳斯达克100 / 伦敦金 / 布伦特 / 美元指数）的价与涨跌幅；6 张宏观卡片（5 个宏观指标 + 联邦基金利率）的最新值与所属期 | `data/quotes.json`、`data/macro/index.json`、`data/fed/index.json` 的 `latest.t / latest.v / unit` | 是 |
 | 5 | 最新一期周期报告 | 最近一期周报 / 月报 / 年报的标题与区间，以及三类各多少期 | `data/periodic/index.json` 的 `reports[]`（读 `type / title / window.from / window.to`） | 是 |
 | 6 | 五分栏说明 | 要闻流 / 行情 / 宏观 / 归档 / 来源各一句，链到对应视图 | 手写文案 | 否 |
 | 7 | 口径与免责 | 「新闻日 ≠ 自然日」「卡片 N 条 ≠ 0–24 点」「早报窗口 08:00 起」+ 非投资建议 + 仓库链接 | 手写文案（与 `docs/day-boundary.md` 同一口径） | 否 |
+| 8 | 快照时间戳 | 「数据快照生成于 …（北京时间）」；超过 6 小时未刷新时由内联脚本加重提示 | 构建时刻（`build-home.mjs` 运行时间） | 是 |
 
 约定：
 
@@ -87,6 +88,12 @@ HTML 的默认视图是要闻流（搜索框 + 快讯列表）。对**每天都�
   `6.6843` 保 4 位、`105.4` 显示 `105.40`、`3629.1` 显示 `3,629.10`。
   不按市场猜，也不为了列对齐改精度。
 - 速览是**固定 6 个标的**（覆盖不同交易时段与资产类别），不是「涨幅榜」，避免首页变成行情看板。
+- 两个时间的取值口径（3.9.4 修过）：**行情**取 6 个标的 `updatedAt` 里**完整时间戳**最大者，
+  只显示 `HH:MM`；**宏观**取各卡片 `latest.t` 的最大值，不是 `items[0]`。
+  不能先把时间截成 `HH:MM` 再比较 —— 跨 0 点后美盘的 `01:xx` 会输给上一个交易日下午的 `16:11`。
+- 宏观是**两个数**：卡片 `macroCards` = 5 个指标 + 联邦基金 = 6；
+  日频序列 `macroIndicators` = `data/macro/index.json` 的条目数 = 5（`data/fed/` 不进 `daily.json`）。
+  首页与 README 都从 `scripts/doc-numbers.mjs` 的 `scaleNumbers()` 取，不各算一遍。
 - 只读 `data/`，**不写任何数据文件**，尤其不碰 `data/periodic/`。
 
 ---
@@ -111,6 +118,11 @@ HTML 的默认视图是要闻流（搜索框 + 快讯列表）。对**每天都�
 生成范围被两个标记夹住：`<!-- home:auto:start -->` 与 `<!-- home:auto:end -->`。
 标记之外的内容（定位说明、五分栏、口径免责）永远不被脚本改写，所以脚本写坏也只是一块数字变旧。
 仓库里提交的是**最近一次生成的快照**，因此即使 workflow 那一行被删掉，首页也仍然有内容。
+
+「失败静默」的兜底：数字区最后一行的**快照时间戳**（第 8 块）就是可见信号 ——
+它由 `build-home.mjs` 在每次生成时重写，构建失败时线上会继续显示上一版的旧时间；
+超过 6 小时仍未刷新，内联脚本会把这一行改成暖色并前置「⚠ 本页数据已 N 小时未刷新」。
+不改 `continue-on-error`：部署照常成功，但读者能一眼看出这份数字不是刚生成的。
 
 本地验证：
 

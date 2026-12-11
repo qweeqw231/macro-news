@@ -8,7 +8,7 @@
 |---|---|
 | 站点 | **https://qweeqw231.github.io/macro-news/** |
 | 形态 | 纯静态站（GitHub Pages）+ 定时采集写 JSON，**不需要服务器 / 数据库** |
-| 数据规模 | **<!--doc:quoteInstruments-->79<!--/doc:quoteInstruments--> 个行情标的**（<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> 指数 + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> 场内 ETF + <!--doc:quotePortfolio-->14<!--/doc:quotePortfolio--> 组合）、<!--doc:macroIndicators-->5<!--/doc:macroIndicators--> 个宏观指标、<!--doc:newsSources-->8<!--/doc:newsSources--> 个新闻源 |
+| 数据规模 | **<!--doc:quoteInstruments-->79<!--/doc:quoteInstruments--> 个行情标的**（<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> 指数 + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> 场内 ETF + <!--doc:quotePortfolio-->14<!--/doc:quotePortfolio--> 组合）、<!--doc:macroCards-->6<!--/doc:macroCards--> 张宏观卡片（<!--doc:macroIndicators-->5<!--/doc:macroIndicators--> 个指标 + 联邦基金利率）、<!--doc:newsSources-->8<!--/doc:newsSources--> 个新闻源 |
 | 前端 | 原生 JS + Canvas 手绘 K 线，零依赖 |
 
 > **规模数字不手写**：上表与下文的标的 / 指数 / ETF / 组合 / 宏观指标 / 新闻源 / 页签数量，
@@ -30,7 +30,7 @@
 | 首页 | 第一次打开裸域名的说明页：定位、四个关键数字、今日早报摘要、行情与宏观速览、最新周期报告、栏目说明、口径与免责（纯静态，运行时零请求） |
 | 要闻流 | 搜索 + 频道筛选 + 最新快讯（无 hash 且已看过首页时的默认视图） |
 | 行情 | <!--doc:quoteInstruments-->79<!--/doc:quoteInstruments--> 个标的的行情卡，支持按名称 / 代码 / 英文缩写搜索；点卡片打开 K 线抽屉 |
-| 宏观 | <!--doc:macroIndicators-->5<!--/doc:macroIndicators--> 个宏观指标的长历史曲线（点开才拉大文件）；另有一张「联邦基金利率」卡：1954 年以来的三段长历史（年度贴现率 → 周均有效利率 → 日频 EFFR）、目标区间，以及 FOMC 事件层与 SEP 点阵图 |
+| 宏观 | <!--doc:macroCards-->6<!--/doc:macroCards--> 张宏观卡片：<!--doc:macroIndicators-->5<!--/doc:macroIndicators--> 个宏观指标的长历史曲线（点开才拉大文件），以及一张「联邦基金利率」卡（1954 年以来的三段长历史：年度贴现率 → 周均有效利率 → 日频 EFFR，含目标区间、FOMC 事件层与 SEP 点阵图） |
 | 归档 | 按天列出条目数，点某天看当天全部；周报 / 月报 / 年报在同一页展开 |
 | 来源 | <!--doc:newsSources-->8<!--/doc:newsSources--> 个新闻源的状态 / 条数 / 耗时 / 错误 |
 
