@@ -329,6 +329,56 @@ test('页面接线：卡片 → 抽屉、事件列表按可见区间过滤、hov
   assert.ok(!read('assets/macro-chart.js').includes('FedChart'));
 });
 
+test('缓存串必须换：app.js 内容变了而 ?v= 停在上一次发布值，老用户会永远停在「载入中」', () => {
+  const html = read('index.html');
+  const verOf = (file) => {
+    const m = html.match(new RegExp(`assets/${file.replace('.', '\\.')}\\?v=([0-9a-z]+)`));
+    return m ? m[1] : null;
+  };
+  const appV = verOf('app.js');
+  const cssV = verOf('style.css');
+  const fedV = verOf('fed-chart.js');
+  const histV = verOf('search-history.js');
+  assert.ok(appV, 'index.html 必须给 app.js 带 ?v= 缓存串');
+  assert.ok(cssV, 'index.html 必须给 style.css 带 ?v= 缓存串');
+  assert.ok(fedV, 'index.html 必须给 fed-chart.js 带 ?v= 缓存串');
+  assert.ok(histV, 'index.html 必须给 search-history.js 带 ?v= 缓存串');
+  assert.equal(appV, cssV, '同一次发布的资源应共用同一个缓存串');
+  assert.equal(appV, fedV);
+  assert.equal(appV, histV, 'search-history.js 与 app.js 分叉时，老用户会拿到旧 app.js + 新脚本的混合组合');
+  // 3.9.0 发布时 app.js 用的是 20261212b 且不含 fed 代码；3.8.0 沿用同一串，
+  // 结果老用户拿到缓存里的旧 app.js（没有 renderFedList），#fedList 骨架永远不被替换。
+  assert.ok(appV > '20261212b', `app.js?v=${appV} 必须晚于已发布的 20261212b`);
+  // 所有本地脚本/样式都必须带版本串（防止手滑新增资源时漏掉）
+  const bare = [...html.matchAll(/(?:src|href)="assets\/[\w.-]+\.(?:js|css)(?!\?v=)[^"]*"/g)].map((m) => m[0]);
+  assert.deepEqual(bare, [], `以下资源缺少 ?v= 缓存串：${bare.join(' , ')}`);
+});
+
+test('图表脚本缺失时 renderFedList 必须给出可读错误，不能把骨架留在页面上', () => {
+  const app = read('assets/app.js');
+  const body = app.slice(app.indexOf('async function renderFedList'));
+  const head = body.slice(0, body.indexOf('try {'));
+  assert.match(head, /if \(!window\.FedChart\) \{/, '缺少 FedChart 分支');
+  assert.match(head, /图表脚本未加载/, '该分支必须写入可读错误文案');
+  assert.ok(!/if \(!box \|\| !window\.FedChart\) return;/.test(app), '不允许退回静默 return 的旧写法');
+});
+
+test('宏观页频次说明覆盖四类节奏，且不再沿用「每交易日 16:30」的旧句', () => {
+  const html = read('index.html');
+  const m = html.match(/<p class="macro-sub">([^<]+)<\/p>/);
+  assert.ok(m, '缺少宏观页频次说明');
+  const line = m[1];
+  assert.ok(!line.includes('每交易日 16:30'), '旧句把联邦基金利率排除在外，必须按频次重写');
+  for (const kw of ['两融余额', '社融', '联邦基金利率', 'EFFR', 'FOMC', '点阵图']) {
+    assert.ok(line.includes(kw), `说明缺少「${kw}」`);
+  }
+  assert.match(line, /23:17/, '联邦基金利率的抓取时点要写清（fed.yml 每日 15:17 UTC = 23:17 北京时间）');
+  // README 中英双版同步（doc 标记不动，只改标记外的说明）
+  assert.match(read('README.md'), /\| 宏观 \|.*联邦基金利率.*\|/);
+  assert.match(read('README.en.md'), /\| Macro \|.*fed funds.*\|/i);
+  assert.match(read('README.md'), /<!--doc:macroIndicators-->5<!--\/doc:macroIndicators-->/);
+});
+
 // ── 产物一致性（数据存在才断言，允许仓库尚未生成） ─────────────────────
 
 test('data/fed/rates.json：三段齐全、断点两条、区间起点不早于 2008', (t) => {

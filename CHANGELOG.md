@@ -1,5 +1,43 @@
 # 更新日志
 
+## [3.9.2] - 2026-12-12
+
+### 修复：「联邦基金利率」卡片在线上永久停在「载入中…」
+
+- **现象**：3.8.0（远端 `4d91893af`）发布后，部分用户进入宏观视图，`#fedList` 里的骨架
+  「联邦基金利率载入中…」一直不消失，等 30 秒也一样。
+- **排查结论**（四类可能逐一排除）：
+  1. **数据没部署？不是。** 线上 `data/fed/index.json`（1713B）、`data/fed/rates.json`（475631B）、
+     `assets/fed-chart.js`（21742B）均 200，大小写与目录层级与前端请求路径一致。
+  2. **脚本 200 / 顺序错？不是。** 线上 `index.html` 里 `fed-chart.js` 确在 `app.js` 之前。
+  3. **Promise 悬挂？不是。** 全新会话（无缓存）实测 `window.FedChart` 已是函数、`#fedList` 里有卡片、控制台无错。
+  4. **`hidden` 容器？不是。** 卡片渲染在 `#view-macro` 内，视图切换后可见。
+- **根因（机制性）**：`index.html` 用 `?v=YYYYMMDDx` 给 `app.js` 做缓存串，而 3.9.0 已把
+  `app.js?v=` 发成 `20261212b`；3.8.0 改了 `app.js`（新增 `renderFedList`）却没换这个串。
+  GitHub Pages 对 HTML 与 assets 都返回 `Cache-Control: max-age=600`，于是发布后约 10 分钟内
+  存在「**新 HTML + 缓存里的旧 app.js**」窗口：旧 app.js 里根本没有 `renderFedList`，
+  `#fedList` 骨架没有任何人去替换，页面永久停在「载入中…」。这不是某一次部署失败，
+  而是**每次发版都可能重演**的版本串与内容脱钩。
+- **放大因素**：`renderFedList` 原来写的是 `if (!box || !window.FedChart) return;` ——
+  图表脚本缺失时静默返回，用户看到的是「一直在加载」而不是一个能自助处理的错误。
+- **修复**：
+  - `index.html` 全部本地资源缓存串统一抬到 `20261212c`（`style.css` / `fed-chart.js` /
+    `search-history.js` / `app.js` 同一个串，避免新老混搭）。
+  - `assets/app.js` 的 `renderFedList`：缺 `window.FedChart` 时写入可读文案
+    「联邦基金利率图表脚本未加载，请强制刷新页面（Ctrl/⌘+Shift+R）后重试。」，不再静默返回。
+  - 宏观页频次说明按**频次 + 更新时点**重写（原文「日频：两融余额、10Y美债；月频：社融、CPI、PMI ·
+    每交易日 16:30 更新」在加入联邦基金利率后已不准）：
+    「两融余额 / 10Y 美债：每交易日 17:00 后补齐 · 社融 / CPI / PMI：每月发布后 ·
+    联邦基金利率：EFFR 每工作日美东 9:00 发布，本页每日 23:17 抓取（1954 年前为年度贴现率） ·
+    FOMC 会议与点阵图：事件驱动，随日历与每年 4 次 SEP 更新」。
+    时点取自 `fed.yml` 的 cron `17 15 * * *`（15:17 UTC = 北京 23:17）与 `data/fed/*` 的实际写入，
+    宏观指标取自 `snapshot.yml` 17:00 后的幂等补齐。
+  - `README.md` / `README.en.md` 宏观行同步（`<!--doc:key-->` 标记未动，只改标记外的说明）。
+- **新增用例 3 条**（`tests/fed-funds.test.mjs`）：缓存串一致性（`app.js` / `style.css` /
+  `fed-chart.js` / `search-history.js` 同串、且不早于已发布的 `20261212b`、无裸资源）、
+  `renderFedList` 缺图表脚本时必须写错误文案且不允许退回静默 `return`、
+  频次说明覆盖四类节奏（含 `23:17`）且 README 中英双版同步。
+
 ## [3.9.1] - 2026-12-12
 
 ### 文档：README 规模数字改为单一来源生成

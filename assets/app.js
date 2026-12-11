@@ -1,4 +1,4 @@
-// site/assets/app.js
+﻿// site/assets/app.js
 // 宏观资讯台 · 前端逻辑
 // 零框架，直接 fetch data/*.json 渲染。
 // 搜索用 Fuse.js（延迟建索引，不阻塞首屏）。
@@ -3832,7 +3832,14 @@
 
   async function renderFedList(force) {
     const box = $('#fedList');
-    if (!box || !window.FedChart) return;
+    if (!box) return;
+    // 3.9.2：图表脚本缺失时**不能**静默 return —— 那会把「载入中…」骨架永久留在页面上
+    //   （3.8.0 实测：app.js 内容变了但 ?v= 没换，老用户拿到缓存里的旧 app.js，
+    //    HTML 里的 #fedList 骨架就再也没人替换）。
+    if (!window.FedChart) {
+      box.innerHTML = '<div class="empty">联邦基金利率图表脚本未加载，请强制刷新页面（Ctrl/⌘+Shift+R）后重试。</div>';
+      return;
+    }
     try {
       const url = `data/fed/index.json${force ? `?t=${Date.now()}` : ''}`;
       const r = await fetch(url, { cache: 'no-cache' });

@@ -25,6 +25,7 @@ The site has <!--doc:views-->6<!--/doc:views--> tabs (top on desktop/tablet, bot
 |---|---|
 | Headlines | Search + channel filters + latest news (default view) |
 | Markets | Quote cards for <!--doc:quoteInstruments-->79<!--/doc:quoteInstruments--> instruments, searchable by name / code / English abbreviation; click a card to open the K-line drawer |
+| Macro | Long-history curves for <!--doc:macroIndicators-->5<!--/doc:macroIndicators--> macro indicators (large files load only when opened); plus a **fed funds** card with three-segment history since 1954 (annual discount rate → weekly effective rate → daily EFFR), the target range, and an FOMC event layer with SEP dot plots |
 | Archive | Lists item counts by day; click a day to see everything for that day |
 | Sources | Status / item count / elapsed time / errors for the <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
 
