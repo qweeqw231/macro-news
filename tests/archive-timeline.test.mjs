@@ -35,8 +35,8 @@ test('hash 是唯一状态源：层级路由可解析、可写回，旧 #view-ar
   assert.match(APP, /if \(!r \|\| r\.level === 'default'\) \{ renderArchive\(null\); return; \}/,
     '旧的 #view-archive / 裸 #archive 应回到默认月并规范化 URL');
   assert.ok(APP.includes("history.replaceState(null, '', h)"), '层级未写回 URL');
-  // 旧的视图级链接继续被识别为归档视图
-  assert.match(APP, /#view-\(feed\|market\|macro\|archive\|sources\)/);
+  // 旧的视图级链接继续被识别为归档视图（3.9.0 起视图表多了 home）
+  assert.match(APP, /#view-\(home\|feed\|market\|macro\|archive\|sources\)/);
   assert.match(APP, /#archive\(\\\/\|\$\)/);
 });
 

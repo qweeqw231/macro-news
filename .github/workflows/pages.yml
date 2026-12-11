@@ -158,6 +158,14 @@ jobs:
         # 宁可站点停在上一版，也不发布「页面正常但搜索空白」的版本。
         run: node scripts/build-search.mjs
 
+      - name: 生成首页数字区（部署期写进 index.html）
+        # 与上一步**相反**的失败策略：这里失败不让部署失败（continue-on-error），
+        # index.html 保持仓库里已提交的上一版，站点照常发布。
+        # 理由见 scripts/build-home.mjs 文件头：首页是门面，不是数据本身；
+        # 首页数字旧一天，远好过整站发不出去（搜索空白则必须拦住，所以上一步没有这条）。
+        continue-on-error: true
+        run: node scripts/build-home.mjs
+
       - name: 打包站点
         uses: actions/upload-pages-artifact@v3
         with:

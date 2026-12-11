@@ -72,7 +72,11 @@ test('渲染：条目复用日报 renderBriefItems，展开状态独立保存', 
   assert.ok(APP.includes('`${r.type}=${r.id}`'), '展开 key 必须带 week=/month=/year= 前缀');
   assert.ok(APP.includes('periodicOpen'), '刷新恢复缺少周期报告展开状态');
   assert.ok(APP.includes('restorePeriodicOpen()'), 'renderArchive 未恢复周期报告展开状态');
-  assert.ok(HTML.includes('assets/app.js?v=20261210a'), 'app.js 版本号未更新');
+  // 版本串只要求「不早于引入周期报告的那一版」，不再钉死某一个值：
+  //   钉死会把每次正常发版都变成一条红用例（3.9.0 就撞上了）。
+  const stamp = (HTML.match(/assets\/app\.js\?v=(\w+)/) || [])[1];
+  assert.ok(stamp, 'index.html 未引用 assets/app.js');
+  assert.ok(stamp >= '20261210a', `app.js 版本串回退了：${stamp}`);
 });
 
 test('既有行为：归档索引仍是 60s TTL + no-cache 条件请求', () => {

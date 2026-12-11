@@ -1,5 +1,48 @@
 # 更新日志
 
+## [3.9.0] - 2026-12-12
+
+### 新增：面向首访者的首页 `#view-home` + 全站分享元数据
+
+- **解决的问题**：裸域名打开后，HTML 默认视图是要闻流——对每天都在用的人是工作台，
+  对第一次点开链接的陌生人却是一屏快讯标题，看完不知道「这是什么站、有多少东西」。
+  新增的首页只服务后者，日常入口一个没少，全在导航里。
+- **默认路由**（`assets/home-route.js` 的纯函数 `decide()`，四档优先级）：
+  hash 深链 > 本会话上次视图 > 首访首页 > HTML 默认（要闻流）。
+  首页只在「无 hash + 本会话无上次视图 + 本机没看过」时进入，进入即写
+  `localStorage['macroNewsHome.v1']`；带 hash 的深链**永不**先进首页。
+  `#view-home` 在 HTML 里恒为 `hidden`，由首帧内联脚本按判定结果解开，
+  所以既不会「先闪首页再跳深链」，也不会「先闪要闻流再跳首页」。
+- **五处挂点**同步改齐：首帧内联脚本（按 `R.VIEWS` toggle）、桌面 `.tabs`、
+  手机 `.mnav`（6 项）、`app.js` 的 `const VIEWS`、`viewFromHash()` / `showView()`
+  （`showView('home')` 末尾 `replaceState` 写 `#view-home`，首页因此可分享/可刷新）。
+- **七块内容**（文案与数字全部来自站内已有数据）：定位说明、四个关键数字、今日早报摘要、
+  6 行情 + 5 宏观速览、最新一期周报/月报/年报、五分栏说明、口径与免责。
+  最后一块把原本只埋在归档页底部的说明搬到首访者眼前：**新闻日 ≠ 自然日**
+  （`12-11` 这一天 = 北京时间 `12-11 08:00 ~ 12-12 08:00`），卡片上的「N 条」不是 0–24 点的量。
+- **部署期生成**（`scripts/build-home.mjs`，接在 `pages.yml` 的 `build-search.mjs` 之后）：
+  首页运行时**零请求**——不 `fetch`、不依赖 `app.js`、不依赖 `?v=` 版本串；
+  数字写死在 `<!-- home:auto:start -->` 与 `<!-- home:auto:end -->` 之间。
+  与 `build-search.mjs` 相反，这里的失败**不让部署失败**（`continue-on-error: true` + 脚本内
+  `exitCode = 0`），`index.html` 保留仓库里已提交的上一版；写入用「先算完整字符串 →
+  写 `.tmp` → `renameSync`」，中途失败不留半截 HTML。仓库里提交的是最近一次生成的快照。
+  速览价格小数位按**原始值**决定（`6.6843` 保四位、`105.4` → `105.40`、`3629.1` → `3,629.10`），
+  不为了列对齐改精度；数值列用固定列宽 grid + 右对齐 + `tabular-nums`，名称长度不影响对齐。
+- **分享元数据**：`canonical` + `og:*`（含 `og:image:width/height`）+ `twitter:card` 全套。
+  卡片图是站内生成的 `assets/og.png`（1200×630，配色取自 `style.css` 的 `:root` 令牌），
+  不引外链图片；绝对地址是必须的（相对路径在微信 / Slack / X 抓不到图）。
+  JSON-LD 只声明 `WebSite`，**故意不写 `SearchAction`**——站内检索不是 URL 可寻址入口。
+- **`robots.txt` + `sitemap.xml`**：`robots` 全站 Allow 并指向 sitemap；sitemap **只有一条**
+  （站点根）。hash 不发给服务器，对爬虫来说全站就是同一个 URL，为每个视图或每个归档日编
+  `<loc>` 属于造假，所以不编。要让归档页被逐个收录需要「每天一个真实静态 HTML」，不在本版范围。
+- **文档**：新增 `docs/home.md`（默认路由判定表、五处挂点清单、七块内容的数据来源、
+  生成时机与失败退路、sitemap 为什么只有一条）；README 的页签表与响应式表同步到六页签口径。
+- 回归：`node --test "tests/*.test.mjs"` **596/596 通过**（新增 `tests/home-route.test.mjs` 13 例）。
+  三条既有用例按新路由更新（不是删断言）：`archive-timeline` / `macro-series` 的 hash 正则与
+  `VIEWS` 补 `home`；`periodic-report` 的 `app.js` 版本串从「钉死某值」改为「不早于 20261210a」——
+  钉死会把每次正常发版都变成一条红用例。
+
+
 ## [3.7.8] - 2026-12-10
 
 ### 新增：纳指期货 `nq`（CME E-mini NQ 当月连续，只做分钟级 + 独立 FUT 会话）

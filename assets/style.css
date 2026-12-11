@@ -1061,3 +1061,152 @@ body.kline-open { overflow: hidden; }
   .ps-stat { order: 2; flex: 1 1 100%; }
   .ps-caret { order: 1; }
 }
+
+/* ============================================================
+   首页（3.9.0）—— 只服务「打开裸域名的陌生人」
+   ------------------------------------------------------------
+   · 这一屏是**纯静态 HTML**：没有 JS 渲染、没有骨架屏、不发 fetch，
+     app.js 只负责把它的 hidden 解开/盖上（见 index.html 的首帧脚本）。
+   · 速览的数字列用**固定列宽的 grid**，不是 flex + space-between：
+     后者下数值列的起点跟着名称长度浮动（名称长 ⇒ 数值偏右），同一列的数字
+     左右边缘对不齐。这里名称弹性伸缩、数值列固定 6.6em 并右对齐 +
+     tabular-nums，所以 26,171.52 / 3,695.35 / 84.77 的小数点与右边缘都在同一条线上。
+   · 不改精度：指数两位、外汇四位各按原始值显示，靠右对齐锚定，不做统一截断。
+   ============================================================ */
+.hm-hero { padding: 0.4rem 0 1.4rem; border-bottom: 2px solid var(--rule-strong); margin-bottom: 1.4rem; }
+/* 直接把 #view-home 当链接打开时（分享出去的首页地址），浏览器会按 fragment 把区块顶端
+   对齐到视口顶端，于是 sticky 顶栏压住 kicker 与半个标题。scroll-margin-top 让这段
+   自带的滚动也留出顶栏高度，与 app.js 的 alignToView（区块顶 - 72）保持同一个数。 */
+#view-home { scroll-margin-top: 72px; }
+.hm-kicker {
+  font-family: var(--sans); font-size: 0.72rem; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--warm); margin: 0 0 0.5rem;
+}
+.hm-hero h1 { font-size: 1.95rem; line-height: 1.34; margin: 0 0 0.65rem; font-weight: 700; }
+.hm-hero h1 em { font-style: normal; color: var(--accent); }
+.hm-lede {
+  margin: 0 0 1.1rem; color: var(--ink-soft); font-size: 0.95rem; max-width: 44em; line-height: 1.75;
+}
+.hm-acts { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.hm-btn {
+  font-family: var(--sans); font-size: 0.88rem; font-weight: 600;
+  padding: 0.55rem 1rem; min-height: 40px; display: inline-flex; align-items: center;
+  border-radius: 6px; background: var(--accent); color: #fff; border: 1px solid var(--accent);
+  text-decoration: none;
+}
+.hm-btn.ghost { background: transparent; color: var(--ink-soft); border-color: var(--rule-strong); }
+.hm-btn.ghost:hover { color: var(--accent); border-color: var(--accent); }
+
+.hm-stats { display: flex; flex-wrap: wrap; gap: 1rem 2.1rem; margin: 0 0 1.4rem; }
+.hm-stat-v {
+  font-family: var(--sans); font-size: 1.22rem; font-weight: 700;
+  font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1;
+}
+.hm-stat-k { font-family: var(--sans); font-size: 0.71rem; color: var(--ink-mute); margin-top: 0.1rem; }
+
+.hm-grid { display: grid; grid-template-columns: 1.3fr 0.95fr; gap: 1.1rem; align-items: start; }
+.hm-card { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 0.95rem 1.05rem 1.05rem; }
+.hm-card-hd {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 0.7rem;
+  border-bottom: 1px solid var(--rule); padding-bottom: 0.4rem; margin-bottom: 0.75rem;
+}
+.hm-card-hd h2 { font-size: 1rem; margin: 0; font-weight: 700; }
+.hm-meta { font-family: var(--sans); font-size: 0.71rem; color: var(--ink-faint); white-space: nowrap; }
+
+.hm-brief-lede { margin: 0 0 0.8rem; font-size: 0.92rem; line-height: 1.72; color: var(--ink-soft); }
+.hm-brief-list { margin: 0; padding: 0; list-style: none; counter-reset: hmb; }
+.hm-brief-list li {
+  position: relative; padding: 0.26rem 0 0.26rem 1.45rem;
+  font-size: 0.88rem; line-height: 1.6; color: var(--ink-soft);
+}
+.hm-brief-list li::before {
+  counter-increment: hmb; content: counter(hmb);
+  position: absolute; left: 0; top: 0.34rem;
+  font-family: var(--sans); font-size: 0.66rem; font-weight: 700; color: var(--ink-faint);
+}
+.hm-watch {
+  margin: 0.8rem 0 0; padding-top: 0.65rem; border-top: 1px dashed var(--rule);
+  font-family: var(--sans); font-size: 0.75rem; line-height: 1.65; color: var(--ink-mute);
+}
+.hm-watch b { color: var(--ink-soft); font-weight: 600; }
+.hm-more { display: inline-block; margin-top: 0.7rem; font-family: var(--sans); font-size: 0.79rem; color: var(--accent); text-decoration: none; }
+.hm-more:hover { text-decoration: underline; }
+
+.hm-sec + .hm-sec { margin-top: 0.9rem; padding-top: 0.8rem; border-top: 1px solid var(--rule); }
+.hm-cap { font-family: var(--sans); font-size: 0.69rem; letter-spacing: 0.08em; color: var(--ink-faint); margin: 0 0 0.3rem; }
+
+/* 速览表：三列固定模板 —— 名称弹性、数值 6.6em、涨跌 4.2em，每行宽度完全一致 */
+.hm-plist { font-size: 0.875rem; }
+.hm-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 6.6em 4.2em;
+  column-gap: 0.65em; align-items: baseline; padding: 0.16rem 0;
+}
+.hm-nm {
+  font-family: var(--sans); font-size: 0.8rem; color: var(--ink-mute);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.hm-nm .hm-u { font-size: 0.72rem; color: var(--ink-faint); }
+.hm-vl {
+  text-align: right; font-weight: 700; font-size: 0.95rem;
+  font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1;
+}
+.hm-ch {
+  text-align: right; font-family: var(--sans); font-size: 0.73rem;
+  font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1;
+}
+.hm-up { color: var(--up); }
+.hm-down { color: var(--down); }
+.hm-flat { color: var(--ink-faint); }
+.hm-asof { font-family: var(--sans); font-size: 0.69rem; color: var(--ink-faint); }
+
+.hm-reports { margin-top: 1.1rem; }
+.hm-rep {
+  display: grid; grid-template-columns: 3.4em minmax(0, 1fr) 7.4em;
+  column-gap: 0.7em; align-items: baseline; padding: 0.38rem 0;
+  border-bottom: 1px dotted var(--rule); text-decoration: none; color: var(--ink);
+}
+.hm-rep:last-child { border-bottom: 0; }
+.hm-rep:hover .hm-rep-t { color: var(--accent); }
+.hm-rep-tag {
+  font-family: var(--sans); font-size: 0.63rem; font-weight: 600; text-align: center;
+  color: var(--accent); background: var(--accent-soft); border-radius: 3px; padding: 0.06rem 0.34rem;
+}
+.hm-rep-t { font-size: 0.87rem; line-height: 1.55; }
+.hm-rep-d {
+  font-family: var(--sans); font-size: 0.71rem; color: var(--ink-faint);
+  text-align: right; white-space: nowrap;
+}
+
+.hm-lanes { margin-top: 1.7rem; border-top: 2px solid var(--rule-strong); padding-top: 0.55rem; }
+.hm-lanes h2 { font-size: 1.12rem; margin: 0 0 0.55rem; }
+.hm-lanes dl { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); gap: 0 0.9rem; margin: 0; font-size: 0.88rem; }
+.hm-lanes dt { font-family: var(--sans); font-weight: 600; padding: 0.4rem 0; }
+.hm-lanes dt a { color: inherit; text-decoration: none; border-bottom: 1px solid var(--rule-strong); }
+.hm-lanes dt a:hover { color: var(--accent); border-color: var(--accent); }
+.hm-lanes dd { margin: 0; padding: 0.4rem 0; color: var(--ink-mute); line-height: 1.65; border-bottom: 1px dotted var(--rule); }
+.hm-lanes dd:last-of-type { border-bottom: 0; }
+
+.hm-note {
+  margin: 1.6rem 0 0; padding: 0.9rem 1.05rem; background: var(--code-bg); border-radius: 8px;
+  font-family: var(--sans); font-size: 0.78rem; line-height: 1.75; color: var(--ink-mute);
+}
+.hm-note p { margin: 0; }
+.hm-note p + p { margin-top: 0.5rem; }
+.hm-note strong { color: var(--ink-soft); }
+.hm-note em { font-style: normal; font-weight: 600; }
+
+@media (max-width: 820px) {
+  .hm-grid { grid-template-columns: 1fr; }
+  .hm-hero h1 { font-size: 1.5rem; }
+  /* 卡头右侧的 nowrap 时间会在窄屏把整块撑出横向滚动条，允许换行 */
+  .hm-card-hd { flex-wrap: wrap; }
+  .hm-meta { white-space: normal; }
+}
+@media (max-width: 640px) {
+  .hm-stats { gap: 0.85rem 1.5rem; }
+  .hm-lanes dl { grid-template-columns: 1fr; gap: 0; }
+  .hm-lanes dt { padding-bottom: 0; }
+  .hm-lanes dd { padding-top: 0.1rem; }
+  .hm-rep { grid-template-columns: 3.2em minmax(0, 1fr); }
+  .hm-rep-d { grid-column: 2; text-align: left; }
+}

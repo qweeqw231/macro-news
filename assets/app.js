@@ -1647,7 +1647,8 @@
   // 视图与 URL 的 hash 一一对应（#view-feed / #view-market / #view-archive / #view-sources）：
   //   · 页签是真链接，点一下 URL 就变 —— 有即时反馈，也能收藏/分享某个视图；
   //   · 即使 app.js 还没加载完，点下去也会跳到对应区块，而不是毫无反应。
-  const VIEWS = ['feed', 'market', 'macro', 'archive', 'sources'];
+  // 3.9.0：'home' 与 assets/home-route.js 的 VIEWS 必须同源（那边是首帧判定的那份）
+  const VIEWS = ['home', 'feed', 'market', 'macro', 'archive', 'sources'];
 
   // ---------- 视图切换后的视口对齐 ----------
   //
@@ -1727,7 +1728,8 @@
   }
 
   function viewFromHash() {
-    const m = String(location.hash || '').match(/^#view-(feed|market|macro|archive|sources)$/);
+    // 3.9.0：语法与 assets/home-route.js 的 parseHash() 保持一致（首页同样是 hash 路由）
+    const m = String(location.hash || '').match(/^#view-(home|feed|market|macro|archive|sources)$/);
     if (m) return m[1];
     // 3.0.0：归档层级 hash（#archive/2026/11 等）同样属于「归档」视图
     if (/^#archive(\/|$)/.test(String(location.hash || ''))) return 'archive';
@@ -4294,7 +4296,21 @@
     });
     // 带着 #view-xxx 打开时直接进对应视图（instant：首帧不要看到平滑滚动）
     // 没有 hash 时退回刷新前保存的视图；hash 优先，避免分享链接被本地状态覆盖。
-    const initialView = viewFromHash() || (uiState && uiState.view) || null;
+    // 3.9.0：三档优先级（hash > 会话视图 > 首访首页 > HTML 默认）统一交给
+    //        assets/home-route.js 的 decide()，与首帧内联脚本用的是同一个函数，
+    //        不会出现「首帧显示 A、app.js 加载完又切到 B」的分裂。
+    let initialView = null;
+    const route = window.MacroHomeRoute;
+    if (route) {
+      let homeSeen = true; // 读不到存储时按「已看过」处理：宁可少给一次首页，也不把回访者锁住
+      try { homeSeen = localStorage.getItem(route.HOME_SEEN_KEY) === '1'; } catch (e) { homeSeen = true; }
+      const d = route.decide({ hash: location.hash, sessionView: uiState && uiState.view, homeSeen });
+      initialView = d.view;
+      if (d.markHomeSeen) { try { localStorage.setItem(route.HOME_SEEN_KEY, '1'); } catch (e) {} }
+    } else {
+      // 模块没加载成功：退回 3.8.0 的旧判定，行为与之前完全一致
+      initialView = viewFromHash() || (uiState && uiState.view) || null;
+    }
     if (initialView) showView(initialView, true);
     $('#moreBtn').onclick = () => { S.shown += PAGE; renderFeed(); };
     $('#q').addEventListener('input', (e) => onSearchInput(e.target.value));

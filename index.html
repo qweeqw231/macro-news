@@ -5,8 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>宏观资讯台 · 全球利率 / 汇率 / 政策 / 大宗</title>
 <meta name="description" content="全球宏观资讯自动采集台：央行政策、利率、汇率、大宗商品行情与要闻归档。" />
+<!-- 分享卡片（3.9.0）：在此之前全站没有任何 og/twitter 标签，转发出去只有一个光秃秃的
+     标题、没有缩略图。og:image 用站内自己生成的 assets/og.png（1200×630，配色取自
+     style.css 的 :root 令牌），不引外链图片。必须写**绝对地址**——相对路径在微信 /
+     Slack / X 的抓取器里取不到图。 -->
+<link rel="canonical" href="https://qweeqw231.github.io/macro-news/" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="宏观资讯台" />
+<meta property="og:title" content="宏观资讯台 · 全球利率 / 汇率 / 政策 / 大宗" />
+<meta property="og:description" content="工作日 1300+ 条宏观新闻压成一份读得完的早报，另有 79 个行情标的与 5 个宏观指标的每日归档。" />
+<meta property="og:url" content="https://qweeqw231.github.io/macro-news/" />
+<meta property="og:image" content="https://qweeqw231.github.io/macro-news/assets/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:locale" content="zh_CN" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="宏观资讯台 · 全球利率 / 汇率 / 政策 / 大宗" />
+<meta name="twitter:description" content="工作日 1300+ 条宏观新闻压成一份读得完的早报，另有 79 个行情标的与 5 个宏观指标的每日归档。" />
+<meta name="twitter:image" content="https://qweeqw231.github.io/macro-news/assets/og.png" />
+<!-- 结构化数据只声明「这是一个什么站」，不写 SearchAction：
+     站内检索不是 URL 可寻址的（由 JS 渲染在 #view-feed 里），写进去等于给爬虫一个假入口。 -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite","name":"宏观资讯台","alternateName":"Macro News","url":"https://qweeqw231.github.io/macro-news/","description":"全球宏观资讯自动采集与归档：利率、汇率、政策、大宗与 A股/港美股行情。","inLanguage":"zh-CN"}
+</script>
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=20261113c" />
-<link rel="stylesheet" href="assets/style.css?v=20261204e" />
+<link rel="stylesheet" href="assets/style.css?v=20261212b" />
 </head>
 <body>
 
@@ -27,6 +50,7 @@
         <!-- 用真链接（href 指向对应区块 id）而不是 button：
              即使 app.js 还没加载或加载失败，点下去也会「跳转」到目标区块，
              而不是毫无反应；JS 就绪后由 app.js 接管为 hash 路由。 -->
+        <a class="tab" href="#view-home" data-view="home">首页</a>
         <a class="tab active" href="#view-feed" data-view="feed">要闻流</a>
         <a class="tab" href="#view-market" data-view="market">行情</a>
         <a class="tab" href="#view-macro" data-view="macro">宏观</a>
@@ -38,6 +62,128 @@
 </header>
 
 <main class="page">
+
+  <!-- ============ 首页（3.9.0：只服务「打开裸域名的陌生人」） ============ -->
+  <!-- 进入条件见 assets/home-route.js 的 decide()：无 hash + 本会话无上次视图 + 本机没看过首页。
+       三种情况不进来：带 #view-* / #archive 的深链、同标签刷新（恢复上次视图）、已经看过一次。
+       首页在 HTML 里始终是 hidden，由首帧内联脚本按判定结果解开，所以**不会**出现
+       「先闪首页再跳到深链」或「先闪要闻流再跳到首页」。
+       ⚠ 这一屏运行时**不发任何 fetch、不调用 app.js 的渲染函数**：
+         数字在部署期由 scripts/build-home.mjs 写进下面 home:auto 标记之间；
+         脚本失败就保留仓库里已提交的这一版，部署照常（见 .github/workflows/pages.yml）。 -->
+  <section class="view" id="view-home" hidden>
+    <div class="hm-hero">
+      <p class="hm-kicker">个人维护 · 全自动采集 · 无广告无订阅</p>
+      <h1>工作日 1300+ 条宏观新闻，<em>压成一份读得完的早报</em></h1>
+      <p class="hm-lede">
+        把央行政策、利率、汇率与大宗商品的公开资讯持续采集、去重、按「新闻日」归档，
+        再自动写成一份当日要点；顺带记下 79 个行情标的与 5 个宏观指标的每日数值。
+        纯静态站，没有后端、没有账号，打开即读。
+      </p>
+      <div class="hm-acts">
+        <a class="hm-btn" href="#view-feed">读今日要闻 →</a>
+        <a class="hm-btn ghost" href="#view-market">打开行情仪表盘</a>
+      </div>
+    </div>
+
+    <!-- home:auto:start -->
+    <!-- 本段由 scripts/build-home.mjs 在部署期重写；仓库里保留的是最近一次生成的快照。 -->
+    <div class="hm-stats">
+      <div class="hm-stat"><div class="hm-stat-v">69,584</div><div class="hm-stat-k">条已归档资讯</div></div>
+      <div class="hm-stat"><div class="hm-stat-v">324,528</div><div class="hm-stat-k">条全量检索（1,008 天）</div></div>
+      <div class="hm-stat"><div class="hm-stat-v">190 期</div><div class="hm-stat-k">周报 / 月报 / 年报</div></div>
+      <div class="hm-stat"><div class="hm-stat-v">79 / 5</div><div class="hm-stat-k">行情标的 / 宏观指标</div></div>
+    </div>
+
+    <div class="hm-grid">
+      <section class="hm-card" aria-label="今日早报">
+        <div class="hm-card-hd">
+          <h2>今日早报 · 12 月 11 日</h2>
+          <span class="hm-meta">覆盖 12-10 08:00 – 12-11 09:00 · 1,122 条</span>
+        </div>
+        <p class="hm-brief-lede">中央经济工作会议定调2027年：更加积极有效的财政政策、适度宽松的货币政策，综合运用降准降息等多种工具保持流动性充裕。海外CPI降温不改加息路径，美国11月核心CPI同比升至2.9%创14个月新高，金价跌3.91%、美元创去年4年以来新高，美股道指重挫近1600点。</p>
+        <ol class="hm-brief-list">
+        <li>中央经济工作会议定调2027：更加积极有效的财政 适度宽松的货币 综合运用降准降息</li>
+        <li>香港金管局上调基础利率至4.50% 跟随美联储加息</li>
+        <li>美国11月CPI环比降0.1% 核心CPI同比升至2.9% 1月加息概率升至80%</li>
+        </ol>
+        <p class="hm-watch"><b>今日盯</b>　IEA月度原油市场报告对2026至2027年供需的修正，能否解释美元走强下油价仍维持震荡；日本央行17日至18日会议前的官员表态，以及日元在161.74一线是否触发当局干预</p>
+        <a class="hm-more" href="#archive/2026/12/11">看这一天归档的全部 1,122 条 →</a>
+      </section>
+
+      <section class="hm-card" aria-label="行情与宏观速览">
+        <div class="hm-card-hd">
+          <h2>此刻盘面</h2>
+          <span class="hm-meta">行情 23:53 · 宏观 12-10</span>
+        </div>
+        <div class="hm-sec">
+          <p class="hm-cap">行情 · 6 / 79</p>
+          <div class="hm-plist">
+          <div class="hm-row"><span class="hm-nm">上证指数</span><span class="hm-vl">3,629.10</span><span class="hm-ch hm-down">-0.65%</span></div>
+          <div class="hm-row"><span class="hm-nm">恒生指数</span><span class="hm-vl">22,227.41</span><span class="hm-ch hm-down">-0.88%</span></div>
+          <div class="hm-row"><span class="hm-nm">纳斯达克100</span><span class="hm-vl">26,171.52</span><span class="hm-ch hm-up">+0.74%</span></div>
+          <div class="hm-row"><span class="hm-nm">伦敦金</span><span class="hm-vl">3,695.35</span><span class="hm-ch hm-up">+0.34%</span></div>
+          <div class="hm-row"><span class="hm-nm">布伦特原油</span><span class="hm-vl">84.77</span><span class="hm-ch hm-down">-6.00%</span></div>
+          <div class="hm-row"><span class="hm-nm">美元指数</span><span class="hm-vl">105.40</span><span class="hm-ch hm-down">-0.26%</span></div>
+          </div>
+        </div>
+        <div class="hm-sec">
+          <p class="hm-cap">宏观指标 · 5 / 5</p>
+          <div class="hm-plist">
+          <div class="hm-row"><span class="hm-nm">两融余额 <span class="hm-u">亿元 · 12-10</span></span><span class="hm-vl">22,361.8</span><span class="hm-ch"></span></div>
+          <div class="hm-row"><span class="hm-nm">10Y美债 <span class="hm-u">% · 12-10</span></span><span class="hm-vl">4.93</span><span class="hm-ch"></span></div>
+          <div class="hm-row"><span class="hm-nm">社融增量 <span class="hm-u">亿元 · 2026-10</span></span><span class="hm-vl">11,429</span><span class="hm-ch"></span></div>
+          <div class="hm-row"><span class="hm-nm">CPI同比 <span class="hm-u">% · 2026-11</span></span><span class="hm-vl">0.6</span><span class="hm-ch"></span></div>
+          <div class="hm-row"><span class="hm-nm">制造业PMI <span class="hm-u">2026-11</span></span><span class="hm-vl">49.4</span><span class="hm-ch"></span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <section class="hm-card hm-reports" aria-label="最新周期报告">
+      <div class="hm-card-hd">
+        <h2>最新周期报告</h2>
+        <span class="hm-meta">共 190 期 · 周报 153 / 月报 35 / 年报 2</span>
+      </div>
+      <a class="hm-rep" href="#view-archive"><span class="hm-rep-tag">周报</span><span class="hm-rep-t">2026 年第 49 周宏观周报：PMI小幅回升，两融新规落地</span><span class="hm-rep-d">11-30 ~ 12-06</span></a>
+      <a class="hm-rep" href="#view-archive"><span class="hm-rep-tag">月报</span><span class="hm-rep-t">2026年11月宏观月报：稳市机制制度化，物价与金融数据分化</span><span class="hm-rep-d">11-01 ~ 11-30</span></a>
+      <a class="hm-rep" href="#view-archive"><span class="hm-rep-tag">年报</span><span class="hm-rep-t">2025 年宏观年报：宽松加力与结构分化</span><span class="hm-rep-d">01-01 ~ 12-31</span></a>
+    </section>
+    
+<!-- home:auto:end -->
+
+    <section class="hm-lanes" aria-label="栏目说明">
+      <h2>这个站里有什么</h2>
+      <dl>
+        <dt><a href="#view-feed">要闻流</a></dt>
+        <dd>最新 200 条快讯，可按标题全文检索（31 万条历史库按需扫描）；点开在站内读全文，也可跳原文。</dd>
+        <dt><a href="#view-market">行情</a></dt>
+        <dd>A股 / 港股 / 美股的指数、场内 ETF 与组合，以及大宗、外汇，共 79 个标的；点卡片看 K 线。</dd>
+        <dt><a href="#view-macro">宏观</a></dt>
+        <dd>两融余额、10Y 美债（日频）与社融、CPI、PMI（月频），点开看长历史曲线。</dd>
+        <dt><a href="#view-archive">归档</a></dt>
+        <dd>按「新闻日」逐年 → 月 → 周 → 日下钻；每期周报 / 月报 / 年报在同一页展开阅读。</dd>
+        <dt><a href="#view-sources">来源</a></dt>
+        <dd>8 个新闻源的采集状态、当日条数与失败原因——哪一路断了在这里第一眼能看到。</dd>
+      </dl>
+    </section>
+
+    <!-- 归档口径说明原本只埋在归档页最底部（#view-archive），首访者根本走不到；
+         这段误读的代价很具体：把卡片上的「N 条」当成自然日 00:00–24:00 的量。 -->
+    <div class="hm-note">
+      <p>
+        <strong>口径</strong>：归档按<strong>新闻日</strong>分组——<code>12-11</code> 这一天 =
+        北京时间 <strong>12-11 08:00 ~ 12-12 08:00</strong>，不是自然日的 00:00–24:00；
+        卡片上的「N 条」是该新闻日的归档总量。早报与归档共用同一把日期键：
+        <code>12-11</code> 的早报覆盖 <strong>12-10 08:00 – 12-11 09:00</strong>。
+        行情与宏观数据来自第三方公开渠道，可能延迟、中断或修订，卡片上标注源时间。
+      </p>
+      <p>
+        <strong>免责</strong>：本站为个人学习与研究用途的资讯聚合工具，<em>不提供投资咨询，不构成任何投资建议</em>。
+        代码、采集规格与全部数据口径见
+        <a href="https://github.com/qweeqw231/macro-news" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>（MIT 许可）。
+      </p>
+    </div>
+  </section>
 
   <!-- ============ 要闻流（搜索 + 快讯列表） ============ -->
   <section class="view" id="view-feed">
@@ -169,6 +315,7 @@
 
   <!-- 手机底部导航：窄屏常驻，替代原来的汉堡抽屉（抽屉需要点一下才知道有导航） -->
   <nav class="mnav" aria-label="底部导航">
+    <a class="mnav-item" href="#view-home" data-view="home">首页</a>
     <a class="mnav-item active" href="#view-feed" data-view="feed">要闻</a>
     <a class="mnav-item" href="#view-market" data-view="market">行情</a>
     <a class="mnav-item" href="#view-macro" data-view="macro">宏观</a>
@@ -176,27 +323,39 @@
     <a class="mnav-item" href="#view-sources" data-view="sources">来源</a>
   </nav>
 
-  <!-- 首帧就应用 URL 里的视图：否则带着 #view-market 刷新时，页面会先按 HTML 默认显示
+  <!-- 首帧就决定显示哪个视图：否则带着 #view-market 刷新时，页面会先按 HTML 默认显示
        「要闻流」，等 app.js 加载完再切回行情 —— 用户看到一次无意义的闪烁。
        3.0.0：归档层级 hash（#archive/2026/11 等）同样直接显示归档视图。
+       3.9.0：默认视图的判定抽到 assets/home-route.js（纯函数，单测覆盖），
+              这里只负责「读存储 → 调 decide() → 应用结果」，不再自己写一份判定规则；
+              首页同理在这里解开 hidden，所以首访者不会看到要闻流的骨架屏先闪一下。
        这段内联脚本在视图区块之后、业务脚本之前执行，早于首帧绘制。 -->
+  <script src="assets/home-route.js?v=20261212a"></script>
   <script>
     (function () {
-      var hash = String(location.hash || '');
-      var m = hash.match(/^#view-(feed|market|macro|archive|sources)$/);
-      if (!m && /^#archive(\/|$)/.test(hash)) m = [hash, 'archive'];
-      if (!m) return;
-      var v = m[1];
+      var R = window.MacroHomeRoute;
+      if (!R) return; // 判定模块没加载成功：保持 HTML 默认（要闻流），不做任何猜测
+      var sessionView = null;
+      try {
+        sessionView = (JSON.parse(sessionStorage.getItem(R.UI_KEY) || 'null') || {}).view || null;
+      } catch (e) { sessionView = null; }
+      var homeSeen = false;
+      try { homeSeen = localStorage.getItem(R.HOME_SEEN_KEY) === '1'; }
+      catch (e) { homeSeen = true; } // 读不到存储（隐私模式）就当已看过，别把回访者锁在首页
+      var d = R.decide({ hash: location.hash, sessionView: sessionView, homeSeen: homeSeen });
+      if (!d.view) return;
+      var v = d.view;
       document.querySelectorAll('.tab, .mnav-item').forEach(function (t) {
         var on = t.getAttribute('data-view') === v;
         t.classList.toggle('active', on);
         if (on) t.setAttribute('aria-current', 'page');
         else t.removeAttribute('aria-current');
       });
-      ['feed', 'market', 'macro', 'archive', 'sources'].forEach(function (k) {
+      R.VIEWS.forEach(function (k) {
         var s = document.getElementById('view-' + k);
         if (s) s.hidden = k !== v;
       });
+      if (d.markHomeSeen) { try { localStorage.setItem(R.HOME_SEEN_KEY, '1'); } catch (e) {} }
     })();
   </script>
 
@@ -298,7 +457,7 @@
 <script src="assets/kline.js?v=20261120c"></script>
 <script src="assets/macro.js?v=20261122a"></script>
 <script src="assets/macro-chart.js?v=20261123b"></script>
-<script src="assets/search-history.js?v=20261210a"></script>
-<script src="assets/app.js?v=20261210a"></script>
+<script src="assets/search-history.js?v=20261212b"></script>
+<script src="assets/app.js?v=20261212b"></script>
 </body>
 </html>
