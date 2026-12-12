@@ -6,92 +6,92 @@
     "consecutiveSkips": 0
   },
   "runner": "cloud",
-  "startedAt": "2026-12-12T00:23:17.715Z",
-  "durationMs": 56256,
+  "startedAt": "2026-12-12T00:38:26.997Z",
+  "durationMs": 18650,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 51702
+      "ms": 13210
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
       "ok": true,
       "count": 50,
-      "ms": 1364
+      "ms": 1287
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 1356
+      "ms": 2374
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 761
+      "ms": 897
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 2134
+      "ms": 1993
     },
     {
       "id": "fed",
       "label": "美联储",
       "ok": true,
       "count": 20,
-      "ms": 799
+      "ms": 1385
     },
     {
       "id": "ecb",
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 1187
+      "ms": 1858
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 5804
+      "ms": 8261
     }
   ],
   "quotes": 76,
-  "added": 1,
+  "added": 3,
   "news": {
     "cap": 1800,
     "capped": false,
-    "candidates": 5964,
-    "kept": 5964,
+    "candidates": 5967,
+    "kept": 5967,
     "evicted": 0,
-    "deduped": 283,
+    "deduped": 280,
     "days": [
       {
         "day": "2026-12-12",
-        "incoming": 1,
-        "candidates": 1,
-        "kept": 1,
+        "incoming": 4,
+        "candidates": 4,
+        "kept": 4,
         "evicted": 0,
-        "deduped": 0,
-        "added": 1
+        "deduped": 1,
+        "added": 3
       },
       {
         "day": "2026-12-11",
-        "incoming": 272,
+        "incoming": 268,
         "candidates": 1382,
         "kept": 1382,
         "evicted": 0,
-        "deduped": 272,
+        "deduped": 268,
         "added": 0
       },
       {
