@@ -3944,7 +3944,10 @@
     row.appendChild(el('span', 'fe-d', ev.date));
     const tgt = fedTargetAt(ev.date);
     row.appendChild(el('span', 'fe-t', fedBand(tgt.from, tgt.to)));
-    row.appendChild(el('span', 'fe-s', ev.sep ? 'SEP' : (ev.scheduled ? '未召开' : '')));
+    // 3.9.6：「未召开」不再逐行写进第三格 —— 那一格宽度随文字变化，会把左边的
+    //   目标利率推来推去，两列对不齐。未召开的场次统一收进下方一组，组标题只标一次。
+    //   这里始终保留一个空的 .fe-s 占位（固定宽度），历史行的 SEP 与空串才对齐。
+    row.appendChild(el('span', 'fe-s', ev.sep ? 'SEP' : ''));
     row.onclick = () => {
       const url = ev.statementUrl || ev.sepUrl || ev.presUrl;
       if (url) window.open(url, '_blank', 'noopener');
@@ -3976,8 +3979,22 @@
       return;
     }
     const wrap = el('div', 'fe-list');
-    list.forEach((ev) => wrap.appendChild(fedEventRow(ev)));
-    box.appendChild(wrap);
+    const past = list.filter((e) => !e.scheduled);
+    const future = list.filter((e) => e.scheduled);
+    past.forEach((ev) => wrap.appendChild(fedEventRow(ev)));
+    if (past.length) box.appendChild(wrap);
+    // 3.9.6：未召开的场次收成下方独立一组，整组只标一次「未召开」。
+    //   逐行标「未召开」时，第三格比历史行的空串宽，目标利率一列就被挤得参差不齐；
+    //   收到一组之后历史行全部是同宽结构，两列才真正对齐。
+    //   仍未新开滚动容器：组内列表还是 .fe-list，滚动只发生在卡片 .km-box 上。
+    if (future.length) {
+      const grp = el('div', 'fe-grp');
+      grp.appendChild(el('div', 'fe-sub', `未召开 · ${future.length} 场（目标利率按当前区间沿用，会后以官网声明为准）`));
+      const fw = el('div', 'fe-list fe-list-future');
+      future.forEach((ev) => fw.appendChild(fedEventRow(ev)));
+      grp.appendChild(fw);
+      box.appendChild(grp);
+    }
   }
 
   function fedHighlightRow(date) {

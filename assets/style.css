@@ -813,7 +813,17 @@ body.kline-open { overflow: hidden; }
 .fed-ev.future { color: var(--ink-faint); }
 .fed-ev .fe-d { flex: 1 1 auto; white-space: nowrap; }
 .fed-ev .fe-t { color: var(--ink-mute); }
+/* 3.9.6：第三格固定宽度（SEP / 空占位都占同一宽度），目标利率一列的右边缘才不会
+   随文字长短左右漂移 —— 这正是「未召开」逐行出现时两列对不齐的直接原因。 */
+.fed-ev .fe-s { flex: 0 0 2.6em; text-align: right; white-space: nowrap; }
 .fed-ev.sep .fe-s { color: var(--accent); }
+/* 3.9.6：未召开的场次自成一组的组标题（整组只出现一次「未召开」） */
+.fe-grp { margin-top: .35rem; }
+.fe-sub {
+  padding-top: .3rem; margin-bottom: .15rem;
+  border-top: 1px dashed var(--rule);
+  font-size: .68rem; color: var(--ink-faint);
+}
 .fe-empty { font-size: .72rem; color: var(--ink-faint); }
 .fed-tip {
   position: absolute; z-index: 5; min-width: 150px; max-width: 280px;

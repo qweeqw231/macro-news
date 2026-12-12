@@ -486,3 +486,53 @@ test('遮罩铺满视口且高于页脚：页脚不得自带定位或层级', ()
   // 打开时锁住背景滚动
   assert.match(css, /body\.kline-open \{ overflow: hidden; \}/);
 });
+
+// ── 会议列表排版（3.9.6） ────────────────────────────────────────────────
+// 缺陷形态：已确定但尚未召开的会议，每行都在利率右侧写「未召开」。那一格宽度随文字
+// 变化（空串 / SEP / 未召开 三种宽度），把左边的「目标利率」一列推得参差不齐。
+// 修法：未召开的场次收进下方独立一组、整组只标一次「未召开」；第三格改成固定宽占位。
+
+// 断言前先去注释：修法本身要在源码里解释，注释里的「未召开」不算逐行输出。
+const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+
+test('会议行不再逐行写「未召开」，第三格是固定宽占位', () => {
+  const app = read('assets/app.js');
+  const src = stripComments(app.match(/function fedEventRow\(ev\) \{[\s\S]*?\n  \}/)?.[0] || '');
+  assert.ok(src, '未找到 fedEventRow');
+  assert.ok(!src.includes('未召开'), '会议行里不得再逐行标「未召开」（3.9.6 的排版根因）');
+  // 三格结构固定：日期 / 目标利率 / 保留位，三者都无条件追加，行与行才能对齐
+  assert.match(src, /el\('span', 'fe-d'/);
+  assert.match(src, /el\('span', 'fe-t'/);
+  assert.match(src, /el\('span', 'fe-s'/);
+  assert.match(src, /ev\.sep \? 'SEP' : ''/, 'SEP 之外必须是空串占位，不能再写「未召开」');
+});
+
+test('未召开的场次收进下方一组，整组只标一次「未召开」', () => {
+  const app = read('assets/app.js');
+  const body = stripComments(app.match(/function renderFedEvents\(\) \{[\s\S]*?\n  \}/)?.[0] || '');
+  assert.ok(body, '未找到 renderFedEvents');
+  assert.match(body, /list\.filter\(\(e\) => !e\.scheduled\)/, '历史场次单独一组');
+  assert.match(body, /list\.filter\(\(e\) => e\.scheduled\)/, '未召开场次单独一组');
+  assert.match(body, /el\('div', 'fe-grp'\)/, '未召开的一组要有自己的容器');
+  assert.match(body, /el\('div', 'fe-sub'/, '组标题只出现一次');
+  // 「未召开」在这个函数里只允许出现一次（组标题），不再逐行输出
+  assert.equal(body.split('未召开').length - 1, 1, 'renderFedEvents 里「未召开」只能出现一次');
+  // 组标题必须排在历史列表之后
+  assert.ok(body.indexOf("'fe-list'") < body.indexOf("'fe-sub'"), '未召开一组必须落在下方');
+  // 组内列表复用 .fe-list —— 不得引入第二个滚动容器
+  assert.match(body, /'fe-list fe-list-future'/);
+  assert.ok(!/overflow|maxHeight/.test(body), '列表渲染不得自带滚动');
+});
+
+test('第三格固定宽度、组标题有分隔线（两列对齐的样式前提）', () => {
+  const css = read('assets/style.css');
+  const s = css.match(/^\.fed-ev \.fe-s \{[\s\S]*?\n\}/m);
+  assert.ok(s, '缺少 .fed-ev .fe-s 规则');
+  assert.match(s[0], /flex:\s*0 0 [\d.]+em/, '第三格必须固定宽度，否则「SEP / 空」会把利率列推歪');
+  assert.match(s[0], /text-align:\s*right/);
+  assert.match(s[0], /white-space:\s*nowrap/);
+  const sub = css.match(/^\.fe-sub \{[\s\S]*?\n\}/m);
+  assert.ok(sub, '缺少 .fe-sub 组标题样式');
+  assert.match(sub[0], /border-top/, '未召开一组要与历史行有视觉分隔');
+});
+
