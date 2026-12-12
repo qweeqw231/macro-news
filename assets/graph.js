@@ -18,7 +18,7 @@
   'use strict';
 
   /** assets/echarts.min.js 的缓存串（不进 index.html，见文件头） */
-  const GRAPH_ASSET_V = '20261212a';
+  const GRAPH_ASSET_V = '20261212b';
   /** 前端期望的口径版本；归档的 calcVersion 与它不同就在页脚明示「旧口径」 */
   const GRAPH_CALC_VERSION = 'g1.0.0';
   const DATA_DIR = 'data/graph';
@@ -907,6 +907,10 @@
     bind();
     S.mobile = window.innerWidth < MOBILE_W;
     const first = !S.inited;
+    // 图表库与索引/归档并行取：它是最重的一个请求（裁剪后仍有 ~156 KB gzip），
+    // 排在两个 JSON RTT 之后才开始下会把等待串起来相加。这里只负责发起，
+    // 出图仍等首帧渲染完（下面 await），所以失败降级路径与串行时完全一致。
+    const chartsReady = loadECharts().then(() => true, () => { S.echartsFailed = true; return false; });
     if (first) {
       S.inited = true;
       renderHead();
@@ -927,10 +931,7 @@
       setTimeout(alignBelowHeader, 400);   // fragment 滚动可能晚于首帧，再确认一次（带护栏，不抢用户的滚动）
     }
     // 图表库按需注入：失败时视图内提示，筛选与右侧详情照常可用
-    try {
-      await loadECharts();
-    } catch (e) {
-      S.echartsFailed = true;
+    if (!(await chartsReady)) {
       renderSelection();
       renderChart();
       if (first) alignBelowHeader();
