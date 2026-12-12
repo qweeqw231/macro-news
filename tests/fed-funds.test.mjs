@@ -575,3 +575,26 @@ test('未固定时换会议即切换；点卡片正文固定，再点取消', ()
   assert.match(read('assets/app.js'), /fdChart\.unpin\(\)/, '关详情时清掉固定');
 });
 
+// ── 悬停卡片只有一套渲染（3.9.7 追查） ─────────────────────────────────────
+// 线上看到「长卡片 / 短卡片」并存，先怀疑是两条渲染分支（短卡片那套没跟上
+// pointer-events / 延迟关闭 / 固定态）。实测结论是**同一条**渲染路径：
+// 2025-12-10 与 2023-11-01 走的是同一个 _showTip，差异只在中位数块由
+// `if (period)` 决定是否追加（dots.json 只有 2025-03 起的 8 期）。
+// 这条用例把「只能有一套卡片」钉住：谁再复制一份简化渲染，测试就红。
+
+test('会议卡片只有一套渲染：中位数块是「有数据才追加」，不是第二条分支', () => {
+  const js = read('assets/fed-chart.js');
+  // 卡片内容的唯一出口
+  assert.equal((js.match(/tip\.innerHTML\s*=/g) || []).length, 1, '卡片内容只允许在 _showTip 里写一次');
+  assert.equal((js.match(/className = 'fed-tip'/g) || []).length, 1, '只允许有一个悬停卡片容器');
+  const fn = js.match(/_showTip\(rect, g\) \{[\s\S]*?\n    \}/);
+  assert.ok(fn, '未找到 _showTip');
+  const body = fn[0];
+  // 会议分支、无点阵图分支共用同一份 rows，只是条件追加
+  assert.match(body, /const period = this\.dotsByDate\.get\(ev\.date\);/);
+  assert.match(body, /if \(period\) \{[\s\S]{0,120}<div class="ft-dots">/, '中位数块必须挂在同一条 if 上');
+  assert.match(body, /tip\.hidden = false;/, '两种卡片都由同一处打开');
+  // ft-k 一共四处：会议分支两处（目标区间 / 点阵图 SEP）+ 纯数值分支两处
+  assert.equal((js.match(/class="ft-k"/g) || []).length, 4, '多出第五处 ft-k 说明有人另起了一套卡片');
+});
+
