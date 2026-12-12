@@ -51,13 +51,13 @@ Esc 与点空白两条通路、控制台无异常。共 **177 项断言 177/177*
   `portfolio-collect-and-push.ps1` / `snapshot-collect-and-push.ps1` / `pull-remote.ps1`
   三个任务头注释（minimax 调用方、`quotes.json`、16:35 重试均已作废）；
   `src/portfolio-collect.mjs` / `src/collect.mjs` / `src/portfolio.mjs` 的注释口径。
-- **未动**：`docs/superpowers/specs/`、`data/`、`assets/`（缓存串仍 `20261212o`、
-  `graph.js` `20261212f`、`GRAPH_ASSET_V` `20261212b`）、`.qoder-credits/`、
+- **未动**：`docs/superpowers/specs/`、`data/`、`assets/`、`index.html`
+  （进入本任务时缓存串为 `20261212o` / `graph.js` `20261212f` / `GRAPH_ASSET_V` `20261212b`，
+  并行会话的 3.11.2 随后把 `graph.js` 换到 `20261213a`）、`.qoder-credits/`、
   `docs/kline-churn-review.md`、`scripts/signin/`。
-- **测试**：全量 `node --test "tests/*.test.mjs"` **722/723**，唯一失败的是既有的
-  `graph-view-contract`（并行会话正在改 `assets/graph.js` 与 `index.html` 的缓存串：
-  `index.html` 已到 `20261213a`、登记记录仍 `20261212f`），与本次文档改动无关；
-  按约定不触碰 `assets/` 与 `index.html`。
+- **测试**：全量 `node --test "tests/*.test.mjs"` **723/723**。（本提交单独落地时是 722/723，
+  唯一失败项 `graph-view-contract` 是并行会话换串未落盘导致的；3.11.2 落地后转绿，
+  两次失败与本次文档改动均无关。）
 
 ## [3.11.0] - 2026-12-13
 
