@@ -27,6 +27,9 @@
 // 与 README 的 <!--doc:*--> 标记共用同一份实现，不在本脚本里另算一遍。
 //
 // 不动 data/periodic/：只读 data/periodic/index.json 的标题与期数，不写任何数据文件。
+//
+// 3.10.5：除 home:auto 之间，还会按当日早报改手写区 hero 的 <a id="hmHeroCta">（见 patchHeroCta），
+//   让「读 XX 那天的要闻 →」始终落在早报那一天，而不是当前新闻日的快照。
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -328,6 +331,28 @@ function renderStamp(now) {
 }
 
 // ---------- 3) 写回 ----------
+// 首页 hero 的主 CTA：早报覆盖的是**上一个新闻日**，而它原来指向 #view-feed（当前新闻日的
+// 快照），两段零重叠 —— 读完早报点过去，看到的是另一段时间的快讯（站点评审 D-04）。
+// 改成指向「早报那一天」的归档，与早报卡片下方的「看这一天归档的全部 N 条」同一个落点。
+// 这个 <a> 在 home:auto 标记**之外**（手写区），所以只按 id 精确替换这一个标签，
+// 不动其它任何结构；标签缺失（模板改过）就原样返回，不让首页生成失败。
+const HERO_RE = /<a\b[^>]*\bid="hmHeroCta"[^>]*>[\s\S]*?<\/a>/;
+
+export function heroCta(briefDay) {
+  const ymd = String(briefDay || '');
+  return {
+    href: `#archive/${ymd.slice(0, 4)}/${ymd.slice(5, 7)}/${ymd.slice(8, 10)}`,
+    text: `读 ${md(ymd)} 那天的要闻 →`,
+  };
+}
+
+export function patchHeroCta(html, briefDay) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(briefDay || ''))) return html;
+  if (!HERO_RE.test(html)) return html;
+  const { href, text } = heroCta(briefDay);
+  return html.replace(HERO_RE, `<a class="hm-btn" id="hmHeroCta" href="${href}">${esc(text)}</a>`);
+}
+
 function main() {
   const data = collect();
   const inner = [
@@ -346,20 +371,22 @@ function main() {
 
   if (inner.length < 800) throw new Error(`生成内容过短（${inner.length} 字节），拒绝写入`);
 
-  const html = fs.readFileSync(INDEX_HTML, 'utf8');
+  const html0 = fs.readFileSync(INDEX_HTML, 'utf8');
+  // 手写区的 hero CTA 先按当日早报改，再拼 home:auto 数字区：两段互不重叠
+  const html = patchHeroCta(html0, data.briefDay);
   const a = html.indexOf(START);
   const b = html.indexOf(END, a);
   if (a < 0 || b < 0) throw new Error('index.html 里找不到 home:auto:start / home:auto:end 标记');
 
   const next = html.slice(0, a + START.length) + '\n' + inner + '\n' + html.slice(b);
-  if (next === html) {
+  if (next === html0) {
     console.log('[home] 内容无变化');
   } else {
     // 原子替换：先写临时文件再 rename，避免中途失败留下半截 HTML
     const tmp = INDEX_HTML + '.tmp';
     fs.writeFileSync(tmp, next, 'utf8');
     fs.renameSync(tmp, INDEX_HTML);
-    console.log(`[home] 已写入首页数字区（${data.briefDay} 早报 / ${data.picked.length} 个行情 @ ${data.quoteAt} / ${data.cardItems.length} 张宏观卡片（序列 ${data.scale.macroIndicators}）/ ${data.picked2.length} 期报告）`);
+    console.log(`[home] 已写入首页数字区（${data.briefDay} 早报 / hero → ${heroCta(data.briefDay).href} / ${data.picked.length} 个行情 @ ${data.quoteAt} / ${data.cardItems.length} 张宏观卡片（序列 ${data.scale.macroIndicators}）/ ${data.picked2.length} 期报告）`);
   }
 
   // sitemap 的 lastmod 跟着本次生成走（只改日期，不改条目）

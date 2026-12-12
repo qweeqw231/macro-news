@@ -360,6 +360,19 @@ body { overflow-wrap: break-word; }
 }
 .more:hover { border-color: var(--accent); }
 
+/* 3.10.5（评审 D-03）：要闻流底部的跨日出口。
+   与「加载更早的条目」同一条竖向节奏：上留白 + 虚线上边框，手机宽度下自动换行，
+   不引入横向滚动；按钮复用 .fchip，只有容器与中间那行说明是新样式。 */
+.daynav {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+  margin-top: 1.1rem; padding-top: 0.9rem;
+  border-top: 1px dashed var(--rule);
+}
+.daynav .dnow {
+  font-family: var(--sans); font-size: 0.8rem; color: var(--ink-faint);
+  margin-right: auto;
+}
+
 /* ---------- 归档 ---------- */
 /* 2.20.1：卡片改为固定骨架 —— 日期行 / 条数+状态行 / 弹性空隙 / 底部块（虚线 + 摘要）。
    底部块 margin-top:auto 沉底，同一网格行内的虚线才会落在同一条水平线上；

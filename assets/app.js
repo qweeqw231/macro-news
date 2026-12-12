@@ -852,6 +852,7 @@
     //   点「全球」只是把 chip 高亮，列表纹丝不动。
     const visible = applyFilter();
     S.visible = visible;   // 阅读器的上下条也走这份顺序，否则筛选后下标会错位
+    renderDayNav();        // 跨日出口跟着列表一起更新（搜索态与空列表会自行隐藏）
     const list = visible.slice(0, S.shown);
     if (!list.length) {
       const msg = S.q ? '没有匹配的条目'
@@ -876,13 +877,115 @@
 
   // 要闻流的母集说明：空搜索时列表是「最新快照」，检索却覆盖全库 —— 不写清楚，
   // 同一个分类会出现「带关键词的条数 > 不带的条数」这种看起来自相矛盾的数字。
+  // 3.10.5（评审 D-03）：还必须写明**这是哪个新闻日、从几点开始**。latest.json 只有
+  //   最近 N 条，工作日 1,300+ 条里它只覆盖约 3.5 小时；不写出来就会被读成
+  //   「今天的全部新闻」，而真正想看全量的那一天恰好是它最短的一天。
   const feedMetaText = () => {
-    const raw = (S.base || []).length;
-    const shown = feedFoldActive() ? foldFeedItems(S.base || []).length : raw;
+    const base = S.base || [];
+    const raw = base.length;
+    const shown = feedFoldActive() ? foldFeedItems(base).length : raw;
     const fold = raw > shown ? `（原始 ${raw} 条，同题合并 ${raw - shown} 条）` : '';
-    return `最新快照 ${shown} 条${fold}` +
+    return `${feedDayText(base)}最新快照 ${shown} 条${fold}` +
       (S.total ? ` · 库内共 ${S.total} 条（输入关键词可检索全库）` : '');
   };
+
+  // 形如「当前新闻日 12-12（北京 08:00 起）· 覆盖 10:06 起 · 」
+  function feedDayText(items) {
+    const sp = feedDaySpan(items);
+    if (!sp) return '';
+    const day = sp.day;
+    const head = day === newsDay()
+      ? `当前新闻日 ${day.slice(5)}（北京 08:00 起）`
+      : `新闻日 ${day.slice(5)}（北京 08:00 起 · 已不是当前新闻日）`;
+    const fromDay = newsDay(sp.oldest);
+    const from = fromDay === day ? bjHM(sp.oldest) : `${fromDay.slice(5)} ${bjHM(sp.oldest)}`;
+    return `${head} · 覆盖 ${from} 起 · `;
+  }
+
+  // ---------- 要闻流：跨日出口（3.10.5，评审 D-03） ----------
+  // 快照翻到底就断了：工作日 200 条只覆盖约 3.5 小时，前一天 / 后一天的新闻日
+  // 在要闻流里原本没有任何入口（只能绕到归档页、再点「打开当日要闻流」）。
+  // 这里补一排新闻日切换：邻居日以 data/index.json 为准（缺失的新闻日直接跳过），
+  // 加载复用 openDay()，仍然留在要闻流里读。
+  let navDays = null;          // 升序去重的可用新闻日；null = 还没取
+  let navDaysPromise = null;
+  let dayNavSig = '';
+
+  function loadNavDays() {
+    if (navDays) return Promise.resolve(navDays);
+    if (!navDaysPromise) {
+      navDaysPromise = loadIndex()
+        .then((idx) => {
+          navDays = [...new Set((idx.days || []).map((d) => d && d.day).filter(Boolean))].sort();
+          return navDays;
+        })
+        .catch(() => {
+          // 取不到索引不等于没有出口：退回「±1 天」的保守邻居，且不再重试
+          navDays = [];
+          return navDays;
+        });
+    }
+    return navDaysPromise;
+  }
+
+  // 邻居日：索引到手就用「集合内相邻」（跳过周末缺口 / 未归档日）；
+  // 索引还在路上时先按前一天给个入口，拿到索引后自动重画。
+  function dayNeighbors(day) {
+    const ND = window.MacroNewsDay;
+    if (!day || !ND) return { prev: '', next: '' };
+    if (navDays && navDays.length) {
+      return { prev: ND.prevAvailable(navDays, day), next: ND.nextAvailable(navDays, day) };
+    }
+    return { prev: ND.addDays(day, -1), next: '' };
+  }
+
+  function dayNavBtn(label, day) {
+    const b = el('button', 'fchip', label);
+    b.type = 'button';
+    b.onclick = () => openDay(day, 'live');
+    return b;
+  }
+
+  // 回到「最新快照」：openDay 只在切视图时才被清，读完某天归档后原本没有回程。
+  function backToLatest() {
+    openedDay = null;
+    runSearch('');
+    saveUI();
+  }
+
+  function renderDayNav() {
+    const nav = $('#feedDayNav');
+    if (!nav) return;
+    const sp = feedDaySpan(S.items);
+    const day = openedDay ? openedDay.day : (sp ? sp.day : '');
+    if (S.q || !day) {
+      nav.hidden = true;
+      nav.innerHTML = '';
+      dayNavSig = '';
+      return;
+    }
+    const nb = dayNeighbors(day);
+    const sig = [day, openedDay ? 'day' : 'live', navDays ? navDays.length : -1, nb.prev, nb.next].join('|');
+    if (sig !== dayNavSig) {
+      dayNavSig = sig;
+      nav.innerHTML = '';
+      if (nb.prev) nav.appendChild(dayNavBtn(`← 前一新闻日 ${nb.prev.slice(5)}`, nb.prev));
+      nav.appendChild(el('span', 'dnow', openedDay
+        ? `正在读 ${day.slice(5)} 新闻日（归档）`
+        : `最新快照 · ${day.slice(5)} 新闻日`));
+      if (openedDay && nb.next && nb.next < newsDay()) {
+        nav.appendChild(dayNavBtn(`${nb.next.slice(5)} 新闻日 →`, nb.next));
+      }
+      if (openedDay) {
+        const b = el('button', 'fchip on', '回到最新 →');
+        b.type = 'button';
+        b.onclick = backToLatest;
+        nav.appendChild(b);
+      }
+    }
+    nav.hidden = false;
+    if (!navDays) loadNavDays().then(() => renderDayNav());
+  }
 
   function saveFeedCache() {
     try {
@@ -1041,6 +1144,30 @@
   // 2.4.19：新闻日 = 北京 08:00 起算（等价 UTC 日期），与归档文件名一致
   const newsDay = (d = new Date()) =>
     window.MacroNewsDay ? window.MacroNewsDay.newsDay(d) : new Date(d).toISOString().slice(0, 10);
+
+  // 北京时间 HH:MM。条目时间是 ISO 串（可能带 +08:00 或 Z），必须按北京时间取时分：
+  // 直接用本地 getHours() 在非 +08 时区的机器上会和下面这套新闻日口径打架。
+  const BJ_HM_FMT = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
+  const bjHM = (t) => {
+    const ms = typeof t === 'number' ? t : Date.parse(t);
+    return Number.isFinite(ms) ? BJ_HM_FMT.format(ms) : '';
+  };
+
+  // 一批条目落在哪个新闻日、最早一条是何时（3.10.5：要闻流要明示当前新闻日与覆盖起点）
+  function feedDaySpan(items) {
+    let newest = NaN;
+    let oldest = NaN;
+    (items || []).forEach((it) => {
+      const t = Date.parse(it && it.time);
+      if (!Number.isFinite(t)) return;
+      if (!Number.isFinite(newest) || t > newest) newest = t;
+      if (!Number.isFinite(oldest) || t < oldest) oldest = t;
+    });
+    if (!Number.isFinite(newest)) return null;
+    return { day: newsDay(newest), oldest };
+  }
 
   async function getDay(day, kind = 'live') {
     const today = kind === 'live' && day === newsDay();
@@ -3055,8 +3182,8 @@
       const reason = info && info.reason ? ' · ' + info.reason : '';
       $('#qMeta').textContent =
         kind === 'hist'
-          ? `历史：${day} · ${d.items.length} 条${reason || ' · 仅标题/来源/时间，正文请点原文'}`
-          : `归档：${day} · ${d.items.length} 条${reason}`;
+          ? `历史：${day} 新闻日 · ${d.items.length} 条${reason || ' · 仅标题/来源/时间，正文请点原文'}`
+          : `归档：${day} 新闻日（北京 08:00 ~ 次日 08:00）· ${d.items.length} 条${reason}`;
     } catch (e) {
       box.innerHTML = `<div class="skeleton">载入失败：${esc(e.message)}</div>`;
     }
