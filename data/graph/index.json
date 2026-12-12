@@ -1,10 +1,10 @@
 {
   "schema": "macro-news/graph-index@1",
-  "generatedAt": "2026-12-12T20:14:47+08:00",
+  "generatedAt": "2026-12-12T22:14:06+08:00",
   "dayDefinition": "新闻日 = 北京 08:00 → 次日 08:00（src/news-day.mjs）",
   "calcVersion": "g1.0.0",
   "calcVersions": {
-    "g1.0.0": 3
+    "g1.0.0": 30
   },
   "granularities": {
     "day": {
@@ -37,6 +37,249 @@
           "file": "2026-12-09.json",
           "bytes": 25500,
           "archivedAt": "2026-12-12T20:14:47+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-31",
+          "status": "ok",
+          "file": "2026-10-31.json",
+          "bytes": 25383,
+          "archivedAt": "2026-12-12T22:14:06+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-30",
+          "status": "ok",
+          "file": "2026-10-30.json",
+          "bytes": 25280,
+          "archivedAt": "2026-12-12T22:14:05+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-29",
+          "status": "ok",
+          "file": "2026-10-29.json",
+          "bytes": 25586,
+          "archivedAt": "2026-12-12T22:14:05+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-28",
+          "status": "ok",
+          "file": "2026-10-28.json",
+          "bytes": 25522,
+          "archivedAt": "2026-12-12T22:14:04+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-27",
+          "status": "ok",
+          "file": "2026-10-27.json",
+          "bytes": 25345,
+          "archivedAt": "2026-12-12T22:14:04+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-26",
+          "status": "ok",
+          "file": "2026-10-26.json",
+          "bytes": 25939,
+          "archivedAt": "2026-12-12T22:14:03+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-25",
+          "status": "ok",
+          "file": "2026-10-25.json",
+          "bytes": 24907,
+          "archivedAt": "2026-12-12T22:14:03+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-24",
+          "status": "ok",
+          "file": "2026-10-24.json",
+          "bytes": 23264,
+          "archivedAt": "2026-12-12T22:14:02+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-23",
+          "status": "ok",
+          "file": "2026-10-23.json",
+          "bytes": 25758,
+          "archivedAt": "2026-12-12T22:14:01+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-22",
+          "status": "ok",
+          "file": "2026-10-22.json",
+          "bytes": 25582,
+          "archivedAt": "2026-12-12T22:14:01+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-21",
+          "status": "ok",
+          "file": "2026-10-21.json",
+          "bytes": 25774,
+          "archivedAt": "2026-12-12T22:14:00+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-20",
+          "status": "ok",
+          "file": "2026-10-20.json",
+          "bytes": 26103,
+          "archivedAt": "2026-12-12T22:14:00+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-19",
+          "status": "ok",
+          "file": "2026-10-19.json",
+          "bytes": 25716,
+          "archivedAt": "2026-12-12T22:13:59+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-18",
+          "status": "ok",
+          "file": "2026-10-18.json",
+          "bytes": 24940,
+          "archivedAt": "2026-12-12T22:13:58+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-17",
+          "status": "ok",
+          "file": "2026-10-17.json",
+          "bytes": 24036,
+          "archivedAt": "2026-12-12T22:13:58+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-16",
+          "status": "ok",
+          "file": "2026-10-16.json",
+          "bytes": 25663,
+          "archivedAt": "2026-12-12T22:13:57+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-15",
+          "status": "ok",
+          "file": "2026-10-15.json",
+          "bytes": 25520,
+          "archivedAt": "2026-12-12T22:13:57+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-14",
+          "status": "ok",
+          "file": "2026-10-14.json",
+          "bytes": 25538,
+          "archivedAt": "2026-12-12T22:13:56+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-13",
+          "status": "ok",
+          "file": "2026-10-13.json",
+          "bytes": 25548,
+          "archivedAt": "2026-12-12T22:13:56+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-12",
+          "status": "ok",
+          "file": "2026-10-12.json",
+          "bytes": 25502,
+          "archivedAt": "2026-12-12T22:13:55+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-11",
+          "status": "ok",
+          "file": "2026-10-11.json",
+          "bytes": 25285,
+          "archivedAt": "2026-12-12T22:13:55+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-10",
+          "status": "ok",
+          "file": "2026-10-10.json",
+          "bytes": 25241,
+          "archivedAt": "2026-12-12T22:13:54+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-09",
+          "status": "ok",
+          "file": "2026-10-09.json",
+          "bytes": 25996,
+          "archivedAt": "2026-12-12T22:13:53+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-08",
+          "status": "ok",
+          "file": "2026-10-08.json",
+          "bytes": 25019,
+          "archivedAt": "2026-12-12T22:13:53+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-07",
+          "status": "ok",
+          "file": "2026-10-07.json",
+          "bytes": 25277,
+          "archivedAt": "2026-12-12T22:13:52+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-06",
+          "status": "ok",
+          "file": "2026-10-06.json",
+          "bytes": 25297,
+          "archivedAt": "2026-12-12T22:13:52+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-10-05",
+          "status": "ok",
+          "file": "2026-10-05.json",
+          "bytes": 24485,
+          "archivedAt": "2026-12-12T22:13:51+08:00",
           "calcVersion": "g1.0.0",
           "backfill": true
         }
