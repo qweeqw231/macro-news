@@ -80,7 +80,7 @@ $startedAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
 $statusFile = Join-Path $logDir 'last-portfolio-status.json'
 
 # 写状态文件（不提交，避免给 git 增加无意义变更）。
-# 16:35 的重试任务靠它判断「16:30 那轮到底成功没有」。
+# 供人工排查「上一次本机补跑到底成功没有」（原来 16:35 的重试任务读取，该任务已随 minimax 下线）。
 function Write-Status($collectExit, $pushed, $pushError) {
     # 采集明细从 data\_last-run.json 取（那是采集脚本写的运行日志）
     $detail = [ordered]@{ quoteOk = @(); macroOk = @(); fail = @{} }
