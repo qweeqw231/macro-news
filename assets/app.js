@@ -1208,6 +1208,16 @@
   let filtersSig = '';
   function renderFilters() {
     const box = $('#filters');
+    // 搜索态不渲染筛选片：search.json 的条目只有 title/source/time/url、没有 channel
+    // （见 ensureSearchIndex 的注释），这一排只会剩「全部 N / 其他 N」，点了还会把命中
+    // 列表按分类滤空。搜索期间整条隐藏，退出搜索（S.q 清空）时签名已被重置，自然会重建。
+    if (S.q) {
+      box.hidden = true;
+      box.innerHTML = '';
+      filtersSig = '';
+      return;
+    }
+    box.hidden = false;
     // 最新流先按标题全局折叠，再按主条目所属分类计数/过滤：
     // 这样「全部」= 各分类之和，且每个分类点进去的条数与 chip 数字一致。
     // 若先按分类过滤再折叠，跨分类的同题组会在每个分类各算一次，合计会大于「全部」。
@@ -1217,6 +1227,10 @@
       const k = i.channel || '其他';
       counts.set(k, (counts.get(k) || 0) + 1);
     });
+    // 兜底：条目集合换过一轮后，当前分类可能已经不存在（归档日、刷新后的新快照等）。
+    // 此时若不回落，applyFilter 会把列表滤空、且没有一个筛选片是「on」态 —— 用户看到
+    // 的就是「有数据但列表空白」。回落发生在算签名之前，保证重建时的激活态是对的。
+    if (S.filter !== 'all' && !counts.has(S.filter)) S.filter = 'all';
     const sig = S.filter + '|' + [...counts.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([k, n]) => `${k}:${n}`).join(',');
@@ -1491,6 +1505,9 @@
     S.recentHits = res.map((r) => r.item);
     S.items = S.recentHits;
     S.shown = PAGE;
+    // 进搜索模式先归位分类筛选：命中项没有 channel，若 S.filter 还停在上一次点的分类，
+    // applyFilter 会把整批命中滤掉（列表空白、筛选片无一激活）。
+    S.filter = 'all';
     renderFilters();
     renderFeed();
     // 2.30.0：search.json 只装热段，命中数只代表「近期」；不点明范围会被读成
