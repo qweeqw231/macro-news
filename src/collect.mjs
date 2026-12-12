@@ -525,16 +525,25 @@ async function main() {
   }
   days.sort((a, b) => (a.day < b.day ? 1 : -1));
 
-  // latest.json：最近 200 条，供首页与全文搜索
+  // latest.json：最近 LATEST_LIMIT 条，供首页与全文搜索。
+  // 2026-12-12：200 → 600。首屏「加载更早」只是展开已装入的快照（不联网），
+  //   200 条在普通交易日只够 08:00 起约 3 小时，往前的当天条目只能跳归档页；
+  //   600 条覆盖当前新闻日 08:00 起约 10 小时（按 1,384 条/新闻日 ≈ 58 条/小时）。
+  //   ⚠ 不再往上抬：latest.json 在采集提交白名单里、每 15 分钟提交一次，
+  //     体积直接变成仓库增长。实测 200 条 = 226KB（≈1,050 字节/条，UTF-8 下
+  //     中文 3 字节/字），600 条 = 631KB ⇒ 每轮多提交约 400KB。
+  const LATEST_LIMIT = 600;
   const allItems = [];
   for (const f of files.sort().reverse()) {
     const d = await readJSON(path.join(ARCHIVE, f), { items: [] });
     allItems.push(...d.items);
-    if (allItems.length >= 200) break;
+    // 读够上限就停：多读一天的归档文件只为凑数没有意义
+    if (allItems.length >= LATEST_LIMIT) break;
   }
   // 2.29.0：日文件内部已各自去过重，但跨日拼接后仍会有「同源同标题、ts 差十几秒」
   //   的同一快讯（源侧 showTime 漂移），这里按同一口径再过一遍。
-  const latest = dedupeItems(allItems).sort((a, b) => b.ts - a.ts).slice(0, 200);
+  // 去重后条数可能略少于上限；库里不足 LATEST_LIMIT 条属自然截断（不是没生效）。
+  const latest = dedupeItems(allItems).sort((a, b) => b.ts - a.ts).slice(0, LATEST_LIMIT);
 
   await writeJSONIfChanged(path.join(DATA, 'latest.json'), {
     generatedAt: startedAt.toISOString(),
