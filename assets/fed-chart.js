@@ -35,6 +35,29 @@
     return `${Number(from).toFixed(2)}–${Number(to).toFixed(2)}%`;
   };
 
+  // 3.9.9：「标记 + 卡片」是一个整体，指针在这两者之间挪动时不能判成离开。
+  //   卡片贴在标记右侧约 14px 处，指针从标记移向卡片必然先经过一段画布空白区；
+  //   旧逻辑在 mousemove 里只按「离标记 ≤7px」判定，指针一进空白区就把卡片内容
+  //   换成纯数值提示（或直接判空），于是链接永远点不到。
+  //   判据取两条的并集：
+  //     A) 仍在标记所在的那一列（|x - 标记| ≤ pad，纵向不限）；
+  //     B) 标记与卡片之间的走廊（横向覆盖标记→卡片，纵向取卡片上下各扩 pad）。
+  const KEEP_PAD = 10;
+  function inHoverBridge(p, box) {
+    if (!p || !box || !Number.isFinite(box.ex)) return false;
+    if (Math.abs(p.x - box.ex) <= KEEP_PAD) return true;
+    const l = Math.min(box.ex, box.left) - KEEP_PAD;
+    const r = Math.max(box.ex, box.right) + KEEP_PAD;
+    return p.x >= l && p.x <= r && p.y >= box.top - KEEP_PAD && p.y <= box.bottom + KEEP_PAD;
+  }
+
+  // 3.9.9：卡片位置与标记 x 都是**当前视窗**里算出来的。视窗一动（滚轮/拖动/换区间），
+  //   同一个屏幕 x 下面已经是另一场会议的标记了；此时若还按旧的 eventX 判「还在整体里」，
+  //   卡片会一直停在上一次的会议上，指针怎么移都不更新（实测：切到邻近会议后整段不刷新）。
+  function sameView(a, b) {
+    return !!a && !!b && a.t1 === b.t1 && a.span === b.span;
+  }
+
   class FedChart {
     constructor(root, opts) {
       this.root = root.tagName === 'CANVAS' ? root.parentElement : root;
@@ -76,6 +99,16 @@
       });
 
       this._bind();
+
+      // 3.9.9：画布跟着容器画，但**容器变宽变窄不会自动重绘**。
+      //   会议列表按可见窗口增减行数，滚动条一出现/消失，容器宽度就变 ~15px；
+      //   位图还停在旧宽度，于是「画出来的标记」与「命中判定用的几何」相差十几像素 ——
+      //   看着点的是这场，卡片给的是旁边那场（实测 2012-01-25 / 2012-08-01 两场）。
+      //   window.resize 只覆盖外框变化，容器自身的变化只能靠观察。
+      if (typeof ResizeObserver === 'function') {
+        this._ro = new ResizeObserver(() => this.render());
+        this._ro.observe(this.root);
+      }
     }
 
     // ── 数据 ────────────────────────────────────────────────────────────
@@ -279,10 +312,29 @@
 
     // ── 悬停 ────────────────────────────────────────────────────────────
 
+    /** 指针是否仍处在「标记 + 卡片」这个整体里（坐标用视口坐标，与 e.clientX/Y 同系） */
+    _inKeepZone(clientX, clientY) {
+      const h = this.hover;
+      if (!h || !h.event || this._tip.hidden) return false;
+      // 视窗变过就作废：旧的 eventX 已经不代表指针下面那个标记了
+      if (!sameView(h, this)) return false;
+      const cr = this.canvas.getBoundingClientRect();
+      const tr = this._tip.getBoundingClientRect();
+      return inHoverBridge(
+        { x: clientX, y: clientY },
+        {
+          ex: cr.left + (h.eventX == null ? 0 : h.eventX),
+          left: tr.left, right: tr.right, top: tr.top, bottom: tr.bottom,
+        }
+      );
+    }
+
     _onMove(e) {
       // 3.9.7：卡片被固定时，指针在图上划来划去不再改写卡片内容
       if (this._pin) return;
       this._cancelHide();
+      // 3.9.9：卡片开着时，指针在「标记 → 卡片」这段空白上移动不能改写卡片
+      if (this._inKeepZone(e.clientX, e.clientY)) return;
       const rect = this.canvas.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
@@ -302,6 +354,9 @@
         ms: g.msAt(mx),
         event: best ? best.ev : null,
         eventX: best ? best.x : null,
+        // 记录算这一份坐标时的视窗，供 _inKeepZone 判断是否已经过期
+        t1: this.t1,
+        span: this.span,
       };
       if (this.onEventHover && (best ? best.ev.date : null) !== prevDate) {
         this.onEventHover(best ? best.ev : null);
@@ -633,5 +688,7 @@
   }
 
   FedChart.RANGES = RANGES;
-  window.FedChart = FedChart;
+  // 几何判据同时给 tests 用（require 浏览器同一份实现，避免两处写两遍）
+  if (typeof module !== 'undefined' && module.exports) module.exports = { FedChart, inHoverBridge, KEEP_PAD };
+  if (typeof window !== 'undefined') window.FedChart = FedChart;
 })();

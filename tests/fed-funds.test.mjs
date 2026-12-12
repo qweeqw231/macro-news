@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 import {
   BREAK_GAP_DATE, BREAK_DENSITY_DATE, DISCOUNT_ANNUAL, SEP_HORIZONS, DAY,
   parseDdpCsv, parseEffrPayload, buildRates, targetAt,
@@ -616,5 +618,103 @@ test('sep:true 但无明细时显式写「本次点阵图中位数未收录」�
   const dots = new Set((JSON.parse(read('data/fed/dots.json')).periods || []).map((p) => p.date));
   const missing = ev.filter((e) => e.sep && !dots.has(e.date));
   assert.ok(missing.length > 0, '当前数据里应有 sep:true 但无明细的场次，否则该提示没有意义');
+});
+
+// ── 「标记 → 卡片」整段都算整体（3.9.9） ──────────────────────────────────
+// 真机缺陷：卡片能点是指针直接落在卡片上时才成立。指针从标记出发、按 10–20px 步进
+// 移向卡片时，中间那几帧仍落在画布上且离标记 >7px，旧 _onMove 当场把 hover 判成空、
+// 卡片内容被换成纯数值提示，于是链接永远点不到。
+// 这里直接 require 浏览器同一份几何判据（assets/fed-chart.js 的 inHoverBridge），
+// 把「指针经过画布空白区不应关闭卡片」写成可执行断言，而不是静态断言。
+
+test('指针经过画布空白区不应关闭卡片：标记到卡片之间每一步都仍属同一整体', () => {
+  const { inHoverBridge, KEEP_PAD } = require('../assets/fed-chart.js');
+  // 真实几何：标记在 x=200，卡片贴右 14px（left=214，right=404，top=44，bottom=114）
+  const box = { ex: 200, left: 214, right: 404, top: 44, bottom: 114 };
+
+  // 1) 水平 10px 步进：标记 → 空白区 → 卡片左边缘，每一步都不能掉出去
+  const walked = [];
+  for (let x = 200; x <= 300; x += 10) walked.push({ x, y: 50 });
+  assert.deepEqual(walked.filter((p) => !inHoverBridge(p, box)), [],
+    '标记到卡片之间的空白区被判成离开，卡片会在指到链接之前就没了');
+
+  // 2) 斜着走（朝卡片左上角）同样不能掉出去 —— 真实指针几乎不会走直线
+  const diag = [];
+  for (let i = 0; i <= 8; i++) diag.push({ x: 200 + i * 2.5, y: 50 + i * 8 });
+  assert.deepEqual(diag.filter((p) => !inHoverBridge(p, box)), [], '斜向路径掉出了整体');
+
+  // 3) 真正离开整体必须判成离开，否则卡片再也关不掉
+  assert.equal(inHoverBridge({ x: 600, y: 50 }, box), false);
+  assert.equal(inHoverBridge({ x: 100, y: 300 }, box), false);
+  assert.equal(inHoverBridge({ x: 200, y: 300 }, box), true, '标记所在那一列仍算在整体内');
+  assert.ok(KEEP_PAD >= 6, '容差太小会让 10px 步进的指针掉缝里');
+
+  // 4) 卡片贴在标记左侧（右边缘翻转）时，走廊方向要跟着翻
+  const flipped = { ex: 200, left: 20, right: 194, top: 44, bottom: 114 };
+  assert.equal(inHoverBridge({ x: 150, y: 60 }, flipped), true);
+  assert.equal(inHoverBridge({ x: 30, y: 60 }, flipped), true, '已经走到卡片背后仍在整体内');
+
+  // 5) 接线：_onMove 必须先用这个判据短路，再去改写 hover / 重画卡片
+  const js = read('assets/fed-chart.js');
+  const move = js.match(/_onMove\(e\) \{[\s\S]*?\n    \}/)[0];
+  const shortCircuit = move.indexOf('_inKeepZone(e.clientX, e.clientY)');
+  const overwrite = move.indexOf('this.hover = {');
+  assert.ok(shortCircuit > 0, '_onMove 没有接入 _inKeepZone');
+  assert.ok(shortCircuit < overwrite, '必须先判「还在整体里」再改写 hover，否则卡片已经先被换掉了');
+});
+
+// 卡片位置与「标记所在那一列」都是按当前视窗算出来的。视窗一变，同一屏 x 上已经是
+// 另一场会议的标记；如果还拿旧的 eventX 判「仍在整体里」，卡片会一直停在上一次的会议上，
+// 指针怎么移都不更新（实测：把视窗切到相邻一场后，整段 21 场都显示同一个旧日期）。
+// 这条直接调真实实现，用假 DOM 喂几何，不靠读源码字符串。
+test('视窗一动就不算「还在整体里」：否则卡片会停在上一次那场会议上不更新', () => {
+  const { FedChart } = require('../assets/fed-chart.js');
+  const card = { left: 214, right: 404, top: 44, bottom: 114 };
+  const chart = {
+    hover: { eventX: 200, event: { date: '2025-03-19' }, t1: 1800000000000, span: 94608000000 },
+    t1: 1800000000000,
+    span: 94608000000,
+    canvas: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
+    _tip: { hidden: false, getBoundingClientRect: () => card },
+  };
+  const inZone = (x, y) => FedChart.prototype._inKeepZone.call(chart, x, y);
+
+  // 同一视窗：标记列、标记→卡片的空白区都算「还在整体里」（链接才点得到）
+  assert.equal(inZone(205, 50), true);
+  assert.equal(inZone(240, 60), true);
+
+  // 视窗平移后，指针屏幕位置不变 —— 但下面那个标记已经不是这场会议了
+  chart.t1 += 49 * 86400000;
+  assert.equal(inZone(205, 50), false, '视窗变了还判「仍在整体里」，卡片会冻结在上一场');
+  assert.equal(inZone(240, 60), false, '视窗变了，旧卡片围出的走廊也必须作废');
+
+  // 视窗没变但缩放变了，同样作废
+  chart.t1 = 1800000000000;
+  chart.span /= 2;
+  assert.equal(inZone(205, 50), false, '缩放后标记 x 也变了，不能沿用旧坐标');
+
+  // 卡片关着 / 没有命中会议时，一律不算
+  chart.span = 94608000000;
+  chart._tip.hidden = true;
+  assert.equal(inZone(205, 50), false);
+});
+
+test('视窗一变就把悬停坐标判过期：_onMove 必须把 t1/span 记进 hover', () => {
+  const js = read('assets/fed-chart.js');
+  const block = js.match(/this\.hover = \{[\s\S]*?\};/)[0];
+  assert.match(block, /t1: this\.t1/, 'hover 里没有记 t1，就无法判断坐标是不是上一视窗的');
+  assert.match(block, /span: this\.span/, 'hover 里没有记 span');
+});
+
+// 容器宽度变了（会议列表增减行数 → 滚动条出现/消失）时，画布位图必须跟着重绘。
+// 否则「画出来的标记」与「命中判定用的几何」不是同一套像素：看着点的是这场，
+// 卡片是旁边那场（实测 2012-01-25 / 2012-08-01 两场，位图 928px vs 容器 943px）。
+test('容器宽度变化后画布必须重绘（标记位置与命中判定同源）', () => {
+  const js = read('assets/fed-chart.js');
+  assert.match(js, /new ResizeObserver\(\(\) => this\.render\(\)\)/, '没有监听容器尺寸，容器变宽后画布会停在旧尺寸');
+  assert.match(js, /this\._ro\.observe\(this\.root\)/, 'ResizeObserver 没有观察图表根节点');
+  // 画布尺寸只由 render 一处决定：几何与位图必须用同一个 width
+  assert.equal((js.match(/canvas\.width = Math\.round\(w \* dpr\)/g) || []).length, 1);
+  assert.match(js, /const w = Math\.max\(1, this\.root\.clientWidth\)/);
 });
 
