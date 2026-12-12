@@ -26,6 +26,7 @@ on:
     paths:
       - '.github/workflows/collect.yml'
       - 'scripts/push-data.sh'
+      - 'scripts/archive-rollover.mjs'
       - 'src/collect.mjs'
       - 'src/sources.mjs'
       - 'src/em.mjs'
@@ -64,6 +65,14 @@ jobs:
       # 采集器零依赖，无需 npm install
       - name: 采集
         run: node src/collect.mjs --no-kline
+
+      # archive → history 滚动交接：超出保留窗口（ARCHIVE_KEEP_DAYS，默认 90 天）的日子
+      # 先落 history 切片、逐日校验条数与字段，通过后才删归档，再重建两个索引与搜索分片。
+      # 没到期的日子只做一次目录扫描，开销可忽略；门禁挡下的日子保留归档并打印原因。
+      # ⚠ 必须排在推送之前：删档 + data/index.json + history/index.json 要进同一次提交，
+      #   否则会出现「索引里有、文件没了」的中间态。
+      - name: 归档滚动交接（archive → history）
+        run: node scripts/archive-rollover.mjs
 
       - name: 提交并推送（仅在数据有变化时）
         # ⚠ 必须整行加引号：plain scalar 里出现 `: `（MSG_PREFIX="data: ..."）

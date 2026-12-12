@@ -81,6 +81,59 @@ export function packItem(row, summaryChars = 160) {
 }
 
 /**
+ * archive 条目（全字段）→ 切片条目（单字母键）。
+ *
+ * 与 packItem 的差别只有两处，都是交接路径必须的：
+ *   · **不截断摘要**：archive 的 summary 是当天全量里最长的那份，交接后再按 160 字削一遍
+ *     就是二次降级；标题级切片本来就只展示标题，摘要留着是给搜索/复核用的。
+ *   · 不改任何字段值，只压键名 —— 交接要能逐字段比对（channel / url / 摘要）。
+ *
+ * @param {object} it archive 日文件里的一条（id/title/summary/url/channel/source/kind/ts）
+ */
+export function archiveItemToSlice(it) {
+  const o = { i: it.id, t: String(it.title || '').replace(/\s+/g, ' ').trim() };
+  const s = String(it.summary || '').replace(/\s+/g, ' ').trim();
+  if (s) o.s = s;
+  if (it.url) o.u = it.url;
+  if (it.channel) o.c = it.channel;
+  if (it.source) o.o = it.source;
+  if (it.kind === 'official') o.k = 'official';
+  if (Number(it.ts) > 0) o.p = Number(it.ts);
+  return o;
+}
+
+/**
+ * 重叠日合并：history 已有条目**原样保留**，archive 只补 history 里没有的 id。
+ *
+ * 为什么不能「archive 覆盖 history」：重叠区间 archive 常常只是占位
+ *（2026-08-20 archive 2 条 / history 1,195 条），覆盖就是把已补写的归档写薄。
+ * 条数不变量：返回的 items.length ≥ max(history.length, archive.length)。
+ *
+ * @returns {{items:Array, added:number}} added = 从 archive 补进来的条数（0 表示无需写盘）
+ */
+export function mergeDaySlices(histItems = [], archItems = []) {
+  const seen = new Set();
+  const items = [];
+  for (const x of histItems) {
+    const id = x && x.i;
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    items.push(x);
+  }
+  let added = 0;
+  for (const raw of archItems) {
+    const it = archiveItemToSlice(raw || {});
+    if (!it.i || !it.t || seen.has(it.i)) continue;
+    seen.add(it.i);
+    items.push(it);
+    added++;
+  }
+  // 与导出器一致：按发布时间降序（缺 p 的排最后，不参与时间判断）
+  items.sort((a, b) => (Number(b.p) || 0) - (Number(a.p) || 0));
+  return { items, added };
+}
+
+/**
  * 同一天的选取：先去重（同 hash 留优先级最高的一条），再按优先级封顶，最后按时间降序。
  * @param {Array} rows 同一天的全部条目
  * @returns {Array} 选中的原始行（未压缩）
