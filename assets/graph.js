@@ -9,8 +9,9 @@
  *     所以 scripts/asset-version-guard.mjs 不覆盖它 —— 缓存串由下面的 GRAPH_ASSET_V 手工维护，
  *     换 ECharts 版本必须同步改这个常量。
  *
- * 取数路径只有一条（§7.4）：data/graph/index.json → 第一个 enabled 的粒度分组 → 该分组
- * latest 对应的 items 条目 → data/graph/<dir>/<file>。不拼日期、不猜目录；
+ * 取数路径只有一条（§7.4）：data/graph/index.json → 第一个 enabled 的粒度分组 →
+ * 该分组 items 里 file 非空的日期构成「可用新闻日」days → 目标日（latest / URL 子段 /
+ * 日切换控件）对应的条目 → data/graph/<dir>/<file>。不拼日期、不猜目录；
  * pruned / 没有文件的条目一律不发请求（避免 404 噪音）。
  */
 (function () {
@@ -47,6 +48,8 @@
     inited: false,
     index: null,
     group: null,          // 第一个 enabled 的粒度分组（本期恒为 day）
+    days: [],             // 该分组里 file 非空的新闻日（升序）；缺失日不进这里
+    note: '',             // 规范化提示（该日无归档 / 已超出保留窗口）
     doc: null,            // 当前显示的日归档
     day: null,
     layers: { hot: true, trans: true, corr: true },
@@ -112,28 +115,65 @@
     return r.json();
   }
 
-  /** 读索引 → 选第一个 enabled 的粒度分组（本期恒 day） */
+  /** 读索引 → 第一个 enabled 的粒度分组（本期恒 day），并算出可用新闻日 */
   async function loadIndex() {
     const idx = await getJSON(`${DATA_DIR}/index.json`, 'no-cache');
     S.index = idx || null;
     const groups = idx && idx.granularities ? Object.values(idx.granularities) : [];
     S.group = groups.find((g) => g && g.enabled) || null;
-    if (!S.group || !Array.isArray(S.group.items) || !S.group.items.some((e) => e && e.file)) {
-      S.group = S.group || null;
-      return null;
-    }
+    S.days = groupDays();
+    if (!S.group || !S.days.length) return null;
     return S.group;
   }
 
-  const itemOf = (day) => (S.group ? (S.group.items || []).find((e) => e && e.day === day) || null : null);
-  const latestItem = () => (S.group ? (S.group.items || []).find((e) => e && e.file) || null : null);
+  /** 可用新闻日：该分组 items 里 file 非空的日期，升序去重（§7.4）。
+   *  pruned（file: null）与缺失条目只留在索引里，不进这里 —— 前/后按钮因此天然跳过它们。 */
+  function groupDays() {
+    if (!S.group) return [];
+    const out = new Set();
+    for (const e of S.group.items || []) {
+      if (e && e.file && /^\d{4}-\d{2}-\d{2}$/.test(e.day)) out.add(e.day);
+    }
+    return [...out].sort();
+  }
 
-  /** 当前日与「上一新闻日」两个目标（两段式日切换，不做日历） */
-  function dayTargets() {
-    const latest = latestItem();
-    if (!latest) return { latest: null, prev: null, prevDay: null };
-    const prevDay = addDays(latest.day, -1);
-    return { latest, prev: itemOf(prevDay), prevDay };
+  const itemOf = (day) => (S.group ? (S.group.items || []).find((e) => e && e.day === day) || null : null);
+  const latestDay = () => (S.days.length ? S.days[S.days.length - 1] : '');
+
+  /** URL 子段：`#view-graph/<新闻日>`；没有子段返回 '' */
+  function hashDay() {
+    const m = /^#view-graph\/([A-Za-z0-9_-]+)$/.exec(String(location.hash || ''));
+    return m ? m[1] : '';
+  }
+
+  /** 请求的日期 → 实际要显示的日期：不在可用日集合里就规范到最近可用日（§7.4） */
+  function resolveDay(want) {
+    if (!S.days.length) return '';
+    if (want && S.days.indexOf(want) >= 0) return want;
+    const D = window.MacroNewsDay;
+    const near = want && D && D.nearestAvailable ? D.nearestAvailable(S.days, want) : '';
+    return near || latestDay();
+  }
+
+  /** 规范化说明：请求日与实际日不同时给一句人话，其余为空 */
+  function dayNote(want, got) {
+    if (!want || !got || want === got) return '';
+    const it = itemOf(want);
+    if (it && it.status === 'pruned') {
+      const keep = (S.group && S.group.retention) || 180;
+      return `${want} 已超出 ${keep} 天保留窗口，已显示最近的 ${got}`;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(want)) return `链接里的日期无效，已显示最近的 ${got}`;
+    return `${want} 该日无归档，已显示最近的 ${got}`;
+  }
+
+  /** URL 与当前日对齐：push = 用户切日（进历史栈，可前进后退）；replace = 规范化 */
+  function syncHash(mode) {
+    if (!S.day) return;
+    const h = `#view-graph/${S.day}`;
+    if (location.hash === h) return;
+    if (mode === 'push') history.pushState(null, '', h);
+    else history.replaceState(null, '', h);
   }
 
   async function loadDay(day) {
@@ -581,30 +621,49 @@
   }
 
   // ── 渲染：顶部 / 筛选 / 页脚 ───────────────────────────────────────────
+  /** 页标题带当日新闻日（切日后标题必须一起变，§6.3） */
+  function setTitleDay(day) {
+    const h1 = document.querySelector('#view-graph .gp-hd h1');
+    if (h1) h1.textContent = day ? `热点 · 传导图谱 · ${day}` : '热点 · 传导图谱';
+  }
+
   function renderHead() {
     const sub = $('#gpSub');
     const days = $('#gpDays');
+    const note = $('#gpDayNote');
     if (!sub || !days) return;
     const doc = S.doc;
-    if (!S.group || !latestItem()) {
+    if (!S.group || !S.days.length) {
       sub.innerHTML = '<span class="gp-empty-inline">暂无图谱归档</span>';
       days.innerHTML = '';
+      if (note) { note.hidden = true; note.textContent = ''; }
+      setTitleDay('');
       return;
     }
-    const { latest, prev, prevDay } = dayTargets();
-    const btn = (label, item, day, current) => {
-      const usable = !!(item && item.file);
-      const pruned = item && item.status === 'pruned';
-      const title = usable ? `新闻日 ${day}` : (pruned ? '已超出 180 天保留窗口' : '暂无该日归档');
-      return `<button type="button" class="gp-day${current ? ' active' : ''}" data-day="${esc(day)}"${usable ? '' : ' disabled'} title="${esc(title)}">${esc(label)}</button>`;
-    };
-    days.innerHTML = btn('上一新闻日', prev, prevDay, S.day === prevDay) + btn('当前', latest, latest.day, S.day === latest.day);
+    // 日切换读**全部可用新闻日**（§7.4）：缺的日不在 days 里，前/后按钮因此直接跳过
+    const D = window.MacroNewsDay || {};
+    const cur = S.day || latestDay();
+    const prev = D.prevAvailable ? D.prevAvailable(S.days, cur) : '';
+    const next = D.nextAvailable ? D.nextAvailable(S.days, cur) : '';
+    const prevTitle = prev ? `前一新闻日 ${prev}` : '已是最早可用新闻日';
+    const nextTitle = next ? `后一新闻日 ${next}` : '已是最新可用新闻日';
+    days.innerHTML =
+      `<button type="button" class="gp-day" data-day="${esc(prev)}"${prev ? '' : ' disabled'} title="${esc(prevTitle)}">‹ 前一新闻日</button>` +
+      `<input type="date" class="gp-date" id="gpPick" value="${esc(cur)}" min="${esc(S.days[0])}" max="${esc(latestDay())}" step="1" aria-label="选择新闻日">` +
+      `<button type="button" class="gp-day" data-day="${esc(next)}"${next ? '' : ' disabled'} title="${esc(nextTitle)}">后一新闻日 ›</button>`;
+    if (note) {
+      note.hidden = !S.note;
+      note.textContent = S.note || '';
+    }
+    setTitleDay(doc ? doc.day : '');
     if (!doc) {
       sub.textContent = '正在载入图谱归档…';
       return;
     }
     const cov = (doc.meta && doc.meta.coverage) || {};
-    sub.innerHTML = `新闻日 <b>${esc(doc.day)}</b>（08:00 → 次日 08:00）· ${cov.count == null ? '—' : cov.count} 条 · 覆盖 ${pct(cov.pct)}`;
+    // 口径截止 = 新闻日窗口终点（meta.toAt 是 **次日** 08:00；meta.to 只是新闻日标签，不能用）
+    const toDay = (/^(\d{4}-\d{2}-\d{2})T/.exec(String((doc.meta && doc.meta.toAt) || '')) || [])[1] || addDays(doc.day, 1);
+    sub.innerHTML = `新闻日 <b>${esc(doc.day)}</b> · 截至 ${esc(toDay)} 08:00 · ${cov.count == null ? '—' : cov.count} 条 · 覆盖 ${pct(cov.pct)}`;
   }
 
   function renderToggles() {
@@ -739,16 +798,53 @@
     applyHighlight();
   }
 
-  async function switchDay(day) {
-    const it = itemOf(day);
-    if (!it || !it.file) return;      // pruned / 缺失：不发请求
+  /** 用户切日（前/后按钮、日期控件）：可能选到无归档的日期 → 规范到最近可用日 + 提示 */
+  async function navigate(want) {
+    const target = resolveDay(want);
+    if (!target) return;
+    const note = dayNote(want, target);
+    if (target === S.day && S.doc) {
+      S.note = note;
+      renderHead();
+      syncHash('replace');            // 同一天不必再压一条历史
+      return;
+    }
     try {
-      await loadDay(day);
-      renderAll();
+      await loadDay(target);
     } catch (e) {
       const sub = $('#gpSub');
       if (sub) sub.innerHTML = `<span class="gp-empty-inline">该日归档读取失败：${esc(e.message)}</span>`;
+      return;
     }
+    S.note = note;
+    renderAll();
+    syncHash('push');                  // 用户切日进历史栈：后退/前进能逐日回放
+  }
+
+  /** URL → 当前日：首帧、刷新、前进后退都走这里（不重建视图，只换日） */
+  async function applyHash() {
+    if (!S.inited || !S.days.length) return false;
+    const want = hashDay();
+    const target = want ? resolveDay(want) : (S.day || latestDay());
+    if (!target) return false;
+    const note = want ? dayNote(want, target) : '';
+    if (target === S.day && S.doc) {
+      S.note = note;
+      renderHead();
+      syncHash('replace');             // 规范 URL：#view-graph → #view-graph/<日>
+      return false;
+    }
+    try {
+      await loadDay(target);
+    } catch (e) {
+      const sub = $('#gpSub');
+      if (sub) sub.innerHTML = `<span class="gp-empty-inline">图谱归档读取失败：${esc(e.message)}</span>`;
+      return false;
+    }
+    S.note = note;
+    syncHash('replace');               // 深链规范化不污染历史栈
+    renderAll();
+    return true;
   }
 
   function bind() {
@@ -757,13 +853,15 @@
     root.dataset.gpBound = '1';
     root.addEventListener('click', (e) => {
       const dayBtn = e.target.closest('.gp-day');
-      if (dayBtn && !dayBtn.disabled) { switchDay(dayBtn.dataset.day); return; }
+      if (dayBtn && !dayBtn.disabled) { navigate(dayBtn.dataset.day); return; }
       const pick = e.target.closest('.gp-pick');
       if (pick) { select(pick.dataset.pick, pick.dataset.id); return; }
       if (e.target.closest('#gpClose') || e.target.id === 'gpBackdrop') { clearSelection(); }
     });
     root.addEventListener('change', (e) => {
       const t = e.target;
+      // 日期控件：选到无归档的日期也走 navigate —— 规范到最近可用日并给提示，不白屏
+      if (t && t.id === 'gpPick') { navigate(t.value); return; }
       if (t && t.dataset && t.dataset.layer) {
         S.layers[t.dataset.layer] = !!t.checked;
         S.sel = null;
@@ -802,7 +900,7 @@
     window.scrollTo({ top: Math.max(0, window.scrollY + top - hdH - 8), behavior: 'auto' });
   }
 
-  /** app.js 的 showView('graph') 调用：首次进来才初始化与取数 */
+  /** app.js 的 showView('graph') 调用：首次进来才初始化，之后每次进来都按 URL 对齐当前日 */
   async function show() {
     const root = $('#view-graph');
     if (!root) return;
@@ -819,17 +917,10 @@
         if (sub) sub.innerHTML = '<span class="gp-empty-inline">暂无图谱归档</span>';
         return;
       }
-      const latest = latestItem();
-      if (!latest) { renderAll(); alignBelowHeader(); return; }
-      try {
-        await loadDay(latest.day);       // 直接进 #view-graph 一律落到 latest
-      } catch (e) {
-        const sub = $('#gpSub');
-        if (sub) sub.innerHTML = `<span class="gp-empty-inline">图谱归档读取失败：${esc(e.message)}</span>`;
-        return;
-      }
+      if (!S.days.length) { renderAll(); alignBelowHeader(); return; }
     }
-    renderAll();
+    // 首帧按 URL 定日（没有子段就落到 latest 并补回子段）；从别的页签切回来沿用已选日
+    if (!(await applyHash())) renderAll();
     // 只在首次进来时纠正 fragment 滚动；从页签切回来时 app.js 的 alignToView 已经对齐过了
     if (first) {
       alignBelowHeader();
@@ -850,5 +941,5 @@
     if (first) alignBelowHeader();
   }
 
-  window.MacroGraph = { show, restore, getState, select, clearSelection };
+  window.MacroGraph = { show, applyHash, restore, getState, select, clearSelection };
 })();

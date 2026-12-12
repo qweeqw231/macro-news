@@ -4686,6 +4686,10 @@
       }
       // 3.9.5：同一个宏观页内前进/后退 —— 只开合详情，列表保持原样
       if (v === 'macro') syncFedFromHash();
+      // 3.10.1：同一个图谱页内前进/后退 —— 只换日，不重建视图（URL 是唯一真相，§7.4）
+      else if (v === 'graph' && window.MacroGraph && window.MacroGraph.applyHash) {
+        window.MacroGraph.applyHash();
+      }
     });
     // 带着 #view-xxx 打开时直接进对应视图（instant：首帧不要看到平滑滚动）
     // 没有 hash 时退回刷新前保存的视图；hash 优先，避免分享链接被本地状态覆盖。

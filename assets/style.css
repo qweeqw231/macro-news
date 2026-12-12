@@ -1334,6 +1334,18 @@ body.kline-open { overflow: hidden; }
 .gp-day:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .gp-day.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .gp-day:disabled { color: var(--ink-faint); border-color: var(--rule); background: var(--code-bg); cursor: not-allowed; }
+/* 日期选择与两侧按钮同高：三者是同一个「日切换」控件组（§7.4） */
+.gp-date {
+  font-family: var(--sans); font-size: 0.82rem; min-height: 40px; padding: 0 0.45rem;
+  border: 1px solid var(--rule-strong); border-radius: 6px;
+  background: var(--surface); color: var(--ink);
+}
+.gp-date:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* 「该日无归档 / 已超出保留窗口」的说明：正常不给位置（hidden），出现时占一行 */
+.gp-day-note {
+  margin: 0.4rem 0 0; font-family: var(--sans); font-size: 0.8rem; color: var(--ink-soft);
+  border-left: 3px solid var(--accent); padding-left: 0.5rem;
+}
 .gp-sub { margin: 0.35rem 0 0; font-family: var(--sans); font-size: 0.82rem; color: var(--ink-mute); }
 .gp-empty-inline { color: var(--ink-mute); font-family: var(--sans); }
 

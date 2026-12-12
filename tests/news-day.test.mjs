@@ -6,11 +6,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { newsDay, newsToday, newsDayStart, newsDayWindow } from '../src/news-day.mjs';
 import { briefWindow } from '../scripts/briefing/core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
+const MND = require(path.join(ROOT, 'assets', 'news-day.js'));
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const T = (s) => Date.parse(s);
 
@@ -103,4 +106,27 @@ test('2.13.0 候选取数不再使用北京自然日硬边界', () => {
   const w = newsDayWindow('2026-11-09', '2026-11-10', Date.parse('2026-11-10T09:05:00+08:00'));
   assert.equal(w.fromTs, Date.parse('2026-11-09T08:00:00+08:00') / 1000);
   assert.equal(w.toTs, Date.parse('2026-11-10T09:00:00+08:00') / 1000);
+});
+
+// 3.10.1：图谱页日切换用的三个纯函数（设计文档 §7.4）
+test('3.10.1 日导航：前/后取集合内相邻项，缺失日直接跳过，端点返回空串', () => {
+  const days = ['2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08'];   // 05/06 是周末缺口
+  assert.equal(MND.prevAvailable(days, '2026-12-07'), '2026-12-04', '必须跳过周末');
+  assert.equal(MND.nextAvailable(days, '2026-12-04'), '2026-12-07');
+  assert.equal(MND.prevAvailable(days, '2026-12-03'), '', '最早可用日没有前一项');
+  assert.equal(MND.nextAvailable(days, '2026-12-08'), '', '最新可用日没有后一项');
+  // 深链给了一个缺口日：仍按集合内的相邻项算，不会停在空白
+  assert.equal(MND.prevAvailable(days, '2026-12-05'), '2026-12-04');
+  assert.equal(MND.nextAvailable(days, '2026-12-05'), '2026-12-07');
+  assert.equal(MND.prevAvailable([], '2026-12-05'), '');
+});
+
+test('3.10.1 日导航：最近可用日等距取较早，非法输入返回空串', () => {
+  assert.equal(MND.nearestAvailable(['2026-12-04', '2026-12-07'], '2026-12-05'), '2026-12-04');
+  assert.equal(MND.nearestAvailable(['2026-12-04', '2026-12-06'], '2026-12-05'), '2026-12-04', '等距取较早');
+  assert.equal(MND.nearestAvailable(['2026-12-04', '2026-12-07'], '2026-12-06'), '2026-12-07');
+  assert.equal(MND.nearestAvailable(['2026-12-04', '2026-12-07'], '2019-01-01'), '2026-12-04', '早于窗口 → 最早可用');
+  assert.equal(MND.nearestAvailable(['2026-12-04', '2026-12-07'], '2030-01-01'), '2026-12-07', '晚于窗口 → 最新可用');
+  assert.equal(MND.nearestAvailable(['2026-12-04'], 'abc'), '');
+  assert.equal(MND.nearestAvailable([], '2026-12-05'), '');
 });

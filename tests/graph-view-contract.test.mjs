@@ -9,11 +9,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import { checkDocs, collectNumbers } from '../scripts/doc-numbers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const exists = (p) => fs.existsSync(path.join(ROOT, p));
 
@@ -111,6 +113,53 @@ test('graph.js 里没有周/月/年的分支实现，也没有置灰的粒度 ta
   assert.match(src, /if \(!it \|\| !it\.file\) return false;/);
 });
 
+test('日导航读全部可用新闻日：前后跳走纯函数、日期控件带 min/max、旧两段式按钮消失', () => {
+  const src = read('assets/graph.js');
+  // 可用日 = items 里 file 非空的日期，升序去重（pruned / 缺失不进集合）
+  assert.match(src, /if \(e && e\.file && \/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(e\.day\)\) out\.add\(e\.day\)/);
+  assert.match(src, /return \[\.\.\.out\]\.sort\(\)/);
+  // 前/后/最近三个纯函数由 news-day.js 提供，页面不自己写日期比较
+  assert.match(src, /D\.prevAvailable\(S\.days, cur\)/);
+  assert.match(src, /D\.nextAvailable\(S\.days, cur\)/);
+  assert.match(src, /D\.nearestAvailable\(S\.days, want\)/);
+  // 直接选日期：原生 date 控件，范围锁在可用日两端
+  assert.match(src, /<input type="date" class="gp-date" id="gpPick" value="\$\{esc\(cur\)\}" min="\$\{esc\(S\.days\[0\]\)\}" max="\$\{esc\(latestDay\(\)\)\}"/);
+  assert.match(src, /if \(t && t\.id === 'gpPick'\) \{ navigate\(t\.value\); return; \}/);
+  // 旧的两段式日切换必须彻底消失
+  assert.ok(!src.includes('上一新闻日'), '旧的「上一新闻日」按钮必须消失');
+  assert.ok(!/gp-day[^`]*>\s*当前\s*</.test(src), '旧的「当前」按钮必须消失');
+});
+
+test('深链 #view-graph/<新闻日>：解析、前进后退、三种规范化提示、app.js 接线', () => {
+  const src = read('assets/graph.js');
+  // URL 子段解析
+  assert.match(src, /#view-graph\\\/\(\[A-Za-z0-9_-\]\+\)/, '必须能从 hash 里取出日期子段');
+  // 用户切日进历史栈（可前进后退），规范化用 replace（不污染历史）
+  assert.match(src, /if \(mode === 'push'\) history\.pushState\(null, '', h\);/);
+  assert.match(src, /else history\.replaceState\(null, '', h\);/);
+  // 三类规范化说明：缺口日 / 已裁剪 / 非法日期
+  assert.match(src, /该日无归档，已显示最近的 \$\{got\}/);
+  assert.match(src, /已超出 \$\{keep\} 天保留窗口，已显示最近的 \$\{got\}/);
+  assert.match(src, /链接里的日期无效，已显示最近的 \$\{got\}/);
+  // 对外暴露 applyHash，供 app.js 的 hashchange 前进/后退调用
+  assert.match(read('assets/app.js'), /v === 'graph' && window\.MacroGraph && window\.MacroGraph\.applyHash/);
+  assert.match(src, /window\.MacroGraph = \{ show, applyHash,/);
+  // 提示节点在 HTML 里
+  assert.match(read('index.html'), /<p class="gp-day-note" id="gpDayNote" role="status" hidden><\/p>/);
+  // home-route 的 parseRouteHash 本来就允许日期子段（不需要改白名单）
+  const R = require(path.join(ROOT, 'assets', 'home-route.js'));
+  assert.deepEqual(R.parseRouteHash('#view-graph/2026-12-10'), { view: 'graph', sub: '2026-12-10' });
+  assert.equal(R.parseHash('#view-graph/2026-12-10'), 'graph');
+});
+
+test('切日后标题与口径行一起变：h1 带新闻日、副标题给「截至 <次日> 08:00」', () => {
+  const src = read('assets/graph.js');
+  assert.match(src, /h1\.textContent = day \? `热点 · 传导图谱 · \$\{day\}` : '热点 · 传导图谱'/);
+  assert.match(src, /新闻日 <b>\$\{esc\(doc\.day\)\}<\/b> · 截至 \$\{esc\(toDay\)\} 08:00 · \$\{cov\.count == null \? '—' : cov\.count\} 条 · 覆盖 \$\{pct\(cov\.pct\)\}/);
+  // 截止日期取窗口终点 meta.toAt（次日 08:00），不能用 meta.to（只是新闻日标签）
+  assert.match(src, /const toDay = \(\/\^\(\\d\{4\}-\\d\{2\}-\\d\{2\}\)T\/\.exec\(String\(\(doc\.meta && doc\.meta\.toAt\) \|\| ''\)\) \|\| \[\]\)\[1\] \|\| addDays\(doc\.day, 1\);/);
+});
+
 test('页脚归档信息：归档时间 / 口径 / 新闻日 / 覆盖 / 免责 五段齐全，补写与旧口径有文案', () => {
   const src = read('assets/graph.js');
   assert.match(src, /本日图谱归档于 \$\{fmtArchivedAt\(doc\.archivedAt\)\}\$\{doc\.backfill \? '（补写）' : ''\}/);
@@ -130,7 +179,7 @@ test('层筛选三开关 + 降级置灰文案 + 手机阈值 600', () => {
   assert.match(src, /本日无此层/);
   assert.match(src, /const MOBILE_W = 600/);
   assert.match(src, /layout: S\.mobile \? 'circular' : 'force'/);
-  assert.match(src, /已超出 180 天保留窗口/, 'pruned 日要给出 hover 文案');
+  assert.match(src, /已超出 \$\{keep\} 天保留窗口/, 'pruned 日要给出明确文案');
   assert.match(src, /暂无图谱归档/, '索引无可用日时的空态文案');
 });
 
