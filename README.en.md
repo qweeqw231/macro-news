@@ -19,13 +19,14 @@ Automated collection and archive of global macro news: **rates · FX · policy �
 
 ## 1. What it is
 
-The site has <!--doc:views-->6<!--/doc:views--> tabs (top on desktop/tablet, bottom on phones):
+The site has <!--doc:views-->7<!--/doc:views--> tabs (top on desktop/tablet, bottom on phones):
 
 | Tab | Content |
 |---|---|
 | Headlines | Search + channel filters + latest news (default view) |
 | Markets | Quote cards for <!--doc:quoteInstruments-->79<!--/doc:quoteInstruments--> instruments, searchable by name / code / English abbreviation; click a card to open the K-line drawer |
 | Macro | <!--doc:macroCards-->6<!--/doc:macroCards--> macro cards: long-history curves for <!--doc:macroIndicators-->5<!--/doc:macroIndicators--> macro indicators (large files load only when opened), plus a **fed funds** card (three-segment history since 1954: annual discount rate → weekly effective rate → daily EFFR, with the target range, an FOMC event layer and SEP dot plots) |
+| Graph | Hot-topic transmission graph: heat and rank changes for 13 themes, 3 representative events per theme, daily moves for 16 instruments, verdicts for 10 transmission hypotheses (match / diverge / neutral) and 14 correlation pairs; archived per news day in `data/graph/day/` (write-once), only the last 180 news days are kept |
 | Archive | Lists item counts by day; click a day to see everything for that day |
 | Sources | Status / item count / elapsed time / errors for the <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
 
@@ -35,9 +36,9 @@ The collection summary (last collection time / new items / quote items / total i
 
 | Width | Navigation | Layout |
 |---|---|---|
-| ≤640px (phone) | Only the logo stays at the top; **<!--doc:views-->6<!--/doc:views--> tabs fixed at the bottom** | Quote cards in 2 columns; K-line/reader bottom drawer; periods and moving averages each in a horizontally scrolling row |
-| 641–900px (tablet) | <!--doc:views-->6<!--/doc:views--> tabs at the top | Quote cards in 3–4 columns |
-| >900px (desktop) | <!--doc:views-->6<!--/doc:views--> tabs at the top | Quote cards in 4–5 columns |
+| ≤640px (phone) | Only the logo stays at the top; **<!--doc:views-->7<!--/doc:views--> tabs fixed at the bottom** | Quote cards in 2 columns; K-line/reader bottom drawer; periods and moving averages each in a horizontally scrolling row |
+| 641–900px (tablet) | <!--doc:views-->7<!--/doc:views--> tabs at the top | Quote cards in 3–4 columns |
+| >900px (desktop) | <!--doc:views-->7<!--/doc:views--> tabs at the top | Quote cards in 4–5 columns |
 
 - Verified on real pages at five widths — **320 / 390 / 430 / 768 / 1024** — with no horizontal overflow.
 - Notched screens / bottom gesture bars: `viewport-fit=cover` + `env(safe-area-inset-top/bottom)`.

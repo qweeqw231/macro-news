@@ -1304,3 +1304,149 @@ body.kline-open { overflow: hidden; }
   .hm-rep { grid-template-columns: 3.2em minmax(0, 1fr); }
   .hm-rep-d { grid-column: 2; text-align: left; }
 }
+
+/* ============================================================
+   热点-传导图谱（3.10.0）
+   ------------------------------------------------------------
+   唯一比 .page（980px）宽的视图：左 270 + 右 318 的三段布局下，
+   中间只剩 300 多像素，68 个节点根本铺不开。所以这里把 #view-graph
+   放宽到 1320px（不越过视口），用负 margin 向两侧对称溢出，
+   不用 transform —— transform 会让手机底部抽屉的 position:fixed 失效。
+   ============================================================ */
+#view-graph {
+  /* 100% 指的是 .page 的内容宽（980 − padding），永远撑不破 932px；
+     所以宽度取「视口减两侧留白」与「父内容宽」的较大者，再封顶 1320px：
+     窄屏等于父宽（不溢出），宽屏向两侧对称溢出。 */
+  --gp-w: min(1320px, max(100%, calc(100vw - 3rem)));
+  width: var(--gp-w);
+  margin-left: calc((100% - var(--gp-w)) / 2);
+}
+
+.gp-hd { border-bottom: 2px solid var(--rule-strong); padding-bottom: 0.4rem; margin-bottom: 1rem; }
+.gp-hd-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem 1rem; flex-wrap: wrap; }
+.gp-hd h1 { font-size: 1.5rem; margin: 0; font-weight: 700; }
+.gp-days { display: inline-flex; gap: 0.35rem; flex-wrap: wrap; }
+.gp-day {
+  font-family: var(--sans); font-size: 0.82rem; min-height: 40px; padding: 0 0.8rem;
+  border: 1px solid var(--rule-strong); border-radius: 6px;
+  background: var(--surface); color: var(--ink-soft); cursor: pointer;
+}
+.gp-day:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.gp-day.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.gp-day:disabled { color: var(--ink-faint); border-color: var(--rule); background: var(--code-bg); cursor: not-allowed; }
+.gp-sub { margin: 0.35rem 0 0; font-family: var(--sans); font-size: 0.82rem; color: var(--ink-mute); }
+.gp-empty-inline { color: var(--ink-mute); font-family: var(--sans); }
+
+.gp-body { display: grid; grid-template-columns: 270px minmax(0, 1fr) 318px; gap: 1rem; align-items: start; }
+.gp-side, .gp-detail { display: grid; gap: 0.8rem; min-width: 0; }
+.gp-main { min-width: 0; }
+
+.gp-canvas {
+  width: 100%; height: 560px; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 8px;
+}
+/* 图上的拖动/双指缩放由 ECharts 处理；不关掉 touch-action 的话手指一动整页就跟着滚 */
+.gp-canvas canvas { display: block; touch-action: none; }
+.gp-empty {
+  display: flex; align-items: center; justify-content: center; height: 100%;
+  padding: 1rem; text-align: center;
+  font-family: var(--sans); font-size: 0.9rem; color: var(--ink-mute);
+}
+.gp-hint { margin: 0.4rem 0 0; font-family: var(--sans); font-size: 0.74rem; color: var(--ink-faint); }
+
+.gp-filters, .gp-legend, .gp-note, .gp-card, .gp-sel {
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 0.7rem 0.8rem;
+}
+.gp-filters summary { font-family: var(--sans); font-size: 0.86rem; font-weight: 600; cursor: pointer; min-height: 28px; }
+.gp-toggles { display: grid; gap: 0.2rem; margin-top: 0.4rem; }
+.gp-toggle {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 0.45rem;
+  min-height: 40px; font-family: var(--sans); font-size: 0.84rem; cursor: pointer;
+}
+.gp-toggle em { grid-column: 2; font-style: normal; font-size: 0.72rem; color: var(--ink-faint); }
+.gp-toggle input { width: 18px; height: 18px; margin: 0; }
+.gp-toggle.is-off { color: var(--ink-faint); cursor: not-allowed; }
+
+.gp-legend h3, .gp-note h3, .gp-card h3, .gp-sel h3 {
+  font-family: var(--sans); font-size: 0.8rem; font-weight: 600; color: var(--ink-soft);
+  margin: 0.6rem 0 0.3rem;
+}
+.gp-legend h3:first-child, .gp-note h3:first-child, .gp-card h3:first-child, .gp-sel h3:first-child { margin-top: 0; }
+.gp-legend-themes { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.1rem 0.35rem; }
+.gp-legend-keys { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; font-family: var(--sans); font-size: 0.76rem; color: var(--ink-mute); }
+.gp-legend-keys li { display: flex; align-items: center; gap: 0.4rem; }
+.gp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 0.3rem; flex: 0 0 auto; }
+.gp-dot-ev { background: #9a9a9a; opacity: 0.45; margin: 0; }
+.gp-dia { display: inline-block; width: 9px; height: 9px; transform: rotate(45deg); margin: 0 0.2rem 0 0.1rem; flex: 0 0 auto; }
+.gp-line { display: inline-block; width: 18px; height: 2px; flex: 0 0 auto; }
+.gp-line-dash { background: repeating-linear-gradient(90deg, #6b6b6b 0 4px, transparent 4px 7px); }
+.gp-note ul { margin: 0; padding-left: 1.05rem; font-family: var(--sans); font-size: 0.76rem; line-height: 1.65; color: var(--ink-mute); }
+.gp-note b { color: var(--ink-soft); }
+
+.gp-card h2, .gp-sel h2 { font-family: var(--sans); font-size: 1rem; margin: 0 0 0.4rem; }
+.gp-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.2rem 0.7rem; margin: 0 0 0.4rem; font-family: var(--sans); font-size: 0.8rem; }
+.gp-kv dt { color: var(--ink-mute); }
+.gp-kv dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.gp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.15rem; }
+.gp-pick {
+  display: flex; align-items: center; gap: 0.4rem; width: 100%; min-height: 40px;
+  padding: 0.2rem 0.4rem; border: 0; border-radius: 6px; background: transparent;
+  font-family: var(--sans); font-size: 0.82rem; color: var(--ink); text-align: left; cursor: pointer;
+}
+.gp-pick:hover { background: var(--code-bg); }
+.gp-pick-n { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.gp-pick-v { flex: 0 0 auto; color: var(--ink-mute); font-variant-numeric: tabular-nums; }
+.gp-badge {
+  display: inline-block; margin: 0.1rem 0.2rem 0 0; padding: 0 0.35rem;
+  border: 1px solid var(--rule-strong); border-radius: 4px;
+  font-family: var(--sans); font-size: 0.68rem; color: var(--ink-mute);
+}
+.gp-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; font-family: var(--sans); font-size: 0.76rem; }
+.gp-bars li { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 2.4em; align-items: center; gap: 0.4rem; }
+.gp-bar-n { color: var(--ink-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-bar { height: 6px; background: var(--code-bg); border-radius: 3px; overflow: hidden; }
+.gp-bar i { display: block; height: 100%; }
+.gp-bar-v { text-align: right; color: var(--ink-mute); font-variant-numeric: tabular-nums; }
+.gp-events { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; font-size: 0.82rem; }
+.gp-events a { color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }
+.gp-events a:hover { text-decoration: underline; }
+.gp-ev-meta { display: block; font-family: var(--sans); font-size: 0.7rem; color: var(--ink-faint); }
+.gp-ev-title { margin: 0 0 0.4rem; font-size: 0.9rem; }
+.gp-note-line { display: block; padding: 0 0.4rem 0.2rem; font-family: var(--sans); font-size: 0.72rem; color: var(--ink-faint); }
+.gp-close { display: none; }
+
+.gp-foot {
+  margin-top: 1rem; padding-top: 0.6rem; border-top: 1px solid var(--rule);
+  font-family: var(--sans); font-size: 0.76rem; color: var(--ink-mute);
+}
+.gp-foot p { margin: 0; }
+.gp-foot-extra { margin-top: 0.25rem !important; color: var(--ink-faint); }
+.gp-backdrop { position: fixed; inset: 0; z-index: 150; background: rgba(26, 26, 26, 0.35); }
+
+/* 窄于 1100px：中间列不足 450px，改为单列 —— 图在上，筛选与详情在下 */
+@media (max-width: 1099px) {
+  .gp-body { grid-template-columns: minmax(0, 1fr); }
+  .gp-main { order: 1; }
+  .gp-side { order: 2; }
+  .gp-detail { order: 3; }
+  .gp-canvas { height: 480px; }
+}
+
+/* 手机（< 600px，与 graph.js 的 MOBILE_W 同一个阈值）：圆形布局 + 详情走底部抽屉 */
+@media (max-width: 599px) {
+  .gp-hd h1 { font-size: 1.25rem; }
+  .gp-canvas { height: 360px; }
+  .gp-sel {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 160;
+    max-height: 62vh; overflow-y: auto; overscroll-behavior: contain;
+    border-radius: 12px 12px 0 0; box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.12);
+    padding: 1.6rem 0.8rem calc(0.8rem + env(safe-area-inset-bottom));
+    transform: translateY(105%); transition: transform 0.2s ease;
+  }
+  .gp-sel.is-open { transform: none; }
+  .gp-close {
+    display: block; position: absolute; top: 0.3rem; right: 0.4rem;
+    width: 40px; height: 40px; border: 0; background: transparent;
+    font-size: 1.4rem; line-height: 1; color: var(--ink-mute); cursor: pointer;
+  }
+}

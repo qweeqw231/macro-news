@@ -29,7 +29,7 @@
 {"@context":"https://schema.org","@type":"WebSite","name":"宏观资讯台","alternateName":"Macro News","url":"https://qweeqw231.github.io/macro-news/","description":"全球宏观资讯自动采集与归档：利率、汇率、政策、大宗与 A股/港美股行情。","inLanguage":"zh-CN"}
 </script>
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=20261113c" />
-<link rel="stylesheet" href="assets/style.css?v=20261212h" />
+<link rel="stylesheet" href="assets/style.css?v=20261212j" />
 </head>
 <body>
 
@@ -54,6 +54,7 @@
         <a class="tab active" href="#view-feed" data-view="feed">要闻流</a>
         <a class="tab" href="#view-market" data-view="market">行情</a>
         <a class="tab" href="#view-macro" data-view="macro">宏观</a>
+        <a class="tab" href="#view-graph" data-view="graph">图谱</a>
         <a class="tab" href="#view-archive" data-view="archive">归档</a>
         <a class="tab" href="#view-sources" data-view="sources">来源</a>
       </nav>
@@ -262,6 +263,52 @@
     </section>
   </section>
 
+  <!-- ============ 热点-传导图谱（3.10.0） ============ -->
+  <!-- 数据是「按新闻日归档的不可变 JSON」（data/graph/day/<新闻日>.json，write-once）：
+       渲染只有 assets/graph.js 这一份前端，数值口径全部写在归档里，前端不现算，
+       所以同一天重算得到同一个东西、归档后不会被后续重算覆盖。
+       ECharts 不进首屏：index.html 不写它的 <script>，首次进本视图时由 graph.js 注入。 -->
+  <section class="view" id="view-graph" hidden>
+    <div class="gp">
+      <header class="gp-hd">
+        <div class="gp-hd-top">
+          <h1>热点 · 传导图谱</h1>
+          <div class="gp-days" id="gpDays" role="group" aria-label="新闻日切换"></div>
+        </div>
+        <p class="gp-sub" id="gpSub"><span class="skeleton">图谱载入中…</span></p>
+      </header>
+      <div class="gp-body">
+        <aside class="gp-side">
+          <details class="gp-filters" id="gpFilters" open>
+            <summary>层筛选</summary>
+            <div class="gp-toggles" id="gpToggles"></div>
+          </details>
+          <section class="gp-legend" id="gpLegend" aria-label="图例"></section>
+          <section class="gp-note" aria-label="口径说明">
+            <h3>口径</h3>
+            <ul>
+              <li><b>新闻日</b>：北京 08:00 → 次日 08:00，与归档、早报同一把日期键。</li>
+              <li><b>热度</b>：该主题词表在「标题 + 摘要」里的命中条数；一条新闻命中多个主题时各计 1。</li>
+              <li><b>涨跌</b>：日线收盘价比（≤ 新闻日的最后一根，休市顺延）；没有日线的标的写「—」。</li>
+              <li><b>传导</b>：当日涨跌方向与假设一致 = 对上，相反 = 背离，0 或缺数据 = 中性。</li>
+              <li><b>相关</b>：两标的日收益（收盘对数收益）在最近 20 / 60 / 250 个重叠交易日上的 Pearson 系数。</li>
+            </ul>
+          </section>
+        </aside>
+        <div class="gp-main">
+          <div class="gp-canvas" id="gpCanvas" role="img" aria-label="热点与传导关系图"><div class="skeleton">图谱载入中…</div></div>
+          <p class="gp-hint" id="gpHint">拖动平移 · 滚轮缩放 · 点节点或连线看详情</p>
+        </div>
+        <aside class="gp-detail" id="gpDetail">
+          <section class="gp-card" id="gpCard"></section>
+          <section class="gp-sel" id="gpSel" aria-live="polite"></section>
+        </aside>
+      </div>
+      <div class="gp-backdrop" id="gpBackdrop" hidden></div>
+      <footer class="gp-foot" id="gpFoot"></footer>
+    </div>
+  </section>
+
   <!-- ============ 归档（3.0.0：时间轴缩放 年 → 月 → 周 → 日） ============ -->
   <section class="view" id="view-archive" hidden>
     <!-- 时间尺：年份选择 + 面包屑 + 最近入口。层级同时写进 hash（#archive/2026/11 等），
@@ -327,6 +374,7 @@
     <a class="mnav-item active" href="#view-feed" data-view="feed">要闻</a>
     <a class="mnav-item" href="#view-market" data-view="market">行情</a>
     <a class="mnav-item" href="#view-macro" data-view="macro">宏观</a>
+    <a class="mnav-item" href="#view-graph" data-view="graph">图谱</a>
     <a class="mnav-item" href="#view-archive" data-view="archive">归档</a>
     <a class="mnav-item" href="#view-sources" data-view="sources">来源</a>
   </nav>
@@ -338,7 +386,7 @@
               这里只负责「读存储 → 调 decide() → 应用结果」，不再自己写一份判定规则；
               首页同理在这里解开 hidden，所以首访者不会看到要闻流的骨架屏先闪一下。
        这段内联脚本在视图区块之后、业务脚本之前执行，早于首帧绘制。 -->
-  <script src="assets/home-route.js?v=20261212e"></script>
+  <script src="assets/home-route.js?v=20261212f"></script>
   <script>
     (function () {
       var R = window.MacroHomeRoute;
@@ -490,8 +538,9 @@
 <script src="assets/kline.js?v=20261120c"></script>
 <script src="assets/macro.js?v=20261122a"></script>
 <script src="assets/macro-chart.js?v=20261123b"></script>
-<script src="assets/fed-chart.js?v=20261212h"></script>
-<script src="assets/search-history.js?v=20261212h"></script>
-<script src="assets/app.js?v=20261212h"></script>
+<script src="assets/fed-chart.js?v=20261212j"></script>
+<script src="assets/search-history.js?v=20261212j"></script>
+<script src="assets/graph.js?v=20261212b"></script>
+<script src="assets/app.js?v=20261212j"></script>
 </body>
 </html>

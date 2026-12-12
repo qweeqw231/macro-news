@@ -1,0 +1,854 @@
+/* assets/graph.js
+ * 3.10.0：热点-传导图谱视图（#view-graph）。
+ *
+ * 职责边界（设计文档 §0.2 / §6）：
+ *   · 渲染只有这一份前端 —— 每天的差异全在 data/graph/day/<新闻日>.json 里；
+ *   · 数值口径不在这里算（热度、涨跌、相关性、verdict 都是归档里写好的字段），
+ *     这里只做「取数 → 画图 → 展示归档信息」；
+ *   · ECharts 按需注入：index.html 不写 <script>，首次进本视图才由这里插进 <head>，
+ *     所以 scripts/asset-version-guard.mjs 不覆盖它 —— 缓存串由下面的 GRAPH_ASSET_V 手工维护，
+ *     换 ECharts 版本必须同步改这个常量。
+ *
+ * 取数路径只有一条（§7.4）：data/graph/index.json → 第一个 enabled 的粒度分组 → 该分组
+ * latest 对应的 items 条目 → data/graph/<dir>/<file>。不拼日期、不猜目录；
+ * pruned / 没有文件的条目一律不发请求（避免 404 噪音）。
+ */
+(function () {
+  'use strict';
+
+  /** assets/echarts.min.js 的缓存串（不进 index.html，见文件头） */
+  const GRAPH_ASSET_V = '20261212a';
+  /** 前端期望的口径版本；归档的 calcVersion 与它不同就在页脚明示「旧口径」 */
+  const GRAPH_CALC_VERSION = 'g1.0.0';
+  const DATA_DIR = 'data/graph';
+  /** 宽度 < 600：单列 + 圆形布局 + 关掉常显标签 + 详情走底部抽屉（§6.2 / §6.3） */
+  const MOBILE_W = 600;
+
+  // 配色：主题按 key 固定（§3「前端筛选与配色依赖 key」）；红涨绿跌沿用站内 --up / --down
+  const THEME_COLORS = {
+    ai: '#2c5e8e', fx: '#3f7d8c', cewc: '#8b5a2b', tariff: '#7d5a8c', ashare: '#a8552b',
+    geo: '#5c6470', consume: '#b0852b', oil: '#4a6b3a', bank: '#2f6f9f', gold: '#a67c00',
+    fiscal: '#6b5b95', fed: '#8e4a5a', pboc: '#2a7f7f',
+  };
+  const COLOR_UP = '#b3261e';
+  const COLOR_DOWN = '#1a6b3c';
+  const COLOR_FLAT = '#9a9a9a';
+  const VERDICT_COLORS = { '对上': '#2c5e8e', '背离': '#8b5a2b', '中性': '#9a9a9a' };
+  const LAYERS = [
+    { id: 'hot', label: '热点层', hint: '主题 + 事件' },
+    { id: 'trans', label: '传导层', hint: '传导假设边' },
+    { id: 'corr', label: '互作用层', hint: '相关边' },
+  ];
+  /** 被降级的层在筛选里置灰并标「本日无此层」。events 降级不置灰热点层 ——
+   *  §2.5 要求「主题层与标的层照常渲染」，只是没有事件节点；instruments 降级同理（无对应开关）。 */
+  const LAYER_OF_DEGRADED = { transmissions: 'trans', correlations: 'corr' };
+
+  const S = {
+    inited: false,
+    index: null,
+    group: null,          // 第一个 enabled 的粒度分组（本期恒为 day）
+    doc: null,            // 当前显示的日归档
+    day: null,
+    layers: { hot: true, trans: true, corr: true },
+    sel: null,            // { type: 'node' | 'edge', id }
+    chart: null,
+    echartsFailed: false,
+    mobile: false,
+    nodeIndex: new Map(), // 节点 id → dataIndex
+    linkIndex: new Map(), // 边 id → dataIndex
+  };
+
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (m) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const num = (v, d = 2) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '—');
+  const signed = (v, d = 2) => (typeof v === 'number' && Number.isFinite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(d)}` : '—');
+  const pct = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(2)}%` : '—');
+  const themeColor = (key) => THEME_COLORS[key] || '#6b6b6b';
+  const chgColor = (chg) => (typeof chg !== 'number' || chg === 0 ? COLOR_FLAT : chg > 0 ? COLOR_UP : COLOR_DOWN);
+  const addDays = (day, n) => (window.MacroNewsDay ? window.MacroNewsDay.addDays(day, n) : day);
+
+  /** 归档时间 → 「2026-12-12 09:10」（北京时间；归档里就是 +08:00 的 ISO） */
+  function fmtArchivedAt(iso) {
+    const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(String(iso || ''));
+    return m ? `${m[1]} ${m[2]}` : '—';
+  }
+  const fmtTime = (iso) => {
+    const m = /T(\d{2}:\d{2})/.exec(String(iso || ''));
+    return m ? m[1] : '';
+  };
+
+  // ── 状态（存 uiState.graph，同标签刷新恢复；不写进 URL）──────────────────
+  function restore(state) {
+    if (!state || typeof state !== 'object' || !state.layers) return;
+    for (const l of LAYERS) {
+      if (typeof state.layers[l.id] === 'boolean') S.layers[l.id] = state.layers[l.id];
+    }
+  }
+  function getState() {
+    return { layers: { hot: S.layers.hot, trans: S.layers.trans, corr: S.layers.corr } };
+  }
+
+  // ── ECharts 按需注入 ───────────────────────────────────────────────────
+  let echartsPromise = null;
+  function loadECharts() {
+    if (window.echarts) return Promise.resolve(window.echarts);
+    if (echartsPromise) return echartsPromise;
+    echartsPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = `assets/echarts.min.js?v=${GRAPH_ASSET_V}`;
+      s.async = true;
+      s.onload = () => (window.echarts ? resolve(window.echarts) : reject(new Error('echarts 未挂到 window')));
+      s.onerror = () => { s.remove(); reject(new Error('图表库加载失败')); };
+      document.head.appendChild(s);
+    });
+    return echartsPromise;
+  }
+
+  // ── 取数 ───────────────────────────────────────────────────────────────
+  async function getJSON(url, cache) {
+    const r = await fetch(url, { cache: cache || 'default' });
+    if (!r.ok) throw new Error(`${url} HTTP ${r.status}`);
+    return r.json();
+  }
+
+  /** 读索引 → 选第一个 enabled 的粒度分组（本期恒 day） */
+  async function loadIndex() {
+    const idx = await getJSON(`${DATA_DIR}/index.json`, 'no-cache');
+    S.index = idx || null;
+    const groups = idx && idx.granularities ? Object.values(idx.granularities) : [];
+    S.group = groups.find((g) => g && g.enabled) || null;
+    if (!S.group || !Array.isArray(S.group.items) || !S.group.items.some((e) => e && e.file)) {
+      S.group = S.group || null;
+      return null;
+    }
+    return S.group;
+  }
+
+  const itemOf = (day) => (S.group ? (S.group.items || []).find((e) => e && e.day === day) || null : null);
+  const latestItem = () => (S.group ? (S.group.items || []).find((e) => e && e.file) || null : null);
+
+  /** 当前日与「上一新闻日」两个目标（两段式日切换，不做日历） */
+  function dayTargets() {
+    const latest = latestItem();
+    if (!latest) return { latest: null, prev: null, prevDay: null };
+    const prevDay = addDays(latest.day, -1);
+    return { latest, prev: itemOf(prevDay), prevDay };
+  }
+
+  async function loadDay(day) {
+    const it = itemOf(day);
+    if (!it || !it.file) return false;      // pruned / 缺失：前端不发请求
+    const doc = await getJSON(`${DATA_DIR}/${S.group.dir}/${it.file}`, 'default');
+    S.doc = doc;
+    S.day = day;
+    S.sel = null;
+    return true;
+  }
+
+  // ── 图数据 ─────────────────────────────────────────────────────────────
+  function degradedSet() {
+    const d = (S.doc && S.doc.meta && S.doc.meta.degraded) || [];
+    return new Set(d);
+  }
+  function layerAvailable(id) {
+    const deg = degradedSet();
+    for (const k of deg) {
+      if (LAYER_OF_DEGRADED[k] === id) return false;
+    }
+    // 没有数据也算「本日无此层」（例如相关边全部样本不足）
+    if (!S.doc) return false;
+    if (id === 'hot') return (S.doc.themes || []).length > 0;
+    if (id === 'trans') return (S.doc.transmissions || []).length > 0;
+    if (id === 'corr') return (S.doc.correlations || []).length > 0;
+    return true;
+  }
+
+  function buildGraph() {
+    const doc = S.doc;
+    const nodes = [];
+    const links = [];
+    S.nodeIndex = new Map();
+    S.linkIndex = new Map();
+    if (!doc) return { nodes, links };
+    const deg = degradedSet();
+    const hasInstruments = !deg.has('instruments');
+    const showHot = S.layers.hot && layerAvailable('hot');
+    const showTrans = S.layers.trans && layerAvailable('trans');
+    const showCorr = S.layers.corr && layerAvailable('corr');
+    // 主题节点在「热点层」或「传导层」开启时显示 —— 传导边的源就是主题，
+    // 关掉热点层后若连主题一起去掉，传导边会全部悬空。
+    const showThemes = showHot || showTrans;
+    const maxHeat = Math.max(1, ...(doc.themes || []).map((t) => t.heat || 0));
+
+    if (showThemes) {
+      for (const t of doc.themes || []) {
+        nodes.push({
+          id: t.id,
+          name: t.short || t.name,
+          fullName: t.name,
+          kind: 'theme',
+          key: t.key,
+          symbol: 'circle',
+          symbolSize: 20 + 34 * Math.sqrt((t.heat || 0) / maxHeat),
+          itemStyle: { color: themeColor(t.key), borderColor: '#fff', borderWidth: 1.5 },
+          label: { show: !S.mobile, position: 'right', formatter: t.short || t.name, fontSize: 12, color: '#1a1a1a' },
+          raw: t,
+        });
+      }
+    }
+    if (showHot) {
+      for (const e of doc.events || []) {
+        const th = (doc.themes || []).find((t) => t.key === e.theme);
+        if (!th || !showThemes) continue;
+        nodes.push({
+          id: e.id,
+          name: e.title,
+          fullName: e.title,
+          kind: 'event',
+          key: e.theme,
+          symbol: 'circle',
+          symbolSize: 9,
+          itemStyle: { color: themeColor(e.theme), opacity: 0.45 },
+          label: { show: false },
+          emphasis: { label: { show: true, formatter: e.title.slice(0, 14) + (e.title.length > 14 ? '…' : ''), fontSize: 11 } },
+          raw: e,
+        });
+        links.push({
+          id: `te-${e.id}`,
+          source: th.id,
+          target: e.id,
+          kind: 'themeEvent',
+          lineStyle: { color: '#c9c4b7', width: 1, opacity: 0.8, curveness: 0.1 },
+          label: { show: false, formatter: '' },
+          raw: e,
+        });
+      }
+    }
+    if (hasInstruments) {
+      for (const n of doc.instruments || []) {
+        nodes.push({
+          id: n.id,
+          name: n.short || n.name,
+          fullName: n.name,
+          kind: 'instrument',
+          key: n.key,
+          symbol: 'diamond',
+          symbolSize: 16,
+          itemStyle: { color: chgColor(n.chg), borderColor: '#fff', borderWidth: 1 },
+          label: { show: !S.mobile, position: 'bottom', formatter: n.short || n.name, fontSize: 11, color: '#3a3a3a' },
+          raw: n,
+        });
+      }
+    }
+    const present = new Set(nodes.map((n) => n.id));
+    if (showTrans) {
+      for (const t of doc.transmissions || []) {
+        if (!present.has(t.source) || !present.has(t.target)) continue;
+        links.push({
+          id: t.id,
+          source: t.source,
+          target: t.target,
+          kind: 'transmission',
+          lineStyle: { color: VERDICT_COLORS[t.verdict] || COLOR_FLAT, width: 2, opacity: 0.85, curveness: 0.14 },
+          // 边标签默认不常显（10 条假设 + 14 条相关边全铺开会把图压成字海），悬停/选中时再出
+          label: { show: false, formatter: t.label, fontSize: 10, color: '#6b6b6b' },
+          raw: t,
+        });
+      }
+    }
+    if (showCorr) {
+      for (const c of doc.correlations || []) {
+        if (!present.has(c.source) || !present.has(c.target)) continue;
+        const strength = Math.min(1, Math.abs(typeof c.rhoShort === 'number' ? c.rhoShort : 0));
+        links.push({
+          id: c.id,
+          source: c.source,
+          target: c.target,
+          kind: 'correlation',
+          lineStyle: { color: '#6b6b6b', width: 1 + strength * 1.5, type: 'dashed', opacity: 0.35 + strength * 0.5, curveness: 0.22 },
+          label: { show: false, formatter: `${instShort(c.a)} × ${instShort(c.b)}`, fontSize: 10, color: '#6b6b6b' },
+          raw: c,
+        });
+      }
+    }
+    nodes.forEach((n, i) => S.nodeIndex.set(n.id, i));
+    links.forEach((l, i) => S.linkIndex.set(l.id, i));
+    return { nodes, links };
+  }
+
+  // ── tooltip / 详情用的文字 ──────────────────────────────────────────────
+  const themeById = (id) => (S.doc.themes || []).find((t) => t.id === id) || null;
+  const instById = (id) => (S.doc.instruments || []).find((n) => n.id === id) || null;
+  const themeName = (key) => {
+    const t = (S.doc.themes || []).find((x) => x.key === key);
+    return t ? t.name : key;
+  };
+  const instName = (key) => {
+    const n = (S.doc.instruments || []).find((x) => x.key === key);
+    return n ? n.name : key;
+  };
+  const instShort = (key) => {
+    const n = (S.doc.instruments || []).find((x) => x.key === key);
+    return n ? (n.short || n.name) : key;
+  };
+  /** 名次相对前一日的变化（详情面板与 tooltip 共用；没有可比前一日就直说） */
+  function rankDelta(t) {
+    if (t.rankPrev == null) return '（无前一日可比）';
+    const d = t.rankPrev - t.rank;
+    if (d === 0) return '（与前一日持平）';
+    return `（较前一日 ${d > 0 ? '↑' : '↓'}${Math.abs(d)}）`;
+  }
+  const rankText = (t) => `名次 ${t.rank}${rankDelta(t)}`;
+  const statusBadges = (t) => (t.status || []).map((s) => `<span class="gp-badge">${esc(s)}</span>`).join('');
+
+  function tooltipHTML(p) {
+    const d = p.data || {};
+    if (p.dataType === 'node') {
+      if (d.kind === 'theme') {
+        const t = d.raw;
+        return `<b>${esc(t.name)}</b><br>热度 ${t.heat} 条 · 占比 ${pct(t.share)}<br>${esc(rankText(t))}`;
+      }
+      if (d.kind === 'event') {
+        const e = d.raw;
+        return `<b>${esc(e.title)}</b><br>${esc(themeName(e.theme))} · ${esc(e.source)}${e.time ? ` · ${fmtTime(e.time)}` : ''}`;
+      }
+      const n = d.raw;
+      return `<b>${esc(n.name)}</b><br>${n.chg == null ? '当日无日线数据' : `当日 ${signed(n.chg)}%`}${n.barDay ? `（${esc(n.barDay)}）` : ''}`;
+    }
+    if (p.dataType === 'edge') {
+      if (d.kind === 'transmission') {
+        const t = d.raw;
+        return `<b>${esc(t.label)}</b><br>${esc(themeName(t.theme))} → ${esc(instName(t.instrument))} · ${esc(t.verdict)}`;
+      }
+      if (d.kind === 'correlation') {
+        const c = d.raw;
+        return `<b>${esc(instName(c.a))} × ${esc(instName(c.b))}</b><br>20日 ${signed(c.rhoShort)} · 60日 ${signed(c.rhoMid)} · 250日 ${signed(c.rhoLong)}`;
+      }
+      const e = d.raw;
+      return `<b>事件</b><br>${esc(e.title.slice(0, 40))}`;
+    }
+    return '';
+  }
+
+  // ── 渲染：图 ───────────────────────────────────────────────────────────
+  function renderChart() {
+    const box = $('#gpCanvas');
+    if (!box) return;
+    const drop = () => {
+      if (S.chart) { S.chart.dispose(); S.chart = null; }
+    };
+    if (S.echartsFailed) {
+      drop();
+      box.innerHTML = '<div class="gp-empty">图表库加载失败，请刷新</div>';
+      return;
+    }
+    if (!window.echarts) return;      // 还在加载：onload 之后会再调一次
+    if (!S.doc) {
+      drop();
+      box.innerHTML = '<div class="gp-empty">暂无图谱归档</div>';
+      return;
+    }
+    const { nodes, links } = buildGraph();
+    if (!nodes.length) {
+      drop();
+      box.innerHTML = '<div class="gp-empty">本日归档没有可画的节点</div>';
+      return;
+    }
+    if (!S.chart) {
+      box.innerHTML = '';
+      S.chart = window.echarts.init(box, null, { renderer: 'canvas' });
+      S.chart.on('click', (p) => {
+        const d = p.data || {};
+        if (p.dataType === 'node' && d.id) select('node', d.id);
+        else if (p.dataType === 'edge' && d.id) select('edge', d.id);
+      });
+    }
+    S.chart.setOption({
+      animation: true,
+      tooltip: {
+        trigger: 'item',
+        confine: true,
+        backgroundColor: '#fff',
+        borderColor: '#e5e2da',
+        textStyle: { color: '#1a1a1a', fontSize: 12 },
+        formatter: tooltipHTML,
+      },
+      series: [{
+        type: 'graph',
+        layout: S.mobile ? 'circular' : 'force',
+        roam: true,
+        draggable: true,
+        data: nodes,
+        links,
+        edgeSymbol: ['none', 'arrow'],
+        edgeSymbolSize: [0, 7],
+        // 力导向参数按「68 节点 / 63 边要塞进 600×560 的画布」调过：
+        // repulsion 太大会把节点甩出画布（实测 260 时最左节点在 x = -198），
+        // gravity 拉回中心、edgeLength 收紧，节点才都落在可见区里。
+        force: { repulsion: 110, edgeLength: [36, 96], gravity: 0.22, friction: 0.2, layoutAnimation: true },
+        circular: { rotateLabel: false },
+        emphasis: { focus: 'adjacency', lineStyle: { width: 3.5 }, label: { show: true } },
+        labelLayout: { hideOverlap: true },
+        lineStyle: { color: '#c9c4b7' },
+        selectedMode: false,
+      }],
+    }, true);
+    applyHighlight();
+  }
+
+  /** 选中项在图上高亮（相邻节点/边由 emphasis.focus = 'adjacency' 联动） */
+  function applyHighlight() {
+    if (!S.chart) return;
+    S.chart.dispatchAction({ type: 'downplay', seriesIndex: 0 });
+    if (!S.sel) return;
+    const isNode = S.sel.type === 'node';
+    const idx = isNode ? S.nodeIndex.get(S.sel.id) : S.linkIndex.get(S.sel.id);
+    if (idx == null) return;
+    // graph 系列有两类数据（节点 / 边），必须带 dataType，否则边的 dataIndex 会被当成节点
+    S.chart.dispatchAction({ type: 'highlight', seriesIndex: 0, dataType: isNode ? 'node' : 'edge', dataIndex: idx });
+  }
+
+  // ── 渲染：右侧 ─────────────────────────────────────────────────────────
+  function renderCard() {
+    const box = $('#gpCard');
+    if (!box) return;
+    const doc = S.doc;
+    if (!doc) { box.innerHTML = ''; return; }
+    const cov = (doc.meta && doc.meta.coverage) || {};
+    const tally = { '对上': 0, '背离': 0, '中性': 0 };
+    for (const t of doc.transmissions || []) tally[t.verdict] = (tally[t.verdict] || 0) + 1;
+    const top = (doc.themes || []).slice(0, 3);
+    const movers = (doc.instruments || [])
+      .filter((n) => typeof n.chg === 'number')
+      .sort((a, b) => Math.abs(b.chg) - Math.abs(a.chg))
+      .slice(0, 5);
+    const deg = degradedSet();
+    box.innerHTML = `
+      <h2>当日卡片</h2>
+      <dl class="gp-kv">
+        <dt>新闻日</dt><dd>${esc(doc.day)}</dd>
+        <dt>覆盖</dt><dd>${cov.count == null ? '—' : cov.count} 条 · ${cov.hours == null ? '—' : cov.hours}/24 小时（${pct(cov.pct)}）</dd>
+        <dt>节点</dt><dd>${(doc.themes || []).length} 主题 · ${(doc.events || []).length} 事件 · ${(doc.instruments || []).length} 标的</dd>
+        <dt>传导</dt><dd>${deg.has('transmissions') ? '本日无此层' : `对上 ${tally['对上']} · 背离 ${tally['背离']} · 中性 ${tally['中性']}`}</dd>
+      </dl>
+      ${top.length ? `<h3>热度前三</h3><ul class="gp-list">${top.map((t) => `
+        <li><button type="button" class="gp-pick" data-pick="node" data-id="${esc(t.id)}">
+          <span class="gp-dot" style="background:${themeColor(t.key)}"></span>
+          <span class="gp-pick-n">${esc(t.name)}</span>
+          <span class="gp-pick-v">${t.heat} 条 · ${pct(t.share)}</span>
+        </button>${statusBadges(t)}</li>`).join('')}</ul>` : ''}
+      ${movers.length ? `<h3>标的涨跌（绝对值前五）</h3><ul class="gp-list">${movers.map((n) => `
+        <li><button type="button" class="gp-pick" data-pick="node" data-id="${esc(n.id)}">
+          <span class="gp-pick-n">${esc(n.name)}</span>
+          <span class="gp-pick-v" style="color:${chgColor(n.chg)}">${signed(n.chg)}%</span>
+        </button></li>`).join('')}</ul>` : ''}
+    `;
+  }
+
+  function renderSelection() {
+    const box = $('#gpSel');
+    if (!box) return;
+    const doc = S.doc;
+    if (!doc) { box.innerHTML = ''; return; }
+    let html = '<button type="button" class="gp-close" id="gpClose" aria-label="关闭详情">×</button>';
+    if (!S.sel) {
+      html += '<h2>详情</h2><p class="gp-hint">点图上的节点或连线看详情；也可以点上方卡片里的条目。</p>';
+      // 图表库加载失败时，这里就是唯一的入口：把节点列出来，保证「层筛选与详情仍可用」
+      if (S.echartsFailed) {
+        html += '<h3>主题</h3><ul class="gp-list">' + (doc.themes || []).map((t) => `
+          <li><button type="button" class="gp-pick" data-pick="node" data-id="${esc(t.id)}">
+            <span class="gp-dot" style="background:${themeColor(t.key)}"></span>
+            <span class="gp-pick-n">${esc(t.name)}</span><span class="gp-pick-v">${t.heat} 条</span>
+          </button></li>`).join('') + '</ul>';
+        html += '<h3>标的</h3><ul class="gp-list">' + (doc.instruments || []).map((n) => `
+          <li><button type="button" class="gp-pick" data-pick="node" data-id="${esc(n.id)}">
+            <span class="gp-pick-n">${esc(n.name)}</span>
+            <span class="gp-pick-v" style="color:${chgColor(n.chg)}">${n.chg == null ? '—' : `${signed(n.chg)}%`}</span>
+          </button></li>`).join('') + '</ul>';
+      }
+      box.innerHTML = html;
+      syncDrawer();
+      return;
+    }
+    if (S.sel.type === 'node') {
+      const t = themeById(S.sel.id);
+      const n = instById(S.sel.id);
+      const ev = (doc.events || []).find((e) => e.id === S.sel.id);
+      if (t) html += themeDetail(t);
+      else if (n) html += instrumentDetail(n);
+      else if (ev) html += eventDetail(ev);
+      else html += '<h2>详情</h2><p class="gp-hint">该节点不在当前筛选的层里。</p>';
+    } else {
+      const tr = (doc.transmissions || []).find((x) => x.id === S.sel.id);
+      const co = (doc.correlations || []).find((x) => x.id === S.sel.id);
+      if (tr) html += transmissionDetail(tr);
+      else if (co) html += correlationDetail(co);
+      else html += '<h2>详情</h2><p class="gp-hint">该连线不在当前筛选的层里。</p>';
+    }
+    box.innerHTML = html;
+    syncDrawer();
+  }
+
+  function themeDetail(t) {
+    const srcs = Object.entries(t.sources || {}).sort((a, b) => b[1] - a[1]);
+    const evs = (S.doc.events || []).filter((e) => e.theme === t.key);
+    return `
+      <h2><span class="gp-dot" style="background:${themeColor(t.key)}"></span>${esc(t.name)}</h2>
+      ${statusBadges(t)}
+      <dl class="gp-kv">
+        <dt>热度</dt><dd>${t.heat} 条</dd>
+        <dt>占比</dt><dd>${pct(t.share)}${t.deltaPp == null ? '' : `（较前一日 ${signed(t.deltaPp)} 个百分点）`}</dd>
+        <dt>涨跌</dt><dd>${t.deltaPct == null ? '—（无前一日可比）' : `${signed(t.deltaPct)}%`}</dd>
+        <dt>名次</dt><dd>${t.rank}${esc(rankDelta(t))}</dd>
+        <dt>一家之言</dt><dd>最大来源占 ${pct(t.topSourceShare)}</dd>
+      </dl>
+      <h3>来源分布</h3>
+      <ul class="gp-bars">${srcs.map(([name, cnt]) => `
+        <li><span class="gp-bar-n">${esc(name)}</span>
+          <span class="gp-bar"><i style="width:${Math.round((cnt / t.heat) * 100)}%;background:${themeColor(t.key)}"></i></span>
+          <span class="gp-bar-v">${cnt}</span></li>`).join('')}</ul>
+      <h3>关联事件（${evs.length}）</h3>
+      <ul class="gp-events">${evs.map((e) => `
+        <li><a href="${esc(e.url || '#')}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>
+          <span class="gp-ev-meta">${esc(e.source)}${e.time ? ` · ${fmtTime(e.time)}` : ''} · 命中 ${e.hits} 词</span></li>`).join('')}
+        ${evs.length ? '' : '<li class="gp-hint">本日无事件（该层已降级或未取到）</li>'}</ul>
+    `;
+  }
+
+  function instrumentDetail(n) {
+    const trs = (S.doc.transmissions || []).filter((t) => t.instrument === n.key);
+    const cos = (S.doc.correlations || []).filter((c) => c.a === n.key || c.b === n.key);
+    return `
+      <h2>${esc(n.name)}</h2>
+      <dl class="gp-kv">
+        <dt>当日涨跌</dt><dd style="color:${chgColor(n.chg)}">${n.chg == null ? '—（无日线数据）' : `${signed(n.chg)}%`}</dd>
+        <dt>日线</dt><dd>${n.barDay ? esc(n.barDay) : '—'}${n.close == null ? '' : ` · 收 ${n.close}`}${n.prevClose == null ? '' : ` / 前 ${n.prevClose}`}</dd>
+      </dl>
+      <h3>关联传导（${trs.length}）</h3>
+      <ul class="gp-list">${trs.map((t) => `
+        <li><button type="button" class="gp-pick" data-pick="edge" data-id="${esc(t.id)}">
+          <span class="gp-pick-n">${esc(t.label)}</span>
+          <span class="gp-pick-v" style="color:${VERDICT_COLORS[t.verdict] || COLOR_FLAT}">${esc(t.verdict)}</span>
+        </button></li>`).join('') || '<li class="gp-hint">无</li>'}</ul>
+      <h3>相关边（${cos.length}）</h3>
+      <ul class="gp-list">${cos.map((c) => `
+        <li><button type="button" class="gp-pick" data-pick="edge" data-id="${esc(c.id)}">
+          <span class="gp-pick-n">${esc(instName(c.a))} × ${esc(instName(c.b))}</span>
+          <span class="gp-pick-v">20日 ${signed(c.rhoShort)}</span>
+        </button><span class="gp-note-line">${esc(c.note)}</span></li>`).join('') || '<li class="gp-hint">无（样本不足）</li>'}</ul>
+    `;
+  }
+
+  function eventDetail(e) {
+    return `
+      <h2>事件</h2>
+      <p class="gp-ev-title">${esc(e.title)}</p>
+      <dl class="gp-kv">
+        <dt>主题</dt><dd>${esc(themeName(e.theme))}</dd>
+        <dt>来源</dt><dd>${esc(e.source)}${e.time ? ` · ${esc(e.time)}` : ''}</dd>
+        <dt>权重</dt><dd>${e.weight}（命中 ${e.hits} 词）</dd>
+      </dl>
+      ${e.url ? `<p><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></p>` : ''}
+    `;
+  }
+
+  function transmissionDetail(t) {
+    return `
+      <h2>${esc(t.label)}</h2>
+      <dl class="gp-kv">
+        <dt>结论</dt><dd style="color:${VERDICT_COLORS[t.verdict] || COLOR_FLAT}">${esc(t.verdict)}</dd>
+        <dt>假设</dt><dd>${t.expect === 1 ? '同向（+1）' : '反向（-1）'}</dd>
+        <dt>源主题</dt><dd>${esc(themeName(t.theme))} · 热度 ${t.sourceHeat} 条</dd>
+        <dt>目标标的</dt><dd>${esc(instName(t.instrument))} · ${t.targetChg == null ? '无日线数据' : `${signed(t.targetChg)}%`}${t.barDay ? `（${esc(t.barDay)}）` : ''}</dd>
+      </dl>
+      <p class="gp-hint">「对上」= 当日涨跌方向与假设一致；「背离」= 相反；涨跌为 0 或缺数据 = 「中性」。</p>
+    `;
+  }
+
+  function correlationDetail(c) {
+    return `
+      <h2>${esc(instName(c.a))} × ${esc(instName(c.b))}</h2>
+      <dl class="gp-kv">
+        <dt>20 日</dt><dd>${signed(c.rhoShort)}</dd>
+        <dt>60 日</dt><dd>${signed(c.rhoMid)}</dd>
+        <dt>250 日</dt><dd>${signed(c.rhoLong)}</dd>
+        <dt>重叠交易日</dt><dd>${c.overlap}</dd>
+      </dl>
+      <p class="gp-note-line">${esc(c.note)}</p>
+      <p class="gp-hint">日收益取收盘价对数收益；窗口样本不足时写「—」，重叠点少于 20 的整对不出边。</p>
+    `;
+  }
+
+  // ── 渲染：顶部 / 筛选 / 页脚 ───────────────────────────────────────────
+  function renderHead() {
+    const sub = $('#gpSub');
+    const days = $('#gpDays');
+    if (!sub || !days) return;
+    const doc = S.doc;
+    if (!S.group || !latestItem()) {
+      sub.innerHTML = '<span class="gp-empty-inline">暂无图谱归档</span>';
+      days.innerHTML = '';
+      return;
+    }
+    const { latest, prev, prevDay } = dayTargets();
+    const btn = (label, item, day, current) => {
+      const usable = !!(item && item.file);
+      const pruned = item && item.status === 'pruned';
+      const title = usable ? `新闻日 ${day}` : (pruned ? '已超出 180 天保留窗口' : '暂无该日归档');
+      return `<button type="button" class="gp-day${current ? ' active' : ''}" data-day="${esc(day)}"${usable ? '' : ' disabled'} title="${esc(title)}">${esc(label)}</button>`;
+    };
+    days.innerHTML = btn('上一新闻日', prev, prevDay, S.day === prevDay) + btn('当前', latest, latest.day, S.day === latest.day);
+    if (!doc) {
+      sub.textContent = '正在载入图谱归档…';
+      return;
+    }
+    const cov = (doc.meta && doc.meta.coverage) || {};
+    sub.innerHTML = `新闻日 <b>${esc(doc.day)}</b>（08:00 → 次日 08:00）· ${cov.count == null ? '—' : cov.count} 条 · 覆盖 ${pct(cov.pct)}`;
+  }
+
+  function renderToggles() {
+    const box = $('#gpToggles');
+    if (!box) return;
+    box.innerHTML = LAYERS.map((l) => {
+      const ok = S.doc ? layerAvailable(l.id) : true;
+      const on = S.layers[l.id] && ok;
+      return `<label class="gp-toggle${ok ? '' : ' is-off'}" title="${ok ? esc(l.hint) : '本日无此层'}">
+        <input type="checkbox" data-layer="${l.id}"${on ? ' checked' : ''}${ok ? '' : ' disabled'}>
+        <span>${esc(l.label)}</span>
+        <em>${ok ? esc(l.hint) : '本日无此层'}</em>
+      </label>`;
+    }).join('');
+  }
+
+  function renderLegend() {
+    const box = $('#gpLegend');
+    if (!box) return;
+    const themes = (S.doc && S.doc.themes) || [];
+    box.innerHTML = `
+      <h3>图例</h3>
+      <ul class="gp-legend-themes">${themes.map((t) => `
+        <li><button type="button" class="gp-pick" data-pick="node" data-id="${esc(t.id)}">
+          <span class="gp-dot" style="background:${themeColor(t.key)}"></span><span class="gp-pick-n">${esc(t.short || t.name)}</span>
+        </button></li>`).join('')}</ul>
+      <ul class="gp-legend-keys">
+        <li><span class="gp-dot gp-dot-ev"></span>事件（挂在主题上）</li>
+        <li><span class="gp-dia" style="background:${COLOR_UP}"></span>标的上涨</li>
+        <li><span class="gp-dia" style="background:${COLOR_DOWN}"></span>标的下跌</li>
+        <li><span class="gp-dia" style="background:${COLOR_FLAT}"></span>标的持平 / 无日线</li>
+        <li><span class="gp-line" style="background:${VERDICT_COLORS['对上']}"></span>传导：对上</li>
+        <li><span class="gp-line" style="background:${VERDICT_COLORS['背离']}"></span>传导：背离</li>
+        <li><span class="gp-line" style="background:${VERDICT_COLORS['中性']}"></span>传导：中性</li>
+        <li><span class="gp-line gp-line-dash"></span>相关边（越粗越强）</li>
+      </ul>
+      <p class="gp-hint">主题节点在「热点层」或「传导层」开启时显示；标的节点常驻。</p>
+    `;
+  }
+
+  const TRIM_TEXT = {
+    events: (v) => `事件 ${v} 条/主题`,
+    sources: (v) => `来源 Top ${v}`,
+    notes: (v) => `相关边结论截断 ${v} 字`,
+    status: (v) => `状态只留 ${v} 个`,
+  };
+
+  /** 页脚：归档信息三段缺一不可（§6.4），裁剪/降级/保留窗口按需追加 */
+  function renderFoot() {
+    const box = $('#gpFoot');
+    if (!box) return;
+    const doc = S.doc;
+    if (!doc) { box.innerHTML = ''; return; }
+    const meta = doc.meta || {};
+    const cov = meta.coverage || {};
+    const calc = doc.calcVersion || '—';
+    const old = calc !== GRAPH_CALC_VERSION ? `（旧口径，按 ${esc(calc)} 归档）` : '';
+    const parts = [
+      `本日图谱归档于 ${fmtArchivedAt(doc.archivedAt)}${doc.backfill ? '（补写）' : ''}`,
+      `口径 ${esc(calc)}${old}`,
+      `新闻日 ${esc(meta.from || doc.day)} 08:00→08:00`,
+      `覆盖 ${pct(cov.pct)}`,
+      esc(meta.disclaimer || '图谱为新闻与行情的派生视图，不构成投资建议'),
+    ];
+    const lines = [`<p class="gp-foot-main">${parts.join(' · ')}</p>`];
+    if (doc.recheckedAt) {
+      lines.push(`<p class="gp-foot-extra">本日于 ${fmtArchivedAt(doc.recheckedAt)} 重算：${esc(doc.recheckReason || '')}</p>`);
+    }
+    if ((meta.degraded || []).length) {
+      lines.push(`<p class="gp-foot-extra">本日归档已降级：${meta.degraded.map(esc).join(' / ')}</p>`);
+    }
+    if ((meta.trimmed || []).length) {
+      const text = meta.trimmed.map((t) => {
+        const [k, v] = String(t).split(':');
+        return TRIM_TEXT[k] ? TRIM_TEXT[k](v) : t;
+      }).join('、');
+      lines.push(`<p class="gp-foot-extra">本日归档已裁剪：${esc(text)}</p>`);
+    }
+    const retention = S.group && S.group.retention;
+    if (retention) {
+      lines.push(`<p class="gp-foot-extra">图谱保留最近 ${retention} 个新闻日，更早日期请到「归档」看要闻流</p>`);
+    }
+    box.innerHTML = lines.join('');
+  }
+
+  function renderAll() {
+    const mobile = window.innerWidth < MOBILE_W;
+    // 手机上筛选默认折叠（图在上、筛选在下，§6.3）。只在首次渲染与跨过 600px 阈值时改，
+    // 否则会和用户手动开合打架。
+    if (mobile !== S.mobile || !S.filtersInit) {
+      S.filtersInit = true;
+      const f = $('#gpFilters');
+      if (f) f.open = !mobile;
+    }
+    S.mobile = mobile;
+    // 手势提示按指针类型切换（与 K 线画布同一做法）：触屏上不存在「滚轮」
+    const hint = $('#gpHint');
+    if (hint) {
+      const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      hint.textContent = coarse
+        ? '单指拖动平移 · 双指缩放 · 点节点或连线看详情（在图外滑动可滚动页面）'
+        : '拖动平移 · 滚轮缩放 · 点节点或连线看详情';
+    }
+    renderHead();
+    renderToggles();
+    renderLegend();
+    renderCard();
+    renderSelection();
+    renderFoot();
+    renderChart();
+  }
+
+  // ── 交互 ───────────────────────────────────────────────────────────────
+  function syncDrawer() {
+    const box = $('#gpSel');
+    const bd = $('#gpBackdrop');
+    if (!box) return;
+    const open = S.mobile && !!S.sel;
+    box.classList.toggle('is-open', open);
+    if (bd) bd.hidden = !open;
+  }
+
+  function select(type, id) {
+    S.sel = { type, id };
+    renderSelection();
+    applyHighlight();
+  }
+
+  function clearSelection() {
+    S.sel = null;
+    renderSelection();
+    applyHighlight();
+  }
+
+  async function switchDay(day) {
+    const it = itemOf(day);
+    if (!it || !it.file) return;      // pruned / 缺失：不发请求
+    try {
+      await loadDay(day);
+      renderAll();
+    } catch (e) {
+      const sub = $('#gpSub');
+      if (sub) sub.innerHTML = `<span class="gp-empty-inline">该日归档读取失败：${esc(e.message)}</span>`;
+    }
+  }
+
+  function bind() {
+    const root = $('#view-graph');
+    if (!root || root.dataset.gpBound === '1') return;
+    root.dataset.gpBound = '1';
+    root.addEventListener('click', (e) => {
+      const dayBtn = e.target.closest('.gp-day');
+      if (dayBtn && !dayBtn.disabled) { switchDay(dayBtn.dataset.day); return; }
+      const pick = e.target.closest('.gp-pick');
+      if (pick) { select(pick.dataset.pick, pick.dataset.id); return; }
+      if (e.target.closest('#gpClose') || e.target.id === 'gpBackdrop') { clearSelection(); }
+    });
+    root.addEventListener('change', (e) => {
+      const t = e.target;
+      if (t && t.dataset && t.dataset.layer) {
+        S.layers[t.dataset.layer] = !!t.checked;
+        S.sel = null;
+        renderAll();
+      }
+    });
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      if (!S.inited || !$('#view-graph') || $('#view-graph').hidden) return;
+      const mobile = window.innerWidth < MOBILE_W;
+      if (mobile !== S.mobile) {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => { renderAll(); }, 120);   // 跨过 600px 才重排（布局要换）
+        return;
+      }
+      if (S.chart) S.chart.resize();
+      syncDrawer();
+    });
+  }
+
+  // ── 入口 ───────────────────────────────────────────────────────────────
+  /**
+   * 深链（#view-graph）进来时，浏览器会按 fragment 把整个区块顶到视口最上沿，
+   * 标题正好被 sticky 顶栏盖住 —— app.js 的 alignToView 是在 DOMContentLoaded 里做的，
+   * 抢不过 load 时的 fragment 滚动。这里在首帧渲染后把区块对齐到顶栏下方（只在上方被遮住时动）。
+   */
+  function alignBelowHeader() {
+    const root = $('#view-graph');
+    const hd = document.querySelector('.hd');
+    if (!root || !hd) return;
+    const hdH = hd.getBoundingClientRect().height;
+    const top = root.getBoundingClientRect().top;
+    // 只在「区块起点正好落在顶栏那一带」时纠正（fragment 滚动的结果）。
+    // 用户自己往下滚过去（top 远小于 0）时不抢方向盘。
+    if (top >= hdH - 1 || top < -40) return;
+    window.scrollTo({ top: Math.max(0, window.scrollY + top - hdH - 8), behavior: 'auto' });
+  }
+
+  /** app.js 的 showView('graph') 调用：首次进来才初始化与取数 */
+  async function show() {
+    const root = $('#view-graph');
+    if (!root) return;
+    bind();
+    S.mobile = window.innerWidth < MOBILE_W;
+    const first = !S.inited;
+    if (first) {
+      S.inited = true;
+      renderHead();
+      try {
+        await loadIndex();
+      } catch (e) {
+        const sub = $('#gpSub');
+        if (sub) sub.innerHTML = '<span class="gp-empty-inline">暂无图谱归档</span>';
+        return;
+      }
+      const latest = latestItem();
+      if (!latest) { renderAll(); alignBelowHeader(); return; }
+      try {
+        await loadDay(latest.day);       // 直接进 #view-graph 一律落到 latest
+      } catch (e) {
+        const sub = $('#gpSub');
+        if (sub) sub.innerHTML = `<span class="gp-empty-inline">图谱归档读取失败：${esc(e.message)}</span>`;
+        return;
+      }
+    }
+    renderAll();
+    // 只在首次进来时纠正 fragment 滚动；从页签切回来时 app.js 的 alignToView 已经对齐过了
+    if (first) {
+      alignBelowHeader();
+      setTimeout(alignBelowHeader, 400);   // fragment 滚动可能晚于首帧，再确认一次（带护栏，不抢用户的滚动）
+    }
+    // 图表库按需注入：失败时视图内提示，筛选与右侧详情照常可用
+    try {
+      await loadECharts();
+    } catch (e) {
+      S.echartsFailed = true;
+      renderSelection();
+      renderChart();
+      if (first) alignBelowHeader();
+      return;
+    }
+    renderChart();
+    if (S.chart) S.chart.resize();
+    if (first) alignBelowHeader();
+  }
+
+  window.MacroGraph = { show, restore, getState, select, clearSelection };
+})();

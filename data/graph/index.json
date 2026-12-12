@@ -1,0 +1,67 @@
+{
+  "schema": "macro-news/graph-index@1",
+  "generatedAt": "2026-12-12T20:14:47+08:00",
+  "dayDefinition": "新闻日 = 北京 08:00 → 次日 08:00（src/news-day.mjs）",
+  "calcVersion": "g1.0.0",
+  "calcVersions": {
+    "g1.0.0": 3
+  },
+  "granularities": {
+    "day": {
+      "enabled": true,
+      "dir": "day",
+      "retention": 180,
+      "latest": "2026-12-11",
+      "items": [
+        {
+          "day": "2026-12-11",
+          "status": "ok",
+          "file": "2026-12-11.json",
+          "bytes": 25548,
+          "archivedAt": "2026-12-12T20:14:47+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-12-10",
+          "status": "ok",
+          "file": "2026-12-10.json",
+          "bytes": 25681,
+          "archivedAt": "2026-12-12T20:14:47+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
+        {
+          "day": "2026-12-09",
+          "status": "ok",
+          "file": "2026-12-09.json",
+          "bytes": 25500,
+          "archivedAt": "2026-12-12T20:14:47+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        }
+      ]
+    },
+    "week": {
+      "enabled": false,
+      "dir": "week",
+      "retention": null,
+      "latest": null,
+      "items": []
+    },
+    "month": {
+      "enabled": false,
+      "dir": "month",
+      "retention": null,
+      "latest": null,
+      "items": []
+    },
+    "year": {
+      "enabled": false,
+      "dir": "year",
+      "retention": null,
+      "latest": null,
+      "items": []
+    }
+  }
+}

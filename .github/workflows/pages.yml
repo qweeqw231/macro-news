@@ -158,6 +158,13 @@ jobs:
         # 宁可站点停在上一版，也不发布「页面正常但搜索空白」的版本。
         run: node scripts/build-search.mjs
 
+      - name: 补齐图谱归档（只补最近 3 天缺失日，不覆盖已有归档）
+        # 3.10.0：图谱是**按新闻日 write-once** 的归档，部署期只负责「该有的日都在」，
+        # 不生成页面、不渲染 HTML。与 build-home 同策略：图谱是门面展示不是检索入口，
+        # 失败不阻断发站（旧归档随工作树一起发布，前端照常有数据）。
+        continue-on-error: true
+        run: node scripts/build-graph.mjs --backfill 3
+
       - name: 生成首页数字区（部署期写进 index.html）
         # 与上一步**相反**的失败策略：这里失败不让部署失败（continue-on-error），
         # index.html 保持仓库里已提交的上一版，站点照常发布。

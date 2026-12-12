@@ -14,7 +14,8 @@
   'use strict';
 
   // 与 app.js 的 VIEWS 同源；'home' 必须进这个表，否则 showView 找不到 #view-home
-  var VIEWS = ['home', 'feed', 'market', 'macro', 'archive', 'sources'];
+  // 3.10.0：新增 'graph'（热点-传导图谱），两处 VIEWS 必须同时改，否则首帧与 app.js 会各说各话
+  var VIEWS = ['home', 'feed', 'market', 'macro', 'graph', 'archive', 'sources'];
 
   // localStorage 键：写入即表示「这台设备已经看过首页」，此后裸链接直接进要闻流
   var HOME_SEEN_KEY = 'macroNewsHome.v1';
@@ -35,7 +36,7 @@
 
   function parseRouteHash(hash) {
     var h = String(hash || '');
-    var m = h.match(/^#view-(home|feed|market|macro|archive|sources)(?:\/([A-Za-z0-9_-]*))?$/);
+    var m = h.match(/^#view-(home|feed|market|macro|graph|archive|sources)(?:\/([A-Za-z0-9_-]*))?$/);
     if (m) return { view: m[1], sub: m[2] || '' };
     if (/^#archive(\/|$)/.test(h)) return { view: 'archive', sub: '' };
     return null;

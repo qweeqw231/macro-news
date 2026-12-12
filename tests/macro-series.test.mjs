@@ -142,9 +142,9 @@ test('前端接线：导航/视图/弹窗/脚本都存在，macro 进入 VIEWS �
   assert.match(html, /assets\/macro\.js/);
   assert.match(html, /assets\/macro-chart\.js/);
   const app = read('assets/app.js');
-  // 3.9.0：桌面/底部导航多一个「首页」，VIEWS 与 hash 正则可以按位置变化，但必须含 macro
-  assert.match(app, /const VIEWS = \['home', 'feed', 'market', 'macro', 'archive', 'sources'\]/);
-  assert.match(app, /#view-\(home\|feed\|market\|macro\|archive\|sources\)/);
+  // 3.9.0：桌面/底部导航多一个「首页」；3.10.0：多了「图谱」。VIEWS 与 hash 正则可以按位置变化，但必须含 macro
+  assert.match(app, /const VIEWS = \['home', 'feed', 'market', 'macro', 'graph', 'archive', 'sources'\]/);
+  assert.match(app, /#view-\(home\|feed\|market\|macro\|graph\|archive\|sources\)/);
   assert.match(app, /function openMacro\(/);
   assert.match(app, /function restoreMacroUI\(/);
   assert.match(app, /macro: macroOpen && macroKey/);

@@ -1,0 +1,73 @@
+name: 图谱归档（日粒度）
+
+# 热点-传导图谱的**日级一次性**产物：把刚结束的新闻日归档成 data/graph/day/<新闻日>.json。
+#
+# 为什么单独一条 workflow，而不是塞进 collect.yml：
+#   · 采集是 15 分钟一轮的写数据竞争方，图谱是日级一次性产物；混进去会让每天 96 次采集里
+#     出现无意义的图谱重算，也会把「图谱口径」与「采集口径」的失败语义绑在一起。
+#   · 为什么不复用早报那条外部任务：早报由外部 LLM 任务在约 09:05 产出，仓库内没有调度面可挂。
+#     选 09:10 是**时段对齐而非共享进程** —— 都落在「新闻日已收口、早报刚出、A 股开盘前」，
+#     互不依赖：早报失败不影响归档，反之亦然。
+#
+# 失败退路（设计文档 §4.3）：本 workflow 失败后不重试（避免与采集线的 push 冲突），
+# 由次日凌晨的 --backfill 3 覆盖 —— 最多 3 天的空窗自动愈合；超过 3 天需要人工 --backfill 30。
+
+on:
+  schedule:
+    # 北京 09:10 = UTC 01:10（新闻日 08:00 收口后 70 分钟）
+    - cron: '10 1 * * *'
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: '回补最近 N 个完整新闻日里缺失的图谱归档'
+        required: false
+        default: '3'
+
+permissions:
+  contents: write
+  # push-data.sh 推送成功后会 dispatch pages.yml；GITHUB_TOKEN 需要 actions:write
+  actions: write
+
+# 与采集 / 快照线各自独立：共用一个组时，日级任务会被 15 分钟级的排队取消掉
+concurrency:
+  group: macro-news-graph
+  cancel-in-progress: false
+
+jobs:
+  graph:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 需要完整历史才能 git push
+
+      - name: 准备 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # 采集器零依赖，无需 npm install。write-once：已归档的日直接跳过，绝不覆盖。
+      - name: 归档刚结束的新闻日（并回补最近 3 天缺失）
+        run: node scripts/build-graph.mjs --backfill ${{ inputs.backfill || 3 }}
+
+      - name: 提交并推送（仅在数据有变化时）
+        # ⚠ 必须整行加引号：plain scalar 里的 `: ` 会让 YAML 解析失败
+        # ⚠ GITHUB_TOKEN 不会自动进步骤环境，必须显式注入，否则 push-data.sh 里的
+        #   Pages dispatch 会因取不到 token 静默跳过
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: 'bash scripts/push-data.sh data/graph MSG_PREFIX="data: 图谱归档"'
+
+      - name: 上报本轮统计
+        if: always()
+        run: |
+          {
+            echo "### 图谱归档 · $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo ""
+            echo '```json'
+            head -c 1200 data/graph/index.json 2>/dev/null || echo "（无索引）"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

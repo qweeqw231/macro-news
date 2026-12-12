@@ -152,6 +152,8 @@
         })(),
         // 2.4.12：归档页打开的某一天（刷新后仍在原位，不回到最新要闻流）
         day: S.view === 'feed' && openedDay ? { day: openedDay.day, kind: openedDay.kind } : null,
+        // 3.10.0：图谱的层筛选开关（同标签刷新恢复，不写进 URL）
+        graph: (window.MacroGraph && window.MacroGraph.getState) ? window.MacroGraph.getState() : null,
         briefOpen,
         periodicOpen,
         // 3.4.0：周期报告整块折叠入口的展开状态（默认收起），刷新后原样恢复
@@ -1656,7 +1658,8 @@
   //   · 页签是真链接，点一下 URL 就变 —— 有即时反馈，也能收藏/分享某个视图；
   //   · 即使 app.js 还没加载完，点下去也会跳到对应区块，而不是毫无反应。
   // 3.9.0：'home' 与 assets/home-route.js 的 VIEWS 必须同源（那边是首帧判定的那份）
-  const VIEWS = ['home', 'feed', 'market', 'macro', 'archive', 'sources'];
+  // 3.10.0：新增 'graph'（热点-传导图谱）；改这里必须同时改 home-route.js
+  const VIEWS = ['home', 'feed', 'market', 'macro', 'graph', 'archive', 'sources'];
 
   // ---------- 视图切换后的视口对齐 ----------
   //
@@ -1741,7 +1744,7 @@
     //        这里只负责取视图名，未知子段不影响视图切换。
     const R = window.MacroHomeRoute;
     if (R && R.parseHash) return R.parseHash(location.hash);
-    const m = String(location.hash || '').match(/^#view-(home|feed|market|macro|archive|sources)(?:\/[A-Za-z0-9_-]*)?$/);
+    const m = String(location.hash || '').match(/^#view-(home|feed|market|macro|graph|archive|sources)(?:\/[A-Za-z0-9_-]*)?$/);
     if (m) return m[1];
     // 3.0.0：归档层级 hash（#archive/2026/11 等）同样属于「归档」视图
     if (/^#archive(\/|$)/.test(String(location.hash || ''))) return 'archive';
@@ -1791,6 +1794,11 @@
     if (viewFromHash() !== v) history.replaceState(null, '', '#view-' + v);
     // 需要数据的视图在切过去时才去取（懒加载）
     if (v === 'sources') renderSources();
+    if (v === 'graph') {
+      // 3.10.0：图谱视图自己管取数与 ECharts 按需注入（assets/graph.js）；
+      //   层筛选状态存在 uiState.graph 里，由 restore() 在 boot 时交还给它。
+      if (window.MacroGraph && window.MacroGraph.show) window.MacroGraph.show();
+    }
     if (v === 'macro') {
       // 3.9.5：视图本身只渲染这一遍；详情是**叠在它上面**的，
       //   带 #view-macro/fed 打开时直接补开详情，不重建列表、不闪一下。
@@ -4634,6 +4642,11 @@
     bindMacro();
     bindFed();
     bindReader();
+    // 3.10.0：把刷新前存的层筛选交还给图谱视图（sessionStorage 由 app.js 一处读写，
+    //   graph.js 只暴露 restore / getState，避免两边各写一份而漂移）
+    if (window.MacroGraph && window.MacroGraph.restore) {
+      try { window.MacroGraph.restore(uiState && uiState.graph); } catch (e) { /* 存储损坏：按默认全开 */ }
+    }
 
     // 常驻的视口对齐观察器（必须在第一次 showView 之前装好）
     initAlign();

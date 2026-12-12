@@ -73,6 +73,11 @@ const LIMITS = {
   builds_per_hour_6h: { amber: 24, red: 36, hard: null, label: '构建次数/小时(近6h峰值)' },
   worker_req_day: { amber: 50000, red: 80000, hard: 100000, label: 'Worker 请求/天' },
   search_gz_mib: { amber: 4.5, red: 6, hard: null, label: 'search.json(gzip)' },
+  // 3.10.0：图谱归档（设计文档 §2.3）。工作树稳态 = 180 天 × 24 KB ≈ 4.3 MB；
+  // 年增按「每天新增一份、永不改写」估算，设计值 365 × 24 KB ≈ 8.6 MB/年。
+  // 红线取设计值的约 1.5 / 3 倍；年增 > 10 MB 连续两次即触发 §0.4 第 2 条重新评估。
+  graph_archive_mib: { amber: 6, red: 12, hard: null, label: '图谱归档(工作树)' },
+  graph_archive_mib_per_year: { amber: 10, red: 20, hard: null, label: '图谱归档年增' },
 };
 
 // ── 小工具 ────────────────────────────────────────────────────────────────
@@ -229,6 +234,26 @@ async function collect() {
   m.files_tracked = files.length;
   m.files_generated = gen.files.length;
   m.files = files.length + gen.files.length;
+
+  // 3.10.0：图谱归档（data/graph/，按新闻日 write-once）。
+  //   · graph_archive_mib：HEAD 里 data/graph/ 的体积（工作树稳态 ≈ 4.3 MB，保留窗口 180 天）
+  //   · graph_archive_mib_per_year：write-once ⇒ 每天新增一份且永不改写，
+  //     年增 ≈ 365 × 平均单日体积（模型估算，不依赖上一次快照）
+  const graphRows = files.filter((r) => r.path.startsWith('data/graph/day/') && r.path.endsWith('.json'));
+  m.graph_archive_mib = round(sumWhere(files, (r) => r.path.startsWith('data/graph/')) / MIB);
+  m.graph_archive_days = graphRows.length;
+  if (graphRows.length) {
+    const sizes = graphRows.map((r) => r.size);
+    const mean = sizes.reduce((a, b) => a + b, 0) / sizes.length;
+    m.graph_archive_max_kib = round(Math.max(...sizes) / 1024);
+    m.graph_archive_mib_per_year = round((mean * 365) / MIB);
+    if (m.graph_archive_max_kib > 60) {
+      m.notes.push(`图谱单日归档已达 ${m.graph_archive_max_kib} KiB（上限 60 KiB）；若成为常态，按设计文档 §0.4 第 2 条重新评估`);
+    }
+  } else {
+    m.graph_archive_mib_per_year = null;
+  }
+
   if (!gen.files.length) {
     m.notes.push('检索索引未生成：site_mb 只含 git 树，低估约 55 MiB；先跑 node scripts/build-search.mjs');
   }
@@ -272,6 +297,8 @@ async function collect() {
     pack_mib: 'clone 包（rev-list --objects | pack-objects，与主报告同口径）',
     search_mib: 'search.json 原始体积（优先工作区生成产物）',
     search_gz_mib: 'search.json gzip 体积（前端实际传输）',
+    graph_archive_mib: 'HEAD 里 data/graph/ 的体积（按新闻日 write-once；工作树只留最近 180 天）',
+    graph_archive_mib_per_year: '图谱归档年增 ≈ 365 × 平均单日体积（write-once 模型估算，不依赖上次快照）',
     builds_per_hour_6h: '自定义 Actions 部署不受 Pages 分支构建 10 次/h 软限制；黄 24 / 红 36 次/h 仅用于发现重复部署/触发风暴（15 分钟定时节奏为 4 次/h）',
     deploy_dupe_24h: '近 24h 同一 head_sha 被部署多次的统计；extra_runs 为可省的重复构建',
   };
@@ -509,9 +536,11 @@ function printTable(m, rows) {
   console.log(`${pad('构建失败(24h)', 22)}${pad(`${m.builds_fail_24h ?? '-'} 次`, 12)}${pad('-', 14)}${pad('', 10)}${(m.builds_fail_24h || 0) > 0 ? '需关注' : 'OK'}`);
   line('worker_req_day', m.worker_req_day, '次/天', '');
   line('search_gz_mib', m.search_gz_mib, 'MiB', `${m.search_entries ?? '-'} 条`);
+  line('graph_archive_mib', m.graph_archive_mib, 'MiB', `${m.graph_archive_days ?? '-'} 天`);
+  line('graph_archive_mib_per_year', m.graph_archive_mib_per_year, 'MiB/年', `最大单日 ${m.graph_archive_max_kib ?? '-'} KiB`);
   console.log('-'.repeat(92));
   console.log(`分项  data ${m.data_mb} MiB（kline ${m.kline_mb}，其中分钟线 ${m.kline_min_mb}；`
-    + `history ${m.history_mb}；archive ${m.archive_mb}；snapshots ${m.snapshots_mb}）`);
+    + `history ${m.history_mb}；archive ${m.archive_mb}；snapshots ${m.snapshots_mb}；graph ${m.graph_archive_mib}）`);
   console.log('口径  构建次数：自定义 Actions 部署不受 10 次/h 软限制；'
     + '黄 24 / 红 36 次/h 仅用于发现重复部署/触发风暴（定时节奏 4 次/h）');
   if (m.site_generated_mib != null) {

@@ -100,7 +100,13 @@ test('五处挂点齐全（漏一处就是手机导航点了没反应 / 首帧�
   assert.match(html, /<section class="view" id="view-home" hidden>/);
   assert.match(html, /R\.VIEWS\.forEach/);
   assert.ok(html.indexOf('assets/home-route.js') < html.indexOf('src="assets/app.js'), 'home-route.js 必须先于 app.js');
-  assert.match(read('assets/app.js'), /#view-\(home\|feed\|market\|macro\|archive\|sources\)/);
+  // 3.10.0：新增图谱视图后，这条正则必须跟着 VIEWS 一起长（否则 #view-graph 会被当成未知 hash）
+  assert.match(read('assets/app.js'), /#view-\(home\|feed\|market\|macro\|graph\|archive\|sources\)/);
+  assert.match(read('assets/home-route.js'), /#view-\(home\|feed\|market\|macro\|graph\|archive\|sources\)/);
+  for (const v of ['graph']) {
+    assert.equal((html.match(new RegExp(`data-view="${v}"`, 'g')) || []).length, 2, `${v} 需要桌面导航与底部导航各一个入口`);
+    assert.match(html, new RegExp(`<section class="view" id="view-${v}" hidden>`), `${v} 需要自己的视图区块`);
+  }
 });
 
 test('首页是纯静态的：区块内没有 fetch / app.js 调用 / 版本串依赖', () => {
