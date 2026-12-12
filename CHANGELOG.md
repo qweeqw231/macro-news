@@ -1,5 +1,56 @@
 # 更新日志
 
+## [3.12.1] - 2026-12-13
+
+### 修复：手机上「点归档未加载完就刷新」会回到图谱（地址栏比屏幕慢一拍）
+
+现象只在手机复现：图谱里点「归档」，索引还没回来就刷新，结果落回图谱。桌面网络快，
+人能撞上的窗口不到一帧，所以一直没人报。
+
+先把时序量出来（headless Chrome，390×844 / CPU 4x / 300 ms RTT / 400 kbps，与真机
+同量级），不靠猜：
+
+- **点击当帧根本不写 hash**。`showView('archive')` 在 `renderArchive()` 之前就 `return`，
+  地址栏交给异步的 `setArchHash()`。实测点击后到 `#archive/2026/12` 落定用了 **2976 ms**，
+  这段空窗里 `location.hash` 一直是 `#view-graph/2026-12-11`，`replaceState`/`pushState`
+  一条记录都没有（`firstArchiveWrite: null`）。
+- **刷新那一刻**：`location.hash = "#view-graph/2026-12-11"`，而
+  `sessionStorage['macroNewsUI.v1'].view` 已经是 `"archive"` —— 切视图时 `closeReader()`
+  会顺带 `saveUI()`，所以存储是对的、hash 是错的。
+- **恢复优先级**是 hash 赢：`home-route.js` 的 `decide()` 里 hash 命中就压过 `sessionView`，
+  于是刷新后 `activeTabs = [graph]`，5 s 后仍是图谱。
+- **另一半原因**在图谱自己身上：`graph.js` 的 `show()` 要等索引 + 当日归档 + ECharts，
+  用户切到归档后它才把 `#view-graph/2026-12-11` 写回 URL（实测切换后 3819 ms 那笔），
+  到 7.6 s 才被归档改写 —— 又一段 3.8 s 的空窗，刷新同样回图谱。
+
+修法（只动 `assets/app.js`，`graph.js` 与缓存串一字未碰）：
+
+- **点击当帧落 hash**：`showView('archive')` 在调 `renderArchive()` 前先把地址栏写成裸
+  `#archive`（这是合法的「默认落层」），索引回来后 `setArchHash()` 再规范成
+  `#archive/YYYY/MM`。深链 `#archive/2026/11` 不受影响（`parseArchiveHash` 命中就不重写）。
+- **迟到的归档渲染不许改地址栏**：`setArchHash()` 加 `S.view !== 'archive'` 早退。
+  归档还在加载时切去图谱/要闻流，索引回来也不会把 URL 拽回去（实测：切走后归档仍渲染完成，
+  hash 全程停在 `#view-graph/2026-12-11`，刷新留在图谱）。
+- **路由守卫**：在 `app.js` 里给 `history.replaceState` / `pushState` 加一层「地址栏归当前
+  视图所有」的判定 —— 目标 hash 属于别的视图就丢弃；同视图子段（`#view-macro/fed`、
+  `#archive/2026/11`、`#view-graph/<日>`）与非路由锚点（`#periodic-week`）照常放行。
+  `viewFromHash()` 顺势支持传外部字符串，用来判断「这笔写入属于哪个视图」。
+
+**验证**（移动 390×844 + CPU 4x + 慢网；桌面 1280×800 各跑一遍）：
+
+| 路径 | 移动 | 桌面 |
+| --- | --- | --- |
+| 点归档（载入中）立刻刷新 | hash 点击后即 `#archive`、刷新后归档可见 | 同（窗口太短，退化为下一条） |
+| 归档加载完再刷新 | `#archive/2026/12` → 仍在归档 | 同 |
+| 图谱 → 归档 → 返回 | 点击后 `#archive` → 加载完 `#archive/2026/12` → 返回 `#view-graph/2026-12-11` | 同 |
+| 深链直接打开归档 | `#archive/2026/11` 原样保留 | 同 |
+
+回归：图谱内切日照常写 `#view-graph/2026-12-10`；`#view-macro/fed` 能开能关、关闭回
+`#view-macro`；归档月→月跳转照常。`node --test "tests/*.test.mjs"` **726 项全绿**。
+缓存串：`app.js` / `search-history.js` / `style.css` / `fed-chart.js` 同升
+`20261213e` → `20261213f`；`graph.js`（`20261213a`）与 `echarts.min.js`
+（`GRAPH_ASSET_V 20261212b`）未动；`assets-version.lock.json` 由 `--write` 重生成。
+
 ## [3.12.0] - 2026-12-13
 
 ### 变更：历史检索分片改发 `.json.gz`，派生层体积 100 → 30 MiB

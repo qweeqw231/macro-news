@@ -1902,18 +1902,44 @@
     scrollUnderSticky(hd);
   }
 
-  function viewFromHash() {
+  function viewFromHash(hash) {
     // 3.9.0：语法与 assets/home-route.js 的 parseHash() 保持一致（首页同样是 hash 路由）
     // 3.9.5：允许带详情子段（#view-macro/fed）；子段白名单在 home-route.js 里判定，
     //        这里只负责取视图名，未知子段不影响视图切换。
+    // 3.12.1：可传外部 hash 字符串（路由守卫要判断「这笔写入属于哪个视图」）。
+    const h = hash == null ? location.hash : hash;
     const R = window.MacroHomeRoute;
-    if (R && R.parseHash) return R.parseHash(location.hash);
-    const m = String(location.hash || '').match(/^#view-(home|feed|market|macro|graph|archive|sources)(?:\/[A-Za-z0-9_-]*)?$/);
+    if (R && R.parseHash) return R.parseHash(h);
+    const m = String(h || '').match(/^#view-(home|feed|market|macro|graph|archive|sources)(?:\/[A-Za-z0-9_-]*)?$/);
     if (m) return m[1];
     // 3.0.0：归档层级 hash（#archive/2026/11 等）同样属于「归档」视图
-    if (/^#archive(\/|$)/.test(String(location.hash || ''))) return 'archive';
+    if (/^#archive(\/|$)/.test(String(h || ''))) return 'archive';
     return null;
   }
+
+  // ---------- 路由守卫（3.12.1） ----------
+  // 地址栏只允许「当前视图」的写入者改动。
+  //   图谱视图的取数 + URL 对齐、归档的索引加载都是异步的：它们在完成时直接写 history。
+  //   若此刻用户已经切走，那笔写入会把地址栏改成旧视图 —— 手机上图谱要等 ECharts 与索引，
+  //   实测窗口可达 4 秒，期间刷新就按旧 hash 恢复（「点了归档，刷新回到图谱」的另一半原因）。
+  //   这里统一拦下跨视图的 hash 写入；同视图内的子段（#view-macro/fed、#archive/2026/11、
+  //   #view-graph/<日>）与非路由 hash（#periodic-week 这类旧锚点）照常放行。
+  const rawReplaceState = history.replaceState.bind(history);
+  const rawPushState = history.pushState.bind(history);
+  function isForeignRouteHash(url) {
+    if (typeof url !== 'string' || url.charAt(0) !== '#') return false;   // 非 hash 写入不归这里管
+    const target = viewFromHash(url);
+    if (!target) return false;                                            // 非路由 hash 放行
+    return target !== S.view;
+  }
+  history.replaceState = function (state, title, url) {
+    if (isForeignRouteHash(url)) return;
+    return rawReplaceState(state, title, url);
+  };
+  history.pushState = function (state, title, url) {
+    if (isForeignRouteHash(url)) return;
+    return rawPushState(state, title, url);
+  };
 
   // 3.9.5：#view-macro/fed ⇔ 联邦基金详情开着。
   //   刷新、直接粘贴链接、前进后退都靠它把弹窗还原；无效子段（#view-macro/xxx）
@@ -1951,6 +1977,11 @@
     //   已在归档页时再点「归档」页签 = 回默认月。
     if (v === 'archive') {
       const fromHash = was === v ? null : AT.parseArchiveHash(location.hash);
+      // 3.12.1：hash 必须在点击当帧就落到归档，不能等 renderArchive 的异步索引。
+      //   索引在手机上要 0.7~16s，这段空窗里地址栏还停在 #view-graph/…（或别的视图），
+      //   刷新就按旧 hash 恢复 —— 用户点了归档却回到图谱（桌面网络快，几乎撞不上）。
+      //   先写裸 #archive（合法的「默认落层」），索引回来后 setArchHash 再规范成 #archive/YYYY/MM。
+      if (!AT.parseArchiveHash(location.hash)) history.replaceState(null, '', '#archive');
       renderArchive(fromHash && fromHash.level !== 'default' ? fromHash : null, { instant });
       return;
     }
@@ -3123,6 +3154,9 @@
   }
 
   function setArchHash(route) {
+    // 3.12.1：索引是异步取的，渲染完成时用户可能已经切走（归档 → 图谱/要闻流）。
+    //   迟到的 replaceState 会把地址栏拽回归档，刷新就落错视图 —— 不在归档页就不许改 hash。
+    if (S.view !== 'archive') return;
     const h = AT.archiveHash(route);
     if (location.hash !== h) history.replaceState(null, '', h);
   }
