@@ -2,7 +2,7 @@
 // 2.33.1：部署期生成站内检索索引（不进 git）。
 //
 // 用法：
-//   node scripts/build-search.mjs     # 生成 data/search.json + data/search-history/*
+//   node scripts/build-search.mjs     # 生成 data/search.json + data/search-history/*.json.gz
 //
 // 为什么放在部署期：search.json 每天被重写约 96 次，2,339 次提交在 git 历史里留下
 //   18.88 MiB（clone 边际），而它完全是 data/archive + data/history 的派生数据。
@@ -36,7 +36,9 @@ console.log(
     `其中 history ${stats.fromHistory} 天）· ${(t1 - t0).toFixed(0)} ms`
 );
 
-// 2) 月度分片（search-history/*）
+// 2) 月度分片（search-history/*.json.gz）
+//    2026-12-13 起分片直接出 gzip（docs/search-index-gzip.md）：Pages 不给 .gz 补
+//    Content-Encoding，解压由前端 assets/search-history.js 的 fetchJsonGz 负责。
 const rc = buildSearchHistory({ generatedAt, dataDir: DATA });
 const t2 = performance.now();
 if (rc) {
@@ -46,4 +48,4 @@ if (rc) {
 
 const man = JSON.parse(fs.readFileSync(path.join(DATA, 'search-history', 'manifest.json'), 'utf8'));
 console.log(`[search] 分片 ${man.months} 个月 ${man.total} 条 · ${(t2 - t1).toFixed(0)} ms`);
-console.log(`[search] 合计 ${(t2 - t0).toFixed(0)} ms · data/search.json + data/search-history/*`);
+console.log(`[search] 合计 ${(t2 - t0).toFixed(0)} ms · data/search.json + data/search-history/*.json.gz`);

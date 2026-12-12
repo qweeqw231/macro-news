@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -87,7 +88,7 @@ test('buildChunk / buildManifest：条数自洽、月份从新到旧', () => {
   assert.equal(man.total, 1);
   assert.deepEqual(monthsDesc(man), ['2026-09', '2026-08']);
   assert.deepEqual(WEB.monthsDesc(man), monthsDesc(man));
-  assert.equal(WEB.chunkUrl('2026-08'), 'search-history/2026-08.json');
+  assert.equal(WEB.chunkUrl('2026-08'), 'search-history/2026-08.json.gz');
 });
 
 test('validateChunk：拒绝重复 id / 条数不一致 / 缺字段', () => {
@@ -153,14 +154,28 @@ test('manifest 覆盖 history 全部月份（+archive 补录），分片自洽�
     let sum = 0;
     const ids = new Set();
     let dup = 0;
+    const files = fs.readdirSync(tmp);
+    assert.equal(
+      files.filter((f) => f.endsWith('.json.gz')).length,
+      man.chunks.length,
+      '每月必须有一个 .json.gz 分片'
+    );
+    // 2026-12-13：默认只发 .gz。未压缩分片若还留在目录里，capacity 会把两份体积都算进去
+    assert.deepEqual(
+      files.filter((f) => f.endsWith('.json') && f !== 'manifest.json'),
+      [],
+      '默认不应再产出未压缩分片（需要时用 --emit-json）'
+    );
     for (const c of man.chunks) {
-      const file = path.join(tmp, `${c.m}.json`);
-      const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const file = path.join(tmp, `${c.m}.json.gz`);
+      const raw = zlib.gunzipSync(fs.readFileSync(file));
+      const doc = JSON.parse(raw.toString('utf8'));
+      // gunzip 出来的必须是构建时那份原文（不是「解析后重排」的另一份 JSON）
+      assert.equal(raw.toString('utf8'), JSON.stringify(doc), `${c.m} 解压后与原文不一致`);
       assert.equal(validateChunk(doc), '', `${c.m} 分片校验失败`);
       assert.equal(doc.n, c.n);
       assert.equal(doc.n, doc.items.length);
-      const gz = zlib.gzipSync(fs.readFileSync(file), { level: 9 }).length;
-      assert.ok(gz <= CHUNK_MAX_GZIP, `${c.m} gzip ${gz} 超上限`);
+      assert.ok(fs.statSync(file).size <= CHUNK_MAX_GZIP, `${c.m} gzip ${fs.statSync(file).size} 超上限`);
       for (const it of doc.items) {
         const day = new Date(it.ts * 1000).toISOString().slice(0, 10); // 新闻日 = UTC 日期
         assert.ok(day < man.hot.from, `${c.m} 混入热段日期 ${day}`);
@@ -221,4 +236,86 @@ test('2.22.1 默认只扫最近 3 个月：常量、按钮接线、全部月份�
   assert.match(app, /'#qHistMore'\)\.onclick/);
   // 下拉仍保留「全部月份」选项
   assert.match(app, /全部月份（\$\{HIST\.manifest\.months\} 个月）/);
+});
+
+// ── 分片改发 .json.gz（2026-12-13，docs/search-index-gzip.md）────────────────
+test('分片产物：默认只出 .json.gz，emitJson 才多写明文，残留 .json 会被清掉', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'macro-shard-'));
+  try {
+    const dataDir = path.join(tmp, 'data');
+    fs.mkdirSync(path.join(dataDir, 'history'), { recursive: true });
+    // 只造一天的最小 history，用来验产物编码，不重建全量分片
+    fs.writeFileSync(
+      path.join(dataDir, 'history', 'index.json'),
+      JSON.stringify({ days: [{ d: '2026-01-01', n: 1 }] })
+    );
+    fs.writeFileSync(
+      path.join(dataDir, 'history', '2026-01-01.json'),
+      JSON.stringify({ items: [{ i: 'x1', t: '标题', p: 1767225600, o: '源', u: 'https://x/1' }] })
+    );
+    const gen = { dataDir, outDir: path.join(dataDir, 'search-history'), generatedAt: '2026-12-13T00:00:00.000Z' };
+    const list = () => fs.readdirSync(gen.outDir).sort();
+
+    assert.equal(buildSearchHistory(gen), 0);
+    assert.deepEqual(list(), ['2026-01.json.gz', 'manifest.json'], '默认只发压缩分片');
+
+    assert.equal(buildSearchHistory({ ...gen, emitJson: true }), 0);
+    assert.deepEqual(list(), ['2026-01.json', '2026-01.json.gz', 'manifest.json'], 'emitJson 额外写明文');
+
+    assert.equal(buildSearchHistory(gen), 0);
+    assert.deepEqual(list(), ['2026-01.json.gz', 'manifest.json'], '再跑默认档要清掉残留明文');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+const SHARD_DOC = { v: 1, m: '2026-08', n: 1, items: [{ id: 'a', ts: 1, title: 't' }] };
+
+/** 起一个只读的分片服务器：/ok/* 回 gzip 分片，其它 404 */
+async function withShardServer(fn) {
+  const body = zlib.gzipSync(Buffer.from(JSON.stringify(SHARD_DOC)), { level: 9 });
+  const server = http.createServer((req, res) => {
+    if (req.url.startsWith('/ok/')) {
+      res.writeHead(200, { 'Content-Type': 'application/gzip' });
+      res.end(body);
+    } else {
+      res.writeHead(404);
+      res.end('nope');
+    }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    return await fn(base);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+}
+
+test('fetchJsonGz：原生 DecompressionStream 取 gz 分片并解析；404 要带原因抛出', async () => {
+  await withShardServer(async (base) => {
+    const doc = await WEB.fetchJsonGz(`${base}/ok/2026-08.json.gz`);
+    assert.equal(doc.m, '2026-08');
+    assert.equal(doc.items[0].title, 't');
+    await assert.rejects(WEB.fetchJsonGz(`${base}/missing.json.gz`), /HTTP 404/);
+  });
+});
+
+test('fetchJsonGz：无 DecompressionStream 时走 pako；pako 也没有则给明确文案（不静默空白）', async () => {
+  await withShardServer(async (base) => {
+    const pako = require('../assets/pako.min.js');
+    const saved = globalThis.DecompressionStream;
+    try {
+      globalThis.DecompressionStream = undefined;
+      globalThis.pako = pako;
+      const doc = await WEB.fetchJsonGz(`${base}/ok/2026-08.json.gz`);
+      assert.equal(doc.m, '2026-08', 'pako 兜底必须能解出同一份内容');
+
+      delete globalThis.pako; // 模拟「pako 也拉不下来」
+      await assert.rejects(WEB.fetchJsonGz(`${base}/ok/2026-08.json.gz`), /不支持解压/);
+    } finally {
+      globalThis.DecompressionStream = saved;
+      delete globalThis.pako;
+    }
+  });
 });

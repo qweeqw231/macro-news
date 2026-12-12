@@ -125,7 +125,11 @@ function generatedIndexFiles() {
   let shards = [];
   try {
     shards = fs.readdirSync(shardDir)
-      .filter((f) => f.endsWith('.json'))
+      // 2026-12-13 起分片是 .json.gz（docs/search-index-gzip.md）。这里必须认 .gz：
+      //   只认 .json 会让 site_generated_mib 从约 30 掉到 2.2、site_mb 少算约 28 MiB，
+      //   红档判级静默变绿。manifest.json 仍是明文，单独列；--emit-json 本地预览时
+      //   同月会同时存在 .json 与 .json.gz，只数 .gz 才不重复计。
+      .filter((f) => f.endsWith('.json.gz') || f === 'manifest.json')
       .map((f) => ({ path: `data/search-history/${f}`, size: fs.statSync(path.join(shardDir, f)).size }));
   } catch { /* 还没生成 */ }
 
@@ -276,9 +280,11 @@ async function collect() {
   }
 
   // 3) 历史检索分片（2.22.0，2.33.1 起部署期生成）：同样优先工作区产物
+  //    2026-12-13 起线上就是 .json.gz，shards_mb 天然是「压缩后」的发布体积。
   const shardRows = gen.shards.length
     ? gen.shards
-    : files.filter((r) => r.path.startsWith('data/search-history/') && r.path.endsWith('.json'));
+    : files.filter((r) => r.path.startsWith('data/search-history/')
+      && (/\.json\.gz$/.test(r.path) || r.path.endsWith('manifest.json')));
   if (shardRows.length) {
     m.shards = shardRows.length;
     m.shards_source = gen.shards.length ? 'generated' : 'git';
@@ -290,13 +296,14 @@ async function collect() {
   m.definitions = {
     site_mb: 'HEAD 发布文件 + 部署期生成的检索索引（artifact 展开体积，MiB）',
     site_tracked_mib: 'HEAD 树里的发布文件（git 跟踪部分）',
-    site_generated_mib: 'data/search.json + data/search-history/*，部署时生成、不进 git',
+    site_generated_mib: 'data/search.json + data/search-history/*.json.gz，部署时生成、不进 git',
     data_mb: 'data/ 发布体积（HEAD 中的 data + 生成的检索索引）',
     data_tracked_mb: 'HEAD 中 data/ 的体积（不含生成索引）',
     repo_mib: 'GitHub API 仓库 size（含全部历史）',
     pack_mib: 'clone 包（rev-list --objects | pack-objects，与主报告同口径）',
     search_mib: 'search.json 原始体积（优先工作区生成产物）',
     search_gz_mib: 'search.json gzip 体积（前端实际传输）',
+    shards_mb: 'data/search-history 分片发布体积（.json.gz 压缩后，含 manifest）',
     graph_archive_mib: 'HEAD 里 data/graph/ 的体积（按新闻日 write-once；工作树只留最近 180 天）',
     graph_archive_mib_per_year: '图谱归档年增 ≈ 365 × 平均单日体积（write-once 模型估算，不依赖上次快照）',
     builds_per_hour_6h: '自定义 Actions 部署不受 Pages 分支构建 10 次/h 软限制；黄 24 / 红 36 次/h 仅用于发现重复部署/触发风暴（15 分钟定时节奏为 4 次/h）',
@@ -550,7 +557,7 @@ function printTable(m, rows) {
   } else {
     console.log('口径  site_mb 仅含 HEAD：检索索引未生成，低估约 55 MiB');
   }
-  if (m.shards) console.log(`分片  search-history ${m.shards} 片 / ${m.shards_mb} MB，最大单片 ${m.shard_max_mb} MB`);
+  if (m.shards) console.log(`分片  search-history ${m.shards} 片 / ${m.shards_mb} MB（压缩后），最大单片 ${m.shard_max_mb} MB`);
   if (m.last_deploy) {
     console.log(`部署  最近一次「${m.last_deploy.name}」${m.last_deploy.conclusion}，`
       + `${m.last_deploy.duration_s}s，${m.last_deploy.at}（近 10 次失败 ${m.deploy_fail_in_10}）`);

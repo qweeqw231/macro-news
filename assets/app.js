@@ -1715,7 +1715,10 @@
 
   async function loadHistMonth(m) {
     if (HIST.chunks.has(m)) return HIST.chunks.get(m);
-    const doc = await jget(histLib().chunkUrl(m), 'default');
+    // 分片是 .json.gz（2026-12-13，docs/search-index-gzip.md）：解压交给 search-history.js
+    //   的 fetchJsonGz —— DecompressionStream 优先，缺失时按需拉 pako，都失败则抛可读原因。
+    //   这是显式点「在历史分片中搜索」才走的低频路径，与 search.json 的进度/取消无关。
+    const doc = await histLib().fetchJsonGz(`${DATA}/${histLib().chunkUrl(m)}`);
     const items = (doc.items || []).map(histLib().toItem);
     HIST.chunks.set(m, items);
     return items;
@@ -1766,6 +1769,8 @@
     const queue = months.slice();
     let done = 0;
     let added = 0;
+    let failed = 0;
+    let failReason = '';
     const paint = () => {
       S.items = histLib().mergeResults(S.recentHits || [], HIST.hits);
       added = S.items.length - (S.recentHits || []).length;
@@ -1789,6 +1794,8 @@
           paint();
         } catch (e) {
           done++;
+          failed++;
+          failReason = e.message;
           meta.textContent = `历史检索：${m} 载入失败（${e.message}）· 已扫 ${done}/${months.length} 个月`;
         }
       }
@@ -1799,9 +1806,11 @@
     const moreBtn = $('#qHistMore');
     moreBtn.hidden = !more;
     if (more) moreBtn.textContent = `继续扫描更早 ${more} 个月`;
-    meta.textContent =
-      `历史检索完成：已扫 ${months.length} 个月 · 命中 ${HIST.hits.length} 条（去重后追加 ${added} 条）` +
-      (more ? ` · 更早 ${more} 个月未扫` : '');
+    // 有分片没读成时不能说「完成 · 命中 0 条」：那是假绿（解压能力缺失、网络失败都会被盖住）
+    meta.textContent = failed
+      ? `历史检索：${failed}/${months.length} 个月分片载入失败（${failReason}）· 命中 ${HIST.hits.length} 条`
+      : `历史检索完成：已扫 ${months.length} 个月 · 命中 ${HIST.hits.length} 条（去重后追加 ${added} 条）` +
+        (more ? ` · 更早 ${more} 个月未扫` : '');
     // 历史结果在几百条近期结果之后：跳过去一次，避免用户以为「没搜到」
     const firstHist = S.items.findIndex((x) => x && x.h);
     const node = firstHist >= 0 ? $('#feed').children[firstHist] : null;

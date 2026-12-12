@@ -1,5 +1,40 @@
 # 更新日志
 
+## [3.12.0] - 2026-12-13
+
+### 变更：历史检索分片改发 `.json.gz`，派生层体积 100 → 30 MiB
+
+先量了「到底省不省传输」：Pages 现在就在 CDN 边缘把 `search-history/*.json` 压成 gzip
+下发，所以改发 `.gz` **一个传输字节都省不下来**；省的是 artifact（派生层 100.38 →
+29.91 MiB，站点 `site_mb` 291.76）。代价是解压从「浏览器内置」变成「页面自己解」，
+所以先做冒烟再动手：往线上放一个 1 KB `.gz`，`curl -I` 实测
+`200 / Content-Type: application/gzip / Content-Length: 1718 /` **无 `Content-Encoding`**，
+下载后 `gunzip` 得原字节 —— 前提成立（Pages 不会替你解），方案才继续。
+
+- **生成端**：`scripts/build-search-history.mjs` 构建期直接写 `.json.gz`（`writeIfChangedBuf`
+  按字节比对，内容没变不动 mtime）。月度 2.5 MB / 合计 32 MB 的预算口径**不变，仍按压缩后算**；
+  `--check` 改成「解压后比对」（gzip 头带 mtime，比字节会假报警）；新增 `--emit-json`
+  给本地预览/调试出明文，默认档会顺手删掉残留 `.json`，免得体积被两份各算一次。
+- **前端**：`assets/search-history.js` 的 `chunkUrl()` 改 `.json.gz`，新增 `fetchJsonGz()`：
+  `DecompressionStream('gzip')` 解压；缺失时（Safari <16.4 / iOS 15）按需拉
+  `assets/pako.min.js?v=20261213a`（46 KB，只在老浏览器的主路径上），再失败就抛明确原因。
+  **没有保留未压缩分片当回退**。`assets/app.js` 的 `loadHistMonth` 跟着改，
+  `loadSearchIndex` 的进度/取消逻辑一行没动（历史分片与 `search.json` 两条路互不影响）。
+- **假绿堵口**：`scanHistMonths` 原来不管失败，末尾一律写「历史检索完成 · 命中 0 条」——
+  分片全没读成也是这句话。现在带上失败月数与原因（`历史检索：3/3 个月分片载入失败（…）`）。
+- **计量**：`scripts/capacity.mjs` 同批改，只认 `.json.gz` + `manifest.json`。不改的话
+  分片体积从 100.38 MiB 掉成 2.19（`manifest.json`），`site_mb` 少算约 70 MiB、红档判级静默变绿。
+- **缓存串**：`app.js` / `search-history.js` / `style.css` / `fed-chart.js` 同升
+  `20261212o` → `20261213d`；`graph.js`（`20261213a`）与 `echarts.min.js`
+  （`GRAPH_ASSET_V 20261212b`）未动；`assets-version.lock.json` 由 `--write` 重生成。
+
+**验证**：`node --test "tests/*.test.mjs"` 726 项全绿（新增分片产物 / `--emit-json` /
+`fetchJsonGz` 原生 + pako + 双缺三条）。headless Chrome 真点一遍：点「在历史分片中搜索」
+只按需拉了 3 个 `.json.gz`（不是全量 36 个），541 ms 扫完 3 个月、48 条命中并标「历史」；
+最大分片 371 KB → 1.10 MB 文本，解压 9.6 ms + `JSON.parse` 2.3 ms。删掉
+`DecompressionStream` 后自动拉 pako（674 ms，单月解压 16.9 ms）；再把 pako 也挡掉，
+提示变成「3/3 个月分片载入失败（…不支持解压…）」而不是一片空白。
+
 ## [3.11.2] - 2026-12-13
 
 ### 新增：图谱选中谱系后可「显示全部」，一键回到全览

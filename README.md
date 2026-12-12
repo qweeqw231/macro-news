@@ -417,14 +417,16 @@ publish --date（脚本，确定性）
 （05-24 起，09-15 单日五频道 1,117 条）；东财新闻列表约 5 个月（06-05 起）；新浪 roll 约 10 天。
 
 **全部历史检索（2.22.0 / 2.22.1）**：`search.json` 仍只管最近 62 天（首屏/首搜成本不变）；
-337 天切片另做按月分片 `data/search-history/YYYY-MM.json` + `manifest.json`
+337 天切片另做按月分片 `data/search-history/YYYY-MM.json.gz` + `manifest.json`
 （外源补录定稿后 **12 片 / 168,913 条 / raw 43.85 MB / gzip 13.02 MB**，单片 105 KB~2.41 MB；
 单月上限 2.5 MB、合计上限 16 MB，超限构建直接失败）。搜索框输入后出现「在历史中搜索」按钮，
 点击才按月倒序、最多 3 并发拉取并逐月检索，结果追加在近期结果之后、标「历史」。
 **2.22.1 起默认只扫最近 3 个月**（约 4.4 MB gzip），更早的月份由「继续扫描更早 N 个月」
 二次触发；下拉里显式选「全部月份」仍一次扫全量（约 43 MB raw，实测带宽下约 3.5 分钟）。
 补录/导出后由 `scripts/export-history.mjs` 自动重建；单独重建用
-`node scripts/build-search-history.mjs`，`--check` 校验是否过期（退出码 1）。
+`node scripts/build-search-history.mjs`，`--check` 校验是否过期（退出码 1，按解压后内容比对）。
+分片自 3.12.0 起只发 `.json.gz`：Pages 不会给 `.gz` 补 `Content-Encoding`，解压由
+`assets/search-history.js` 的 `fetchJsonGz` 负责（`DecompressionStream`，缺失时按需拉 pako）。
 
 **新闻日边界（2.4.19 起）**：统一为**北京 08:00 起算**（等价 UTC 自然日），
 `newsDay()` 唯一实现见 `assets/news-day.js`；归档文件、`index.json`、`latest.json`、
