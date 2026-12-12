@@ -90,7 +90,7 @@ Cloudflare Worker ──> │ after 17:00: collect-macro-if-due.mjs (idempotent)
 - **News**: 8 sources fail independently; items are first deduplicated idempotently by `id`, then by the 2.4.5 "same-story merge" rules:
   same `url`, or same source + same time + same body/title ⇒ keep only one; channels are resolved by specificity
   `A-shares/China > domestic finance > FX/commodities/US equities > global`, and within the same channel the longer body wins.
-  When writing the archive, the merge runs again over "new this round + existing items", so duplicate cross-channel entries in old data heal on the next collection. The archive is written by day; `latest.json` holds the latest 200 items (first screen),
+  When writing the archive, the merge runs again over "new this round + existing items", so duplicate cross-channel entries in old data heal on the next collection. The archive is written by day; `latest.json` holds the latest 300 items (first screen),
   and `search.json` holds the search index for the latest 62 days (title/source/time/link only, no summary/full text).
   Archive keys are **news days** (Beijing 08:00 → next 08:00, i.e. the UTC date) — not calendar days; the archive page says so explicitly,
   and briefings and snapshots share the same key. See [docs/day-boundary.md](docs/day-boundary.md) for every object's day boundary
@@ -508,7 +508,7 @@ What must hold is that it **updates with collection**:
 | `data/history/YYYY-MM-DD.json` | Trailing-year history slices (**mostly title/source/time/link, a few with summary, no body**, ≤400 items/day) | `scripts/export-history.mjs` |
 | `data/history/index.json` | History slice index (with `hasBriefing` / `briefLine` / `source`) | Same as above |
 | `data/briefings/YYYY-MM-DD.json` | The day's briefing (`overview` + `watch` + `items` + `source`, same key as the archive) | Pipeline ⑥ / `scripts/briefing/*` |
-| `data/latest.json` | Latest 200 items (first screen) | Pipeline ① |
+| `data/latest.json` | Latest 300 items (first screen) | Pipeline ① |
 | `data/search.json` | Search index for the latest 62 news days (**title/source/time/link, no summary**, about 6 MB) | Pipeline ① |
 | `data/index.json` | By-day archive index (with `hasBriefing` / `briefLine` / `source`) | Pipeline ① |
 | `data/kline/<key>.json` / `_1w` / `_1M` | <!--doc:klineFullInstruments-->44<!--/doc:klineFullInstruments--> instruments × daily/weekly/monthly | Pipeline ② |
@@ -594,7 +594,7 @@ node --test "tests/*.test.mjs"
 ```
 
 Tabs are real `href="#view-xxx"` links: bookmarkable, shareable, and they still navigate without JS.
-Search counts have two universes: with no keyword it is "latest snapshot 200 items"; after typing it is "M of N in the whole database".
+Search counts have two universes: with no keyword it is "latest snapshot 300 items"; after typing it is "M of N in the whole database".
 The page states this explicitly to avoid the illusion that "items with a keyword > items without a keyword".
 
 ---

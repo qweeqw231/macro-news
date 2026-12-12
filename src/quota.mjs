@@ -17,6 +17,17 @@
 // 的 _last-run.json news.capped 与页脚健康灯），不能只靠抬高上限。
 export const DAY_TOTAL = 1800;
 
+// latest.json（首屏快照）的条数上限。唯一的数，两个产出方共用：
+//   · src/collect.mjs 每轮重建 latest.json
+//   · scripts/backfill-pbc-days.mjs 回填后重建 latest.json（曾各自写死 200，跑一次就把窗口压回去）
+// 2026-12-12：200 → 300。首屏「加载更早」只是本地展开已装入的快照（不联网，见 assets/app.js 的
+//   PAGE/S.shown），所以上限只影响体积与回溯时长，不影响交互。
+//   实测约 1,050~1,120 字节/条（UTF-8 下中文 3 字节/字，200 条 = 226KB 实测），
+//   300 条 ≈ 315~330KB/轮；按 1,384 条/新闻日 ≈ 58 条/小时，约覆盖新闻日 08:00 起 5 小时
+//   （条目稀的日子会直接覆盖到 08:00 附近，实测 12-12 新闻日全天仅 303 条）。
+//   latest.json 在采集提交白名单里、每 15 分钟提交一次，体积直接变成仓库增长 —— 别随手往上抬。
+export const LATEST_LIMIT = 300;
+
 // 配额桶：官方四源 ≤40、宏观频道 ≤120，其余（普通档）填满到 DAY_TOTAL。
 // 普通档没有独立常量，等于 DAY_TOTAL - OFFICIAL_QUOTA - MACRO_QUOTA（1800 → 1640），
 // 这样上限只有一个来源，改 DAY_TOTAL 不会漏改第二个数。

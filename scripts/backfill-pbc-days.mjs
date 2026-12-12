@@ -15,7 +15,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { pbcTimeFromUrl } from '../src/pbc-time.mjs';
 import { compactSearchItem, searchCutoff, SEARCH_WINDOW_DAYS } from '../src/search-window.mjs';
-import { DAY_TOTAL } from '../src/quota.mjs';
+import { DAY_TOTAL, LATEST_LIMIT } from '../src/quota.mjs';
 
 export const PBC_SOURCE = '中国人民银行';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}\.json$/;
@@ -182,13 +182,14 @@ async function rebuildDerived({ docs, dataDir, when }) {
     generatedAt: when.toISOString(), total, days,
   });
 
-  // latest：与 collect.mjs 相同口径，最近 200 条
+  // latest：与 collect.mjs 相同口径，条数上限用 LATEST_LIMIT（src/quota.mjs 的唯一常量，
+  //   这里不再写死数字 —— 曾两边各写 200，跑一次回填就把 600 的窗口压回 200）
   const allItems = [];
   for (const doc of sorted) {
     allItems.push(...doc.items);
-    if (allItems.length >= 200) break;
+    if (allItems.length >= LATEST_LIMIT) break;
   }
-  const latest = allItems.sort((a, b) => tsOf(b) - tsOf(a)).slice(0, 200);
+  const latest = allItems.sort((a, b) => tsOf(b) - tsOf(a)).slice(0, LATEST_LIMIT);
   await writeJSON(path.join(dataDir, 'latest.json'), {
     generatedAt: when.toISOString(), total, items: latest,
   });

@@ -28,7 +28,7 @@ import { aggregateDaily, collapsePeriodDuplicates } from './aggregate.mjs';
 import { acquireKlineLock, releaseKlineLock, lockSkipText } from './kline-lock.mjs';
 import { newsDay } from './news-day.mjs';
 import { buildHotSearchDoc } from './search-index.mjs';
-import { selectDayItems, OFFICIAL_RECENT_DAYS, isRecent, DAY_TOTAL, capState } from './quota.mjs';
+import { selectDayItems, OFFICIAL_RECENT_DAYS, isRecent, DAY_TOTAL, LATEST_LIMIT, capState } from './quota.mjs';
 import { describeSourceError } from './source-error.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -525,14 +525,10 @@ async function main() {
   }
   days.sort((a, b) => (a.day < b.day ? 1 : -1));
 
-  // latest.json：最近 LATEST_LIMIT 条，供首页与全文搜索。
-  // 2026-12-12：200 → 600。首屏「加载更早」只是展开已装入的快照（不联网），
-  //   200 条在普通交易日只够 08:00 起约 3 小时，往前的当天条目只能跳归档页；
-  //   600 条覆盖当前新闻日 08:00 起约 10 小时（按 1,384 条/新闻日 ≈ 58 条/小时）。
-  //   ⚠ 不再往上抬：latest.json 在采集提交白名单里、每 15 分钟提交一次，
-  //     体积直接变成仓库增长。实测 200 条 = 226KB（≈1,050 字节/条，UTF-8 下
-  //     中文 3 字节/字），600 条 = 631KB ⇒ 每轮多提交约 400KB。
-  const LATEST_LIMIT = 600;
+  // latest.json：最近 LATEST_LIMIT 条（唯一常量在 src/quota.mjs，回填脚本共用同一个数），
+  // 供首页与全文搜索。首屏「加载更早」只是本地展开已装入的快照（不联网），
+  // 所以上限只决定体积与回溯时长：实测约 1,050~1,120 字节/条 ⇒ 300 条约 315~330KB/轮，
+  // 按 1,384 条/新闻日 ≈ 58 条/小时，约覆盖新闻日 08:00 起 5 小时（条目稀的日子会覆盖大半个新闻日）。
   const allItems = [];
   for (const f of files.sort().reverse()) {
     const d = await readJSON(path.join(ARCHIVE, f), { items: [] });

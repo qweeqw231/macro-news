@@ -99,7 +99,7 @@ Cloudflare Worker ──> │ 17:00 后：collect-macro-if-due.mjs（幂等补�
   同一 `url`、或同一来源＋同一时间＋同一正文/标题 ⇒ 只留一条；频道按具体度取舍
   `A股/中国 > 国内财经 > 外汇/大宗/美股 > 全球`，同频道保留正文更长的一条。
   写归档时对「本轮新增 + 已有条目」重新跑一遍合并，因此旧数据里的双频道重复会在
-  下一次采集时自愈。按天写 `archive/`；`latest.json` 存最近 200 条（首屏），
+  下一次采集时自愈。按天写 `archive/`；`latest.json` 存最近 300 条（首屏），
   `search.json` 存最近 62 天检索索引（只有标题/来源/时间/链接，无摘要/正文）。
   归档键是**新闻日**（北京时间 08:00 ~ 次日 08:00，等价 UTC 日期），既不是自然日，站点归档页也已显式标注；
   早报、快照共用这把键。各对象的日界口径（含早报 09:00 实际覆盖的区间、search 窗口、K 线为何无关、
@@ -580,7 +580,7 @@ K 线抽屉头部 `#kmMeta` 显示 `来源 · 日期 时间 · 陈旧度 · 三�
 | `data/history/YYYY-MM-DD.json` | 近一年历史切片（**以标题/来源/时间/链接为主，少量带摘要，无正文**，单日 ≤400 条） | `scripts/export-history.mjs` |
 | `data/history/index.json` | 历史切片索引（含 `hasBriefing` / `briefLine` / `source`） | 同上 |
 | `data/briefings/YYYY-MM-DD.json` | 当日早报（`overview` + `watch` + `items` + `source`，与归档同键） | 链路 ⑥ / `scripts/briefing/*` |
-| `data/latest.json` | 最近 200 条（首屏） | 链路 ① |
+| `data/latest.json` | 最近 300 条（首屏） | 链路 ① |
 | `data/search.json` | 最近 62 个新闻日检索索引（**标题/来源/时间/链接，无摘要**，约 6 MB） | 链路 ① |
 | `data/index.json` | 按天归档索引（含 `hasBriefing` / `briefLine` / `source`） | 链路 ① |
 | `data/kline/<key>.json` / `_1w` / `_1M` | <!--doc:klineFullInstruments-->44<!--/doc:klineFullInstruments--> 个标的 × 日/周/月 | 链路 ② |
@@ -669,7 +669,7 @@ node --test "tests/*.test.mjs"
 ```
 
 页签是 `href="#view-xxx"` 真链接：可收藏、可分享、没 JS 也能跳转。
-搜索计数有两个母集：未输入关键词是「最新快照 200 条」，输入后是「全库 N 条中命中 M 条」，
+搜索计数有两个母集：未输入关键词是「最新快照 300 条」，输入后是「全库 N 条中命中 M 条」，
 页面上会明确写出，避免出现「带关键词的条数 > 不带关键词的条数」的错觉。
 
 ---
