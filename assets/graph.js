@@ -440,6 +440,18 @@
         if (p.dataType === 'node' && d.id) select('node', d.id);
         else if (p.dataType === 'edge' && d.id) select('edge', d.id);
       });
+      // 点画布空白 = 重置：ECharts 的 click 只在命中数据时才有 p.data，空白区拿不到，
+      // 所以挂 zrender 层并用 !e.target 排除节点/边。但浏览器在「按下与松开落在同一元素」
+      // 时就会补一个原生 click（拖动平移也满足），所以还要比对按下/松开的位移：
+      // 只有原地点击才算，拖动过一次的平移松手不重置。
+      const zr = S.chart.getZr();
+      let downAt = null;
+      zr.on('mousedown', (e) => { downAt = { x: e.offsetX, y: e.offsetY }; });
+      zr.on('click', (e) => {
+        const moved = downAt ? Math.hypot(e.offsetX - downAt.x, e.offsetY - downAt.y) : 0;
+        downAt = null;
+        if (!e.target && S.sel && moved <= 6) clearSelection();
+      });
     }
     S.chart.setOption({
       animation: true,
@@ -565,6 +577,12 @@
       syncDrawer();
       return;
     }
+    // 重置入口：桌面没有 #gpClose（CSS 只在手机抽屉里显示 ×），选中后没有任何
+    // 回到全览的通路。复用面板里已有的 .gp-pick 行样式（不新增 CSS），点击等价于
+    // 「从未选中」：清选中 + 解 hover 锁 + downplay 解除其余节点的 blur + 关抽屉。
+    // Esc、点画布空白是同一动作的另两条通路。
+    html += '<button type="button" class="gp-pick" id="gpReset" title="显示全部（Esc）">'
+      + '<span class="gp-pick-n">← 显示全部</span><span class="gp-pick-v">Esc</span></button>';
     if (S.sel.type === 'node') {
       const t = themeById(S.sel.id);
       const n = instById(S.sel.id);
@@ -819,7 +837,7 @@
       const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
       hint.textContent = coarse
         ? '单指拖动平移 · 双指缩放 · 点节点或连线看详情（在图外滑动可滚动页面）'
-        : '拖动平移 · 滚轮缩放 · 点节点或连线看详情';
+        : '拖动平移 · 滚轮缩放 · 点节点或连线看详情 · Esc 或点空白显示全部';
     }
     renderHead();
     renderToggles();
@@ -908,9 +926,20 @@
     root.addEventListener('click', (e) => {
       const dayBtn = e.target.closest('.gp-day');
       if (dayBtn && !dayBtn.disabled) { navigate(dayBtn.dataset.day); return; }
+      // 顺序要紧：重置行也带 .gp-pick（复用行样式），必须先判 #gpReset，否则会走成「选项点选」
+      if (e.target.closest('#gpReset')) { clearSelection(); return; }
       const pick = e.target.closest('.gp-pick');
       if (pick) { select(pick.dataset.pick, pick.dataset.id); return; }
       if (e.target.closest('#gpClose') || e.target.id === 'gpBackdrop') { clearSelection(); }
+    });
+    // Esc 回到全览：与 K 线/宏观图等弹层同一套习惯。守卫按「本视图可见 + 确有选中」，
+    // 别的视图的 Esc 处理各自按自己的弹层 hidden 判断，互不抢键。
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const view = $('#view-graph');
+      if (!view || view.hidden || !S.sel) return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      clearSelection();
     });
     root.addEventListener('change', (e) => {
       const t = e.target;
