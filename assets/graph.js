@@ -54,11 +54,14 @@
     day: null,
     layers: { hot: true, trans: true, corr: true },
     sel: null,            // { type: 'node' | 'edge', id }
+    scope: null,          // 选中谱系的可视范围 { nodes:Set, edges:Set }；未选中为 null
+    hoverLocked: false,   // series.emphasis.disabled 当前是否为 true（选中态下锁住 hover）
     chart: null,
     echartsFailed: false,
     mobile: false,
     nodeIndex: new Map(), // 节点 id → dataIndex
     linkIndex: new Map(), // 边 id → dataIndex
+    links: [],            // 当前图里边的纯数据副本（id/source/target），算谱系范围用
   };
 
   const $ = (s) => document.querySelector(s);
@@ -183,6 +186,8 @@
     S.doc = doc;
     S.day = day;
     S.sel = null;
+    S.scope = null;       // 切日后旧谱系范围作废（renderChart 会重建）
+    S.hoverLocked = false; // setOption(notMerge) 会重置 series，锁状态归零
     return true;
   }
 
@@ -210,6 +215,7 @@
     const links = [];
     S.nodeIndex = new Map();
     S.linkIndex = new Map();
+    S.links = [];
     if (!doc) return { nodes, links };
     const deg = degradedSet();
     const hasInstruments = !deg.has('instruments');
@@ -314,8 +320,36 @@
     }
     nodes.forEach((n, i) => S.nodeIndex.set(n.id, i));
     links.forEach((l, i) => S.linkIndex.set(l.id, i));
+    // 存一份纯数据副本：setOption 之后 ECharts 的内部模型可能改写传入的 link 对象
+    // （source/target 变成节点引用），谱系范围要在之后随时可算，必须留原始 id。
+    S.links = links.map((l) => ({ id: l.id, source: l.source, target: l.target }));
     return { nodes, links };
   }
+
+  /** 选中谱系的可视范围：选中节点 → 自身 + 相邻节点 + 关联边；选中边 → 该边 + 两端节点。
+   *  口径与 emphasis.focus = 'adjacency' 一致，只用于 tooltip 门禁与 hover 锁。
+   *  选中项已不在当前图里（切层/切日后被筛掉）返回 null —— 等于没选中。 */
+  function selectionScope() {
+    if (!S.sel) return null;
+    if (S.sel.type === 'edge') {
+      const li = S.linkIndex.get(S.sel.id);
+      if (li == null || !S.links[li]) return null;
+      const l = S.links[li];
+      return { nodes: new Set([l.source, l.target]), edges: new Set([l.id]) };
+    }
+    if (!S.nodeIndex.has(S.sel.id)) return null;
+    const nodes = new Set([S.sel.id]);
+    const edges = new Set();
+    for (const l of S.links) {
+      if (l.source !== S.sel.id && l.target !== S.sel.id) continue;
+      edges.add(l.id);
+      nodes.add(l.source);
+      nodes.add(l.target);
+    }
+    return { nodes, edges };
+  }
+
+  const inScope = (type, id) => (type === 'edge' ? S.scope.edges.has(id) : S.scope.nodes.has(id));
 
   // ── tooltip / 详情用的文字 ──────────────────────────────────────────────
   const themeById = (id) => (S.doc.themes || []).find((t) => t.id === id) || null;
@@ -344,6 +378,9 @@
 
   function tooltipHTML(p) {
     const d = p.data || {};
+    // 选中谱系后，谱系外的节点/边在指针扫过时一概不出 tooltip（返回空串 → 容器隐藏）。
+    // tooltip 是命中即触发、与 emphasis 无关的，所以这道门禁必须单独加。
+    if (S.scope && !inScope(p.dataType, d.id)) return '';
     if (p.dataType === 'node') {
       if (d.kind === 'theme') {
         const t = d.raw;
@@ -434,19 +471,36 @@
         selectedMode: false,
       }],
     }, true);
+    // notMerge 重建后 series 上没有 disabled，锁的实际状态归零 —— 必须先同步标志，
+    // 否则 applyHighlight 会以为还锁着，跳过解锁导致选中项亮不起来。
+    S.hoverLocked = false;
     applyHighlight();
+  }
+
+  /** 锁 / 解锁 hover 高亮（series 级 emphasis.disabled）。
+   *  选中谱系后必须锁住：emphasis 本身是无状态的，由指针命中驱动 —— 只要它还开着，
+   *  指针扫过任何节点/边都会把高亮与谱系焦点抢走，选中的谱系就守不住。 */
+  function setHoverLock(locked) {
+    if (!S.chart || S.hoverLocked === locked) return;
+    S.chart.setOption({ series: [{ emphasis: { disabled: locked } }] });
+    S.hoverLocked = locked;
   }
 
   /** 选中项在图上高亮（相邻节点/边由 emphasis.focus = 'adjacency' 联动） */
   function applyHighlight() {
     if (!S.chart) return;
+    S.scope = selectionScope();
+    // 顺序不能反：series 级 emphasis.disabled 为真时 ECharts 会整体跳过 highlight 的
+    // blur / 邻接处理（连选中的谱系自己都亮不起来），所以「先解锁 → 再高亮 → 最后上锁」。
+    setHoverLock(false);
     S.chart.dispatchAction({ type: 'downplay', seriesIndex: 0 });
-    if (!S.sel) return;
-    const isNode = S.sel.type === 'node';
-    const idx = isNode ? S.nodeIndex.get(S.sel.id) : S.linkIndex.get(S.sel.id);
-    if (idx == null) return;
-    // graph 系列有两类数据（节点 / 边），必须带 dataType，否则边的 dataIndex 会被当成节点
-    S.chart.dispatchAction({ type: 'highlight', seriesIndex: 0, dataType: isNode ? 'node' : 'edge', dataIndex: idx });
+    if (S.sel) {
+      const isNode = S.sel.type === 'node';
+      const idx = isNode ? S.nodeIndex.get(S.sel.id) : S.linkIndex.get(S.sel.id);
+      // graph 系列有两类数据（节点 / 边），必须带 dataType，否则边的 dataIndex 会被当成节点
+      if (idx != null) S.chart.dispatchAction({ type: 'highlight', seriesIndex: 0, dataType: isNode ? 'node' : 'edge', dataIndex: idx });
+    }
+    setHoverLock(!!S.scope);
   }
 
   // ── 渲染：右侧 ─────────────────────────────────────────────────────────

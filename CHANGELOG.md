@@ -1,5 +1,41 @@
 # 更新日志
 
+## [3.10.7] - 2026-12-12
+
+### 修复：图谱选中一条谱系后，指针扫过别的谱系仍会抢走高亮
+
+`#view-graph` 的图例是自绘按钮（`.gp-pick[data-pick]` → `select()`），本站**没有**用 ECharts 的
+legend，所以也没有 `legendselectchanged` 可接。选中一条谱系原本只做一件事：
+`dispatchAction({ type: 'highlight' })` 把选中项一次性置于 emphasis，`emphasis.focus: 'adjacency'`
+只对那**一次** highlight 生效；而 emphasis 本身是无状态的，由 zrender 的 mousemove 命中驱动，
+`series.selectedMode` 又是 `false` —— 选中项没有持久的 select 态可依托。于是从图例移向画布的途中，
+指针每碰到一个节点/边，ECharts 就按自己的命中重算 emphasis 与 `blur`，把选中谱系的焦点抢走
+（tooltip 更是命中即触发，与 emphasis 无关）。这种"跟着指针走"的状态没法靠再派一次 action 维持，
+只能从 option 层收口，本次改动**没有**加任何事件拦截或遮罩：
+
+- **选中即锁 hover**：`applyHighlight()` 按选中状态开关 `series.emphasis.disabled`。锁上以后，
+  指针在画布上怎么扫都触发不了 emphasis，画布上只剩选中那一条谱系亮着；清除选择（`#gpClose`）、
+  改选别项、切日重建时解锁。顺序必须是「先解锁 → downplay → highlight → 再上锁」——
+  该开关为真时 ECharts 会整体跳过 highlight 的 blur / 邻接处理，连选中的谱系自己都亮不起来。
+- **tooltip 加谱系门禁**：选中态下 `tooltipHTML()` 对谱系外的节点/边直接返回空串（容器随之隐藏），
+  免得"高亮锁住了、tooltip 还在跟着指针乱跳"。
+- **谱系范围按纯数据算**：`buildGraph()` 另存一份边的 `{ id, source, target }` 副本
+  （`setOption` 之后 ECharts 会把 link 的 source/target 改写成节点引用），`selectionScope()`
+  用它算「选中节点 + 相邻节点 + 关联边」，口径与 `emphasis.focus: 'adjacency'` 保持一致。
+
+已知取舍：锁住后谱系内成员自身的 hover 也不再放大（tooltip 照常），换来的是选中期间画布只有一个焦点。
+
+**验证**（headless Chrome + CDP，真指针事件，四个视口各走一遍完整路径）：
+`1980×1080`、`1280×800`、`768×900`、`390×844`（<600px 走 circular 布局、选中即开全屏抽屉，
+探针临时隐藏抽屉后验证 option 行为）。每档都按「图例选汇率 → 指针经别的谱系走到汇率节点」逐帧采样
+`hoverState` 与 tooltip：谱系外零 emphasis、零 tooltip；7×12 全画布网格扫描同样为零，
+且选中谱系的 emphasis 全程不被抢走；改选、清除后悬停恢复、未选中时的悬停 / tooltip /
+滚轮缩放 / 拖动平移均无回归。共 129 项断言 **129/129**。
+
+**缓存串**：`graph.js` `20261212e → 20261212f`（`index.html` 与 `assets-version.lock.json` 同步），
+`GRAPH_ASSET_V` 仍 `20261212b`、四个共享文件仍 `20261212n` 未动。
+全量 `node --test "tests/*.test.mjs"` **709/709**。
+
 ## [3.10.6] - 2026-12-12
 
 ### 文档：首页「这个站里有什么」补上图谱，其余数字重新对源
