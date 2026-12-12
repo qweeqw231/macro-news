@@ -378,6 +378,13 @@
               + `<span class="ft-b">${bins}（${hz.n} 人）</span></div>`);
           }
           rows.push('</div>');
+        } else if (ev.sep && !period) {
+          // 3.9.8：events 说这场有 SEP，但 dots.json 没有这一期的中位数明细
+          //   （明细目前只回溯到 2025-03）。不能静默省略 —— 否则看起来像「这场没有
+          //   点阵图」，而实际是「有，但我们没收录」。仍然只是同一个 rows 里的一行。
+          rows.push(ev.scheduled
+            ? '<div class="ft-na">点阵图中位数将在会后公布</div>'
+            : '<div class="ft-na">本次点阵图中位数未收录（明细自 2025-03 起收录）</div>');
         }
       } else {
         const v = this._valueAt(h.ms);

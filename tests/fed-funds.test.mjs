@@ -598,3 +598,23 @@ test('会议卡片只有一套渲染：中位数块是「有数据才追加」�
   assert.equal((js.match(/class="ft-k"/g) || []).length, 4, '多出第五处 ft-k 说明有人另起了一套卡片');
 });
 
+test('sep:true 但无明细时显式写「本次点阵图中位数未收录」，且与「这场无点阵图」区分开', () => {
+  const js = read('assets/fed-chart.js');
+  const fn = js.match(/_showTip\(rect, g\) \{[\s\S]*?\n    \}/);
+  assert.ok(fn, '未找到 _showTip');
+  const body = stripComments(fn[0]);
+  // 条件必须是「有 SEP 标记 && 没有明细」，不能对 sep:false 的会议也写未收录 ——
+  // 那会把「这场没有点阵图」误说成「我们没收到数据」。
+  assert.match(body, /else if \(ev\.sep && !period\)/, '缺少 sep:true && !period 的补一句分支');
+  assert.match(body, /本次点阵图中位数未收录/, '文案必须明确是「未收录」而不是「无点阵图」');
+  assert.match(body, /ft-na/, '未收录说明要有独立样式类');
+  // 仍然只有一个 innerHTML 出口、一个 .ft-dots 容器
+  assert.equal((js.match(/tip\.innerHTML\s*=/g) || []).length, 1);
+  assert.equal((js.match(/class="ft-dots"/g) || []).length, 1);
+  // 数据前提真的存在：否则这条分支永远不会被触发，测试就是空转
+  const ev = JSON.parse(read('data/fed/events.json')).events || [];
+  const dots = new Set((JSON.parse(read('data/fed/dots.json')).periods || []).map((p) => p.date));
+  const missing = ev.filter((e) => e.sep && !dots.has(e.date));
+  assert.ok(missing.length > 0, '当前数据里应有 sep:true 但无明细的场次，否则该提示没有意义');
+});
+

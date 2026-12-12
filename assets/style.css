@@ -845,6 +845,12 @@ body.kline-open { overflow: hidden; }
 .fed-tip .ft-dots { margin-top: .3rem; border-top: 1px dashed var(--rule); padding-top: .25rem; }
 .fed-tip .ft-h { font-size: .66rem; }
 .fed-tip .ft-b { display: block; color: var(--ink-faint); }
+/* 3.9.8：有 SEP 标记但缺明细时的「未收录」提示。用暖色与虚线分隔，
+   和上方真正的中位数块区分开；措辞本身明确是「未收录」而非「无点阵图」。 */
+.fed-tip .ft-na {
+  margin-top: .3rem; padding-top: .25rem; border-top: 1px dashed var(--rule);
+  color: var(--warm, #8b5a2b); font-size: .66rem;
+}
 /* 3.1.1：末根状态 + 两个涨跌幅并列（今日涨跌 / 末两根日 K） */
 .km-last {
   margin-top: .55rem; display: grid; gap: .22rem;
