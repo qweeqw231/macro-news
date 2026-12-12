@@ -596,7 +596,7 @@ async function main() {
 
   const okCount = perSource.filter((s) => s.ok).length;
   const cap = capState(dayStats);
-  // 读改写：保留 portfolio-collect.mjs（每日 16:30 任务）写入的字段
+  // 读改写：保留 portfolio-collect.mjs（snapshot.yml 的宏观任务）写入的字段
   // （at / ok / fail / macroOk / macroFail / portfolioQuotes ...）。
   // 若整份覆盖，组合行情那套运行日志会在下一次本任务运行（每 5 分钟）里被清空。
   const logFile = path.join(DATA, '_last-run.json');

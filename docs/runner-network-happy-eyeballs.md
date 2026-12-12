@@ -35,8 +35,8 @@ workflow 本身在 GitHub 侧用完即删，本地副本保留在 `tmp/diag-stat
 ## 落地情况（2026-11-19 已实现）
 
 `src/collect.mjs` 在采集启动时已设置 `net.setDefaultAutoSelectFamilyAttemptTimeout(3000)`
-（见 `src/collect.mjs:306`，随 2.27.1 发布，`CHANGELOG.md` 2.27.1 有记录，
-`tests/pbc-fetch.test.mjs` 做了源码锁定防止回退）。
+（见 `src/collect.mjs` 采集启动处的 `net.setDefaultAutoSelectFamilyAttemptTimeout(3000)`，随 2.27.1 发布，
+`CHANGELOG.md` 2.27.1 有记录，`tests/pbc-fetch.test.mjs` 做了源码锁定防止回退）。
 
 即生产采集**已不再走** Node 默认的 250ms 等待窗口，本记录不再有「待实现」项。
 若后续把采集迁到自建 runner 或固定出网环境，需要重新实测后决定是否保留这个值。

@@ -1,12 +1,13 @@
 ﻿# scripts\portfolio-collect-and-push.ps1
-# 收盘快照 + 组合行情 + 宏观指标 → 提交数据 → 推送到 GitHub
+# 收盘快照 + 宏观指标 + 1Y 国债日 K → 提交数据 → 推送到 GitHub
 #
-# 由 minimax 定时任务在每个交易日 16:30（Asia/Shanghai）调用。
+# 本机手动补跑入口（2026-10-31 起不再有 minimax 的 16:30 任务）。
+# 云端由 .github/workflows/snapshot.yml 承担：每 30 分钟一轮快照，工作日 17:00 后跑宏观。
 # 一轮里做两件事（两者的源互不重叠，一起失败才会是网络问题）：
 #   1. 收盘快照：当天 A股 15:00 / 港股 16:00 的**官方收盘价**（data\snapshots\）
 #      —— 不可覆盖的时点记录，事后可回溯补拉；
-#   2. 组合行情（5 个新增 key）+ 宏观指标（5 项）→ quotes.json / macro\daily.json
-#      —— 「最新价 + 日频」，会被下一次采集更新。
+#   2. 宏观指标（5 项）+ 1Y 国债日 K → macro\daily.json / kline\cgb_1y
+#      —— 「最新价 + 日频」，会被下一次采集更新；不再读写 data\quotes.json。
 # 设计要点：
 #   1. 采集本身是确定性脚本（src\snapshot.mjs / src\portfolio-collect.mjs），
 #      不占用 AI 对话上下文；本脚本只负责「跑采集 → 有变化就提交 → 推送」。
@@ -16,7 +17,7 @@
 #   3. 与远端同步放在采集之前：远端有 Actions 自动提交，
 #      先同步再采集，本地提交就直接落在远端最新提交之上，推送时不必 rebase。
 #
-# 退出码：0 = 成功（或无变化）；1 = 采集失败（由 16:35 的重试任务接手）
+# 退出码：0 = 成功（或无变化）；1 = 采集失败（需人工重跑，或等云端 snapshot.yml 下一轮）
 
 $ErrorActionPreference = 'Continue'
 
@@ -116,23 +117,23 @@ $null = Sync-Remote
 
 # ---- 1. 收盘快照（当天 15:00 A股 / 16:00 港股 的官方收盘价）----
 # 用 --auto 而不是 --session pm：auto 会「缺哪档补哪档」，
-# 所以 16:30 这一轮顺带把当天缺失的**上午盘快照**也补上（12:05 那轮没跑成时自愈）。
-# 与组合行情放在同一个 16:30 任务里，是因为它们回答的是同一个问题：
+# 所以这一轮顺带把当天缺失的**上午盘快照**也补上（云端 snapshot.yml 没跑成时自愈）。
+# 与宏观放在同一次补跑里，是因为它们回答的是同一个问题：
 # 「今天收盘时市场是什么价」。快照是**不可覆盖的时点记录**，
-# 组合行情是「最新价 + 日频宏观」，两者互补但归档方式不同。
-# 快照失败不阻断组合采集（两者的源不同，一个挂了另一个还能出数）。
+# 宏观是「最新价 + 日频」，两者互补但归档方式不同。
+# 快照失败不阻断宏观采集（两者的源不同，一个挂了另一个还能出数）。
 $snapOut = & node src\snapshot.mjs --auto 2>&1 | Out-String
 $snapExit = $LASTEXITCODE
 $snapOut.TrimEnd() -split "`r?`n" | ForEach-Object { Say $_ }
 $snapOk = ($snapExit -eq 0)
-if (-not $snapOk) { Say "收盘快照采集失败（退出码 $snapExit），继续采集组合行情" }
+if (-not $snapOk) { Say "收盘快照采集失败（退出码 $snapExit），继续采集宏观" }
 
-# ---- 2. 采集组合行情 + 宏观 ----
+# ---- 2. 采集宏观指标 + 1Y 国债日 K ----
 $nodeOut = & node src\portfolio-collect.mjs 2>&1 | Out-String
 $nodeExit = $LASTEXITCODE
 $nodeOut.TrimEnd() -split "`r?`n" | ForEach-Object { Say $_ }
 if ($nodeExit -ne 0) {
-    Say "采集失败（退出码 $nodeExit），交由 16:35 的重试任务接手"
+    Say "采集失败（退出码 $nodeExit），需人工重跑或等云端下一轮"
     Write-Status $nodeExit $false '采集失败，未进入推送阶段'
     exit 1
 }
@@ -151,8 +152,8 @@ if ($fullExit -ne 0) { Say "全量日K刷新失败（退出码 $fullExit），�
 # 注意：不要写成 `git add ... 2>&1 | Out-Null`。
 # PowerShell 5.1 下把原生命令的输出管道给 Out-Null 时该命令可能根本不执行，
 # `$null =` 才是既执行又丢弃输出的正确写法。
-# 这里 add 的是整个 data\：收盘快照（data\snapshots\）与组合行情（quotes.json /
-# macro\daily.json）一起提交，避免两次提交互相踩。
+# 这里 add 的是整个 data\：收盘快照（data\snapshots\）、宏观（macro\daily.json）
+# 与 1Y 国债日 K 一起提交，避免两次提交互相踩。
 $null = git add -- data
 $dirty = @(git status --porcelain -- data)
 if ($dirty.Count -eq 0) {
@@ -164,7 +165,7 @@ Say "检测到 $($dirty.Count) 个数据文件有变化"
 
 # ---- 4. 提交 ----
 $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
-$null = git commit -m "data: 收盘快照+组合行情+宏观采集（$stamp）"
+$null = git commit -m "data: 收盘快照+宏观采集（$stamp）"
 if ($LASTEXITCODE -ne 0) { Say '提交失败'; Write-Status 0 $false 'git commit 失败'; exit 1 }
 Say '已提交'
 

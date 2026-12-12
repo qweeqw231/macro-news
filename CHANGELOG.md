@@ -1,5 +1,30 @@
 # 更新日志
 
+## [3.11.1] - 2026-12-13
+
+### 文档：过时文档排查，`采集规格.md` 归档进 `docs/archive/`
+
+- **点名件归档**：根目录 `采集规格.md`（v1.0 · 2026-10-28）→
+  `docs/archive/采集规格-2026-10-28.md`，顶部加「已废弃 / 现状见」横幅，指向
+  `.github/workflows/collect.yml`（15 分钟组合行情）、`snapshot.yml`（日 K / 宏观）与
+  `scripts/collect-macro-if-due.mjs`。字段定义与 §5 校验口径**保留不删**（史料价值）。
+  全库引用改到新路径：`src/portfolio.mjs`、`src/portfolio-collect.mjs`。
+- **全库排查**：结论落在 `docs/doc-audit-2026-12-13.md`，33 份文件逐条给依据
+  （仍有效 / 需更新 / 已废弃），并注明刻意未动的范围。
+- **需更新 9 处**：`docs/runner-network-happy-eyeballs.md` 的 `src/collect.mjs:306` 行号漂移；
+  `kline-full.yml` 的「本地 16:30 任务」；`pages.yml` 的站点体积与部署次数
+  （131 MB → 362 MiB，160 次/天 → 约 90 次/天，取自 `capacity-2026-W50.json`）；
+  `portfolio-collect-and-push.ps1` / `snapshot-collect-and-push.ps1` / `pull-remote.ps1`
+  三个任务头注释（minimax 调用方、`quotes.json`、16:35 重试均已作废）；
+  `src/portfolio-collect.mjs` / `src/collect.mjs` / `src/portfolio.mjs` 的注释口径。
+- **未动**：`docs/superpowers/specs/`、`data/`、`assets/`（缓存串仍 `20261212o`、
+  `graph.js` `20261212f`、`GRAPH_ASSET_V` `20261212b`）、`.qoder-credits/`、
+  `docs/kline-churn-review.md`、`scripts/signin/`。
+- **测试**：全量 `node --test "tests/*.test.mjs"` **722/723**，唯一失败的是既有的
+  `graph-view-contract`（并行会话正在改 `assets/graph.js` 与 `index.html` 的缓存串：
+  `index.html` 已到 `20261213a`、登记记录仍 `20261212f`），与本次文档改动无关；
+  按约定不触碰 `assets/` 与 `index.html`。
+
 ## [3.11.0] - 2026-12-13
 
 ### 新增：archive → history 滚动交接，archive 不再单向涨

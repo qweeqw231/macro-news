@@ -19,10 +19,10 @@ name: Pages 部署（自定义 Actions）
 #     deploy 仍然严格串行，两层机制不再互相遮蔽。
 #
 # ⚠ 两个体积相关的坑：
-#   1) 站点约 131 MB，每次部署都要打包上传一次。upload-pages-artifact 打包时
-#      排除 .git 与 .github，所以上传的是工作树而不是 260 MB；
+#   1) 站点发布体约 362 MiB（2026-12-13 实测：工作树 261.7 + 生成的索引分片 100.4），
+#      每次部署都要打包上传一次。upload-pages-artifact 打包时排除 .git 与 .github；
 #   2) artifact 保留期必须显式设 1 天。默认值目前也是 1，但一旦被改成 90 天，
-#      按 160 次/天 × 131 MB 会把 Actions artifact 存储堆到 TB 级。
+#      按约 90 次/天（实测近 24h 89 次）× 362 MiB 会把 Actions artifact 存储堆到 TB 级。
 
 on:
   push:

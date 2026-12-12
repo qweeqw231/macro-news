@@ -1,7 +1,8 @@
 ﻿# scripts\snapshot-collect-and-push.ps1
 # 时点快照采集 → 提交 → 推送到 GitHub
 #
-# 由 minimax 定时任务调用（默认每天 12:05，取上午盘收盘价）。
+# 云端由 .github/workflows/snapshot.yml 承担（Worker 每 30 分钟触发，含 am/pm 两档与 5 天回补）。
+# 本脚本是本机手动补拉入口（2026-10-31 起不再有 minimax 的 12:05 任务）。
 # 也可手工补拉：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\snapshot-collect-and-push.ps1 -Session pm
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\snapshot-collect-and-push.ps1 -Backfill 5

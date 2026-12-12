@@ -1,7 +1,8 @@
 // src/portfolio-collect.mjs
-// 宏观指标 + 1Y 国债日 K 采集（每日 16:30 Asia/Shanghai）
+// 宏观指标 + 1Y 国债日 K 采集（云端由 .github/workflows/snapshot.yml 在工作日 17:00 后触发；
+// 本机手动补跑用 scripts\portfolio-collect-and-push.ps1）
 //
-// 规格：《采集规格.md》§2/§4/§5/§6
+// 规格：docs/archive/采集规格-2026-10-28.md §2/§4/§5/§6（原文已归档，采集入口见 collect-macro-if-due.mjs）
 //   · 采集 5 个宏观指标
 //   · 追加写入 data/macro/daily.json
 //   · 运行日志写入 data/_last-run.json
