@@ -62,6 +62,19 @@
       this._tip.hidden = true;
       this.root.appendChild(this._tip);
 
+      // 3.9.7：悬停卡片要能真的点到里面的链接（声明 / 记者会 / SEP）。
+      //   指针从会议标记斜着移到卡片上时，中间必然有一段既不在画布「事件命中区」、
+      //   也不在卡片上的空隙；所以关闭统一走 150ms 延迟，指针进卡片就取消。
+      this._pin = null;        // 已固定的会议日期（点卡片正文固定，再点取消）
+      this._hideTimer = 0;
+      this._tip.addEventListener('mouseenter', () => this._cancelHide());
+      this._tip.addEventListener('mouseleave', () => { if (!this._pin) this._hideTipSoon(); });
+      this._tip.addEventListener('click', (e) => {
+        if (e.target.closest && e.target.closest('a')) return;   // 链接照常打开
+        e.preventDefault();
+        this._togglePin();
+      });
+
       this._bind();
     }
 
@@ -91,6 +104,8 @@
 
     setRange(key, silent) {
       this.rangeKey = key in RANGES ? key : '5y';
+      // 3.9.7：换区间就把固定清掉 —— 卡片上的日期可能已经不在可见窗口里了
+      this.unpin();
       const full = this.tMax - this.tMin;
       const want = RANGES[this.rangeKey] || full;
       this.span = Math.max(MIN_SPAN, Math.min(full, want));
@@ -159,11 +174,11 @@
       }, { passive: false });
 
       this.canvas.addEventListener('mousemove', (e) => this._onMove(e));
+      this.canvas.addEventListener('mouseenter', () => this._cancelHide());
       this.canvas.addEventListener('mouseleave', () => {
-        this.hover = null;
-        this._tip.hidden = true;
-        if (this.onEventHover) this.onEventHover(null);
-        this.render();
+        // 3.9.7：不再立刻收卡片 —— 指针去点卡片上的「声明」链接时必然先离开画布
+        if (this._pin) return;
+        this._hideTipSoon();
       });
 
       surface.addEventListener('mousedown', (e) => {
@@ -265,6 +280,9 @@
     // ── 悬停 ────────────────────────────────────────────────────────────
 
     _onMove(e) {
+      // 3.9.7：卡片被固定时，指针在图上划来划去不再改写卡片内容
+      if (this._pin) return;
+      this._cancelHide();
       const rect = this.canvas.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
@@ -290,6 +308,46 @@
       }
       this._showTip(rect, g);
       this.render();
+    }
+
+    // ── 卡片的开关（3.9.7） ──────────────────────────────────────────────
+    // 关统一走延迟：指针从标记斜着移到卡片会经过一段空隙，立刻关就等于「永远点不上链接」。
+    // 只有当指针既不在画布事件命中区、也不在卡片上时，150ms 后才真的收起来。
+
+    _cancelHide() {
+      if (this._hideTimer) { clearTimeout(this._hideTimer); this._hideTimer = 0; }
+    }
+
+    _hideTipSoon() {
+      this._cancelHide();
+      this._hideTimer = setTimeout(() => {
+        this._hideTimer = 0;
+        if (this._pin) return;
+        this.hover = null;
+        this._tip.hidden = true;
+        this._tip.classList.remove('pinned');
+        if (this.onEventHover) this.onEventHover(null);
+        this.render();
+      }, 150);
+    }
+
+    /** 点卡片正文固定 / 取消固定（不新增按钮：卡片本身就是开关） */
+    _togglePin() {
+      if (this._pin) { this.unpin(); return; }
+      if (!this.hover || !this.hover.event) return;
+      this._cancelHide();
+      this._pin = this.hover.event.date;
+      this._tip.classList.add('pinned');
+      if (this.onEventHover) this.onEventHover(this._pin);
+      this.render();
+    }
+
+    /** 清掉固定并收起卡片（换区间、关弹窗、Esc 时调用） */
+    unpin() {
+      this._cancelHide();
+      this._pin = null;
+      this._tip.classList.remove('pinned');
+      this._tip.hidden = true;
     }
 
     _showTip(rect, g) {

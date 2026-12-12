@@ -831,8 +831,12 @@ body.kline-open { overflow: hidden; }
   background: rgba(255, 255, 255, .97); border: 1px solid #c9c4b7;
   border-radius: 5px; box-shadow: 0 2px 10px rgba(0, 0, 0, .08);
   font-family: var(--sans); font-size: .68rem; line-height: 1.45;
-  color: var(--ink); pointer-events: none;
+  /* 3.9.7：卡片要能点（原来 pointer-events: none，声明/SEP 链接永远点不到）。
+     卡片里的链接保持可点，正文点击 = 固定 / 取消固定。 */
+  color: var(--ink); pointer-events: auto; cursor: pointer;
 }
+.fed-tip a { cursor: pointer; }
+.fed-tip.pinned { border-color: var(--accent); box-shadow: 0 3px 14px rgba(0, 0, 0, .16); }
 .fed-tip .ft-d { font-weight: 600; margin-bottom: .15rem; }
 .fed-tip .ft-d em { font-style: normal; color: var(--ink-faint); font-weight: 400; }
 .fed-tip .ft-k { color: var(--ink-faint); display: inline-block; min-width: 4.2em; }

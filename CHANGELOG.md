@@ -1,5 +1,29 @@
 # 更新日志
 
+## [3.9.7] - 2026-12-12
+
+### 修复：会议悬停卡片能真正点到「声明 / 记者会 / SEP」链接
+
+- **现象**：指针从会议标记挪向浮层去点链接，浮层当场消失，链接永远点不上。
+- **根因**：两层叠加——`.fed-tip` 是 `pointer-events: none`（卡片根本不接收指针），
+  而画布 `mouseleave` 又**立刻**把卡片藏起来。指针从标记斜着移向卡片时必然先离开画布，
+  于是卡片在指针到达之前就没了，中间没有任何容错时间。
+- **修复**（`assets/fed-chart.js` + `assets/style.css` + `assets/app.js` 一处收尾）：
+  - 卡片改成 `pointer-events: auto`，正文可接收指针；卡片里的链接保持原样可点。
+  - 关闭统一走 **150ms 延迟**（`_hideTipSoon()`）：`canvas.mouseleave`、`tip.mouseleave`
+    都只是「预约关闭」，指针进入卡片（`tip.mouseenter`）或回到画布（`canvas.mouseenter`）
+    就 `_cancelHide()`，于是只有真正离开「标记 + 卡片」这个整体才收起来。
+  - 未固定时指针移到另一场会议照旧即时切换（`_onMove` 重新命中就换内容）。
+  - 固定由卡片自己充当开关（不新增按钮）：点卡片正文固定，卡片加 `.pinned` 边框态，
+    指针走开也不关；再点一次取消。换区间（`setRange` → `unpin()`）与关闭详情
+    （`closeFed()` → `fdChart.unpin()`）都会清掉固定，避免下次打开弹回上一场的卡片。
+- **验证**：全量 `node --test "tests/*.test.mjs"` **631/631** 通过（新增 3 条契约：卡片不再
+  `pointer-events: none`、`mouseleave` 不再当场藏卡片且延迟为 150ms、固定/切换与链接例外）。
+  CDP 实测 1440×900：指针落到卡片上 300ms 后仍打开且 `elementFromPoint` 命中 `.fed-tip`；
+  链接中心点命中的就是 `<a>`（`…/monetary20220316a.htm`）；移到另一场即时换成 2022-05-04；
+  离开整体后 80ms 仍开、300ms 已关；点正文固定后指针走远 400ms 仍开，再点一次即关。
+  截图 `%TEMP%\fedmodal\shots-hover\1440x900-hover-pinned.png`。
+
 ## [3.9.6] - 2026-12-12
 
 ### 排版：利率详情里的「未召开」收成一组，目标利率一列这才对齐

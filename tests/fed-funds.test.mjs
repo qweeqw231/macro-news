@@ -536,3 +536,42 @@ test('第三格固定宽度、组标题有分隔线（两列对齐的样式前�
   assert.match(sub[0], /border-top/, '未召开一组要与历史行有视觉分隔');
 });
 
+// ── 会议悬停卡片可点（3.9.7） ─────────────────────────────────────────────
+// 缺陷形态：卡片 pointer-events: none，且画布的 mouseleave 立刻收起卡片。
+// 指针从会议标记斜着移向卡片时先离开画布，卡片当场消失，声明/SEP 链接永远点不上。
+
+test('悬停卡片自己接收指针：不再是 pointer-events: none', () => {
+  const css = stripComments(read('assets/style.css'));
+  const tip = css.match(/^\.fed-tip \{[\s\S]*?\n\}/m);
+  assert.ok(tip, '缺少 .fed-tip 规则');
+  assert.match(tip[0], /pointer-events:\s*auto/, '卡片不可点，声明链接就永远点不上');
+  assert.ok(!/pointer-events:\s*none/.test(tip[0]));
+  // 固定态要有可见区别，否则用户不知道自己点住了
+  assert.match(css, /\.fed-tip\.pinned \{[^}]*border-color/);
+});
+
+test('关闭走 150ms 延迟：离开画布不再当场收卡片', () => {
+  const js = read('assets/fed-chart.js');
+  const leave = js.match(/this\.canvas\.addEventListener\('mouseleave',[\s\S]*?\n      \}\);/);
+  assert.ok(leave, '未找到画布的 mouseleave 绑定');
+  assert.ok(!/\.hidden\s*=\s*true/.test(leave[0]), 'mouseleave 里还直接藏卡片，指针去点链接的瞬间就没了');
+  assert.match(js, /_hideTipSoon\(\)/);
+  assert.match(js, /setTimeout\(\(\) => \{[\s\S]{0,420}\}, 150\)/, '关闭延迟应为 150ms');
+  // 指针进卡片 / 重新进画布都要取消这次延迟关闭
+  assert.match(js, /_tip\.addEventListener\('mouseenter', \(\) => this\._cancelHide\(\)\)/);
+  assert.match(js, /canvas\.addEventListener\('mouseenter', \(\) => this\._cancelHide\(\)\)/);
+});
+
+test('未固定时换会议即切换；点卡片正文固定，再点取消', () => {
+  const js = read('assets/fed-chart.js');
+  assert.match(js, /this\._pin = null;/, '缺少固定状态');
+  const move = js.match(/_onMove\(e\) \{[\s\S]*?\n    \}/);
+  assert.ok(move, '未找到 _onMove');
+  assert.match(move[0], /if \(this\._pin\) return;/, '固定后指针移动不该改写卡片');
+  assert.match(js, /_togglePin\(\)/, '缺少固定/取消固定的入口');
+  assert.match(js, /_tip\.addEventListener\('click',[\s\S]{0,200}closest\('a'\)/, '卡片里的链接必须照常打开，不能被固定逻辑吃掉');
+  // 固定状态要能被清掉：换区间与关弹窗
+  assert.match(js, /this\.unpin\(\);\n      const full/, '换区间时清掉固定');
+  assert.match(read('assets/app.js'), /fdChart\.unpin\(\)/, '关详情时清掉固定');
+});
+

@@ -4108,6 +4108,8 @@
   function closeFed(opts) {
     const o = opts || {};
     $('#fedModal').hidden = true;
+    // 3.9.7：悬停卡片可能被固定着，关详情时一并清掉，下次打开不该弹回上一场的卡片
+    if (fdChart && fdChart.unpin) fdChart.unpin();
     document.body.classList.remove('kline-open');
     // 3.9.5：关掉详情就回到宏观列表的地址。replaceState 不新增历史条目，
     //   配合 openFed 的 pushState，「后退 = 关闭 / 前进 = 再开」正好一一对应。
