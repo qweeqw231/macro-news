@@ -74,7 +74,7 @@ HTML 的默认视图是要闻流（搜索框 + 快讯列表）。对**每天都�
 | # | 区块 | 内容 | 数据来源 | 是否由脚本生成 |
 |---|---|---|---|---|
 | 1 | 定位说明 | 一句话定位 + 两个入口按钮（要闻流 / 行情） | 手写文案 | 否 |
-| 2 | 四个关键数字 | 已归档资讯条数、全量检索条数与天数、周期报告期数、行情标的/宏观卡片数 | `data/index.json`（`total`）、`data/history/index.json`（`total`、`days`）、`data/periodic/index.json`（`count`）；行情标的与宏观卡片数取自 `scripts/doc-numbers.mjs` 的 `scaleNumbers()`（与 README 标记同一份实现，不在首页脚本里另算） | 是 |
+| 2 | 四个关键数字 | 本地归档条数与天数、归档前历史条数与天数、周期报告期数、行情标的/宏观卡片数 | `data/index.json`（`total`、`days`）、`data/history/index.json`（`total`、`days`）、`data/periodic/index.json`（`count`）；行情标的与宏观卡片数取自 `scripts/doc-numbers.mjs` 的 `scaleNumbers()`（与 README 标记同一份实现，不在首页脚本里另算） | 是 |
 | 3 | 今日早报摘要 | 日期、覆盖区间与条数、`overview` 全文、前 3 条要点、`watch`、跳该新闻日归档 | `data/briefings/<day>.json` + `data/index.json` 的当日 `count` | 是 |
 | 4 | 六加六速览 | 6 个固定行情标的（上证 / 恒生 / 纳斯达克100 / 伦敦金 / 布伦特 / 美元指数）的价与涨跌幅；6 张宏观卡片（5 个宏观指标 + 联邦基金利率）的最新值与所属期 | `data/quotes.json`、`data/macro/index.json`、`data/fed/index.json` 的 `latest.t / latest.v / unit` | 是 |
 | 5 | 最新一期周期报告 | 最近一期周报 / 月报 / 年报的标题与区间，以及三类各多少期 | `data/periodic/index.json` 的 `reports[]`（读 `type / title / window.from / window.to`） | 是 |

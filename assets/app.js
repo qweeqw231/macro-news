@@ -29,7 +29,8 @@
     q: '',
     items: [],
     searchIdx: null,
-    searchTotal: 0,    // 62 天窗口内的去重总条数（search.json.total，非热段条数）
+    searchTotal: 0,    // 62 天窗口内的去重总条数（search.json.total）；只作参考，不当页面分母
+    searchHotTotal: 0, // 热段条数（search.json.hotTotal）—— 搜索分母只认这个
     searchHotDays: 0,  // 热段天数（search.json.hotDays）
     fuse: null,
     shown: PAGE,
@@ -875,7 +876,7 @@
   // 只存渲染需要的字段；正文只保留下方「当前可见」的那批（阅读器打开时直接有全文）
   const FEED_FIELDS = ['id', 'time', 'source', 'channel', 'title', 'summary', 'kind', 'url'];
 
-  // 要闻流的母集说明：空搜索时列表是「最新快照」，检索却覆盖全库 —— 不写清楚，
+  // 要闻流的母集说明：空搜索时列表是「最新快照」，检索却只覆盖热段索引 —— 不写清楚，
   // 同一个分类会出现「带关键词的条数 > 不带的条数」这种看起来自相矛盾的数字。
   // 3.10.5（评审 D-03）：还必须写明**这是哪个新闻日、从几点开始**。latest.json 只有
   //   最近 N 条，工作日 1,300+ 条里它只覆盖约 3.5 小时；不写出来就会被读成
@@ -886,7 +887,16 @@
     const shown = feedFoldActive() ? foldFeedItems(base).length : raw;
     const fold = raw > shown ? `（原始 ${raw} 条，同题合并 ${raw - shown} 条）` : '';
     return `${feedDayText(base)}最新快照 ${shown} 条${fold}` +
-      (S.total ? ` · 库内共 ${S.total} 条（输入关键词可检索全库）` : '');
+      (S.total ? ` · 本地归档共 ${S.total} 条（检索覆盖近期索引，更早进历史分片）` : '');
+  };
+
+  // 搜索分母统一取热段（search.json 的 hotTotal）：索引里只有这几天，
+  // 拿 62 天窗口的 total 当分母会让「命中 ÷ 分母」不可比（评审 D-05 / D-02）。
+  // 老产物没有 hotTotal 时退回实际装入的条数，仍然只反映「这次真能搜到多少」。
+  const searchScopeText = () => {
+    const n = S.searchHotTotal || (S.searchIdx ? S.searchIdx.length : 0);
+    const num = n.toLocaleString();
+    return S.searchHotDays ? `近 ${S.searchHotDays} 天 ${num} 条` : `近期索引 ${num} 条`;
   };
 
   // 形如「当前新闻日 12-12（北京 08:00 起）· 覆盖 10:06 起 · 」
@@ -1515,9 +1525,10 @@
       searchIdxPromise = loadSearchIndex()
         .then((d) => {
           S.searchIdx = d.items || [];
-          // 2.30.0：search.json 只装热段（最近 7 个新闻日），total 仍是 62 天窗口内的
-          //   去重总条数 ——「全库 N 条」口径不变，不能退化成热段条数（7k）。
+          // 2.30.0：search.json 只装热段（最近 7 个新闻日）。3.10.8 起页面分母改用
+          //   hotTotal（真正装进索引的条数）—— total 是 62 天窗口口径，与命中数不可比。
           S.searchTotal = Number(d.total) || S.searchIdx.length;
+          S.searchHotTotal = Number(d.hotTotal) || S.searchIdx.length;
           S.searchHotDays = Number(d.hotDays) || 0;
           S.fuse = new window.Fuse(S.searchIdx, {
             includeScore: true, ignoreLocation: true,
@@ -1638,9 +1649,9 @@
     renderFilters();
     renderFeed();
     // 2.30.0：search.json 只装热段，命中数只代表「近期」；不点明范围会被读成
-    //   「58k 条里只有这 7 条」。total 仍是 62 天窗口口径，历史检索是另一段。
-    const scopeHint = S.searchHotDays ? `（当前仅搜近 ${S.searchHotDays} 天，更早请用历史检索）` : '';
-    $('#qMeta').textContent = `全库 ${S.searchTotal} 条中命中 ${res.length} 条${scopeHint}`;
+    //   「58k 条里只有这 7 条」。3.10.8 起分母也换成热段条数，命中与分母同口径。
+    $('#qMeta').textContent =
+      `${searchScopeText()}中命中 ${res.length} 条（更早的新闻进历史分片）`;
     renderRelatedReports(S.q);
     syncHistBar();
   }
@@ -1681,8 +1692,8 @@
     if (!on) return;
     const btn = $('#qHistBtn');
     btn.textContent = HIST.manifest
-      ? `在历史中搜索（${HIST.manifest.total.toLocaleString()} 条）`
-      : '在历史中搜索';
+      ? `在历史分片中搜索（${HIST.manifest.total.toLocaleString()} 条）`
+      : '在历史分片中搜索';
     // manifest 只有 ~1KB，但也不在首屏拉：等用户真的搜索了再取
     if (!HIST.manifest) ensureHistManifest().then(syncHistBar).catch(() => {});
     const sel = $('#qHistMonth');
@@ -1763,7 +1774,7 @@
       renderFilters();
       renderFeed();
       $('#qMeta').textContent =
-        `全库 ${S.searchTotal} 条中命中 ${(S.recentHits || []).length} 条 · 历史追加 ${added} 条（列表末尾，标「历史」）`;
+        `${searchScopeText()}中命中 ${(S.recentHits || []).length} 条 · 历史分片追加 ${added} 条（列表末尾，标「历史」）`;
     };
     const worker = async () => {
       while (queue.length) {
@@ -4945,7 +4956,7 @@
       S.items = d.items;
       S.total = d.total || (d.items || []).length;
       // 走一遍空搜索分支：首次加载就把「母集」说明写进 #qMeta
-      // （空搜索 = 最新快照 200 条，带关键词 = 全库 17092 条），同时渲染筛选条与列表
+      // （空搜索 = 最新快照 N 条，带关键词 = 热段 N 条中命中 M 条），同时渲染筛选条与列表
       // 2.7.2：刷新时列表已经在首帧画好了 —— 新快照和它一致就一个节点都不动，
       //   只在顶部多出条目时补插；结构对不上（换了筛选 / 条目被删改）才整块重建。
       if (!patchFeed()) runSearch('');

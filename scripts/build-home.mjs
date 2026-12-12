@@ -232,8 +232,8 @@ function renderStats(d) {
   const reportCount = d.periodic.count || d.periodic.reports.length;
   const histDays = Array.isArray(d.history.days) ? d.history.days.length : d.history.days;
   const items = [
-    { v: int(d.index.total), k: '条已归档资讯' },
-    { v: int(d.history.total), k: `条全量检索（${int(histDays)} 天）` },
+    { v: int(d.index.total), k: `条本地归档（${int(d.days.length)} 天）` },
+    { v: int(d.history.total), k: `条归档前历史（${int(histDays)} 天）` },
     { v: `${int(reportCount)} 期`, k: '周报 / 月报 / 年报' },
     { v: `${d.scale.quoteInstruments} / ${d.scale.macroCards}`, k: '行情标的 / 宏观卡片' },
   ];
