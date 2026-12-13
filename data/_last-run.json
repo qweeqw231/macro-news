@@ -6,84 +6,87 @@
     "consecutiveSkips": 0
   },
   "runner": "cloud",
-  "startedAt": "2026-12-13T20:38:08.718Z",
-  "durationMs": 32048,
+  "startedAt": "2026-12-13T20:53:27.838Z",
+  "durationMs": 20744,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 20489
+      "ms": 15663
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
-      "ok": true,
-      "count": 50,
-      "ms": 1298
+      "ok": false,
+      "count": 0,
+      "ms": 10497,
+      "error": "fetch failed",
+      "causeCode": "UND_ERR_CONNECT_TIMEOUT",
+      "causeMessage": "Connect Timeout Error (attempted addresses: 120.25.174.8:443, timeout: 10000ms)"
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 2469
+      "ms": 1412
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 879
+      "ms": 676
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 2299
+      "ms": 1780
     },
     {
       "id": "fed",
       "label": "美联储",
       "ok": true,
       "count": 20,
-      "ms": 1587
+      "ms": 705
     },
     {
       "id": "ecb",
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 1958
+      "ms": 1036
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 7023
+      "ms": 4304
     }
   ],
-  "quotes": 58,
-  "added": 3,
+  "quotes": 76,
+  "added": 0,
   "news": {
     "cap": 1800,
     "capped": false,
     "candidates": 5984,
     "kept": 5984,
     "evicted": 0,
-    "deduped": 187,
+    "deduped": 140,
     "days": [
       {
         "day": "2026-12-13",
-        "incoming": 174,
+        "incoming": 124,
         "candidates": 324,
         "kept": 324,
         "evicted": 0,
-        "deduped": 171,
-        "added": 3
+        "deduped": 124,
+        "added": 0
       },
       {
         "day": "2026-12-11",
@@ -122,6 +125,5 @@
         "added": 0
       }
     ]
-  },
-  "quoteError": "18/66 失败：东财批量失败：HTTP 502"
+  }
 }
