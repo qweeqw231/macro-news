@@ -1,5 +1,52 @@
 # 更新日志
 
+## [3.12.2] - 2026-12-13
+
+### 修复：图谱刷新后丢失选中项（视口与布局坐标明确不抢）
+
+现象：选中一个主题，刷新，回到「全部显示 + 力导向另一个初态」。
+
+先分清刷新到底丢了什么：
+
+- **新闻日**在 URL 子段（`#view-graph/2026-12-11`），**层筛选**在 sessionStorage
+  `macroNewsUI.v1.graph.layers` —— 这两样刷新都在。
+- **选中态**只在内存：`getState()` 原来只回 layers，`loadDay()` 还会显式清 `S.sel`，
+  所以刷新后 emphasis 焦点、hover 锁、tooltip 门禁、详情面板一起归零。
+- **视口与节点坐标**从设计上就不持久：`renderChart()` 每次 `setOption(..., true)`，
+  force 布局初值随机（ECharts 5.6.1 的 `Math.random` 落点），连「切页签回来」都会重排一次。
+
+修法（只动 `assets/graph.js`）：
+
+- `getState()` 增 `sel: { day, type, id, name }`；`restore()` **不直接写 `S.sel`** ——
+  boot 早于 `show()`，紧随其后的 `loadDay()` 会清空它，所以只存 `pendingSel`。
+- 落点在 `show()` 首次 `renderChart()` 之后（那时 `nodeIndex` / `linkIndex` 才建好）：
+  `applyPendingSelection()` 校验通过后调 `select(type, id, true)`，emphasis 锁、hover
+  门禁、面板内容全部由现成的 `applyHighlight()` / `renderSelection()` 重建。图表未就绪
+  （ECharts 未到/加载失败）就保留 pending，等下次 `show()`，绝不在 chart 为空时锁 hover。
+- **手机不弹抽屉**：恢复态置 `suppressDrawer`，`syncDrawer()` 只亮高亮与面板内容；
+  用户再点一次节点照常弹。
+- **跨日口径**：归档按新闻日切开、每日节点集合不同 —— 存储的 `day` 与解析出的日不一致
+  就静默清空 + `#gpDayNote` 一行提示，不做 id/key 模糊匹配；当日没有该 id（该层被关 /
+  当日 0 热度 / 相关边样本不足）当没选中，**不替用户开层**；事件节点 `ev-<theme>-<n>`
+  的序号每天按热度重排，不跨日恢复。
+- 视口（缩放/平移）与布局坐标**这次不做**：坐标要稳只能建档时写进归档（数据管线改动），
+  在没有稳定坐标的前提下还原视口只会「还原了窗口却看到另一张图」。
+
+**验证**（headless Chrome + CDP，四视口，选中 `th-fed` 后刷新）：
+
+| 场景 | 结果 |
+| --- | --- |
+| 1980×1080 / 1280×800 / 768×900 刷新 | 选中保持、面板同步、无多余提示 |
+| 390×844 刷新 | 选中保持、抽屉不自动弹、面板内容已就位；再点一次可弹 |
+| 切页签往返（三档桌面） | 选中保持 |
+| 同日刷新事件节点 `ev-ashare-1` | 保持 |
+| 存储 12-11、URL 落 12-10 | 清空 +「属于 2026-12-11，已切到 2026-12-10，回到全览」 |
+| `#view-graph/2026-08-01`（超出窗口） | 规范化到 2026-10-05 + 提示，无选中残留 |
+
+回归：`node --test "tests/*.test.mjs"` **726 项全绿**。缓存串：`graph.js` `20261213a` →
+`20261213g`；共享四文件 `20261213f` 与 `GRAPH_ASSET_V 20261212b` 未动；
+`assets-version.lock.json` 由 `--write` 重生成。
+
 ## [3.12.1] - 2026-12-13
 
 ### 修复：手机上「点归档未加载完就刷新」会回到图谱（地址栏比屏幕慢一拍）

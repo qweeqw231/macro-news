@@ -56,6 +56,9 @@
     sel: null,            // { type: 'node' | 'edge', id }
     scope: null,          // 选中谱系的可视范围 { nodes:Set, edges:Set }；未选中为 null
     hoverLocked: false,   // series.emphasis.disabled 当前是否为 true（选中态下锁住 hover）
+    pendingSel: null,     // 刷新恢复用 { day, type, id, name }：等 renderChart 建好索引才落
+    suppressDrawer: false, // 恢复态：手机上只亮图与面板内容，不把底部抽屉拉起来
+    selNote: '',          // 恢复失败的一行提示（与日期规范化提示共用 #gpDayNote）
     chart: null,
     echartsFailed: false,
     mobile: false,
@@ -85,14 +88,51 @@
   };
 
   // ── 状态（存 uiState.graph，同标签刷新恢复；不写进 URL）──────────────────
+  //
+  // 3.12.2：除层筛选外，还把「选中项 + 它属于哪个新闻日」存下来。
+  //   · 选中项不能直接写回 S.sel —— restore() 在 boot 里、早于 show()，紧随其后的
+  //     loadDay() 会清空 S.sel（切日本来就该清），所以只存 pending，等 renderChart()
+  //     建好 nodeIndex / linkIndex 再落（见 applyPendingSelection）。
+  //   · 存 day 是为了跨日判定：归档按新闻日切开、每天节点集合不同，day 不符就不猜。
   function restore(state) {
-    if (!state || typeof state !== 'object' || !state.layers) return;
-    for (const l of LAYERS) {
-      if (typeof state.layers[l.id] === 'boolean') S.layers[l.id] = state.layers[l.id];
+    if (!state || typeof state !== 'object') return;
+    if (state.layers) {
+      for (const l of LAYERS) {
+        if (typeof state.layers[l.id] === 'boolean') S.layers[l.id] = state.layers[l.id];
+      }
+    }
+    const g = state.sel;
+    if (g && (g.type === 'node' || g.type === 'edge') && typeof g.id === 'string' && g.id) {
+      S.pendingSel = {
+        day: typeof g.day === 'string' ? g.day : '',
+        type: g.type,
+        id: g.id,
+        name: typeof g.name === 'string' ? g.name : '',
+      };
     }
   }
   function getState() {
-    return { layers: { hot: S.layers.hot, trans: S.layers.trans, corr: S.layers.corr } };
+    return {
+      layers: { hot: S.layers.hot, trans: S.layers.trans, corr: S.layers.corr },
+      sel: S.sel ? { day: S.day || '', type: S.sel.type, id: S.sel.id, name: selName(S.sel) } : null,
+    };
+  }
+
+  /** 选中项的显示名：只给「恢复失败」那一行提示用，取不到就返回空串 */
+  function selName(sel) {
+    if (!S.doc || !sel) return '';
+    if (sel.type === 'edge') {
+      const tr = (S.doc.transmissions || []).find((x) => x.id === sel.id);
+      if (tr) return tr.label || '';
+      const co = (S.doc.correlations || []).find((x) => x.id === sel.id);
+      return co ? `${instShort(co.a)} × ${instShort(co.b)}` : '';
+    }
+    const t = (S.doc.themes || []).find((x) => x.id === sel.id);
+    if (t) return t.name;
+    const n = (S.doc.instruments || []).find((x) => x.id === sel.id);
+    if (n) return n.name;
+    const e = (S.doc.events || []).find((x) => x.id === sel.id);
+    return e ? e.title : '';
   }
 
   // ── ECharts 按需注入 ───────────────────────────────────────────────────
@@ -188,6 +228,7 @@
     S.sel = null;
     S.scope = null;       // 切日后旧谱系范围作废（renderChart 会重建）
     S.hoverLocked = false; // setOption(notMerge) 会重置 series，锁状态归零
+    S.selNote = '';       // 恢复失败的提示只对那一天的刷新有效，切日即失效
     return true;
   }
 
@@ -724,8 +765,9 @@
       `<input type="date" class="gp-date" id="gpPick" value="${esc(cur)}" min="${esc(S.days[0])}" max="${esc(latestDay())}" step="1" aria-label="选择新闻日">` +
       `<button type="button" class="gp-day" data-day="${esc(next)}"${next ? '' : ' disabled'} title="${esc(nextTitle)}">后一新闻日 ›</button>`;
     if (note) {
-      note.hidden = !S.note;
-      note.textContent = S.note || '';
+      const text = [S.note, S.selNote].filter(Boolean).join(' ');
+      note.hidden = !text;
+      note.textContent = text;
     }
     setTitleDay(doc ? doc.day : '');
     if (!doc) {
@@ -853,27 +895,69 @@
     const box = $('#gpSel');
     const bd = $('#gpBackdrop');
     if (!box) return;
-    const open = S.mobile && !!S.sel;
+    // suppressDrawer：刷新恢复的选中项只亮图与面板内容，不主动把手机抽屉拉起来
+    const open = S.mobile && !!S.sel && !S.suppressDrawer;
     box.classList.toggle('is-open', open);
     if (bd) bd.hidden = !open;
   }
 
-  function select(type, id) {
+  /** 选中。silentDrawer = true 只在「刷新恢复」时用：手机上不弹抽屉 */
+  function select(type, id, silentDrawer) {
     S.sel = { type, id };
+    S.suppressDrawer = !!silentDrawer;
+    S.selNote = '';
     renderSelection();
     applyHighlight();
   }
 
   function clearSelection() {
     S.sel = null;
+    S.suppressDrawer = false;
+    S.selNote = '';
     renderSelection();
+    renderHead();          // 提示行与选中态同生共死，清选中时一并撤掉
     applyHighlight();
+  }
+
+  /** 刷新恢复：把 pending 的选中项落回图上。调用点只在 show() 里首次 renderChart() 之后 ——
+   *  那时 nodeIndex / linkIndex 才建好，emphasis 锁与 tooltip 门禁也能靠 select() 现成重建。
+   *  口径（与归档「按新闻日切开、每天节点集合不同」对齐）：
+   *   · 日不一致 → 静默清空 + 一行提示，不做 id/key 的模糊跨日匹配；
+   *   · 当日没有这个 id（该层被关 / 当日无热度 / 相关边样本不足）→ 当没选中，不替用户开层；
+   *   · 事件节点不跨日恢复：id 里的序号每天按热度重排，跨日会指向另一条新闻。
+   *  返回是否真的落上了选中项。 */
+  function applyPendingSelection() {
+    const p = S.pendingSel;
+    if (!p) return false;
+    if (!S.chart || !S.doc) return false;   // 图还没建好（ECharts 未到/加载失败）：留着下次 show() 再试
+    S.pendingSel = null;
+    const who = p.name ? `「${p.name}」` : '选中项';
+    if (p.day && S.day && p.day !== S.day) {
+      S.sel = null;
+      S.selNote = `上次选中的${who}属于 ${p.day}，已切到 ${S.day}，回到全览。`;
+      renderSelection();
+      renderHead();
+      applyHighlight();
+      return false;
+    }
+    const hit = p.type === 'node' ? S.nodeIndex.has(p.id) : S.linkIndex.has(p.id);
+    if (!hit) {
+      S.sel = null;
+      S.selNote = `上次选中的${who}不在当日图谱里（该层已关或当日无数据），回到全览。`;
+      renderSelection();
+      renderHead();
+      applyHighlight();
+      return false;
+    }
+    select(p.type, p.id, true);
+    return true;
   }
 
   /** 用户切日（前/后按钮、日期控件）：可能选到无归档的日期 → 规范到最近可用日 + 提示 */
   async function navigate(want) {
     const target = resolveDay(want);
     if (!target) return;
+    S.pendingSel = null;               // 用户自己换日：刷新恢复的待落选中项作废
     const note = dayNote(want, target);
     if (target === S.day && S.doc) {
       S.note = note;
@@ -1021,6 +1105,9 @@
       return;
     }
     renderChart();
+    // 刷新恢复的选中项只能在这里落：上面这次 renderChart 才建好 nodeIndex / linkIndex，
+    // 也才让 applyHighlight 有图可 dispatch（chart 未建时既不锁 hover 也不报错）。
+    applyPendingSelection();
     if (S.chart) S.chart.resize();
     if (first) alignBelowHeader();
   }
