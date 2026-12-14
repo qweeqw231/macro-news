@@ -17,6 +17,23 @@
     return v || fallback;
   };
 
+  // 多期限同屏的固定配色（与主题色系一致，四档以内都能分开）
+  const SERIES_COLORS = ['#8a5a2b', '#2c5e8e', '#a34a3a', '#3d7a6b'];
+
+  const cleanBars = (bars) => (Array.isArray(bars) ? bars : [])
+    .map((b) => {
+      const v = Number(b && b.v);
+      const t = String((b && b.t) || '');
+      return {
+        t,
+        s: String((b && b.s) || t),   // 聚合桶的期首日期；日频没有 s，等于 t
+        v,
+        h: Number.isFinite(Number(b && b.h)) ? Number(b.h) : v,
+        l: Number.isFinite(Number(b && b.l)) ? Number(b.l) : v,
+      };
+    })
+    .filter((b) => b.t && Number.isFinite(b.v));
+
   class MacroChart {
     constructor(root) {
       this.root = root;
@@ -25,6 +42,9 @@
       root.appendChild(this.canvas);
       this.ctx = this.canvas.getContext('2d');
       this.bars = [];
+      this.series = null;       // 多期限同屏：非空时按 series 画多条线，bars 只当时间轴
+      this.band = false;        // 区间带（单序列折线才开）
+      this.extremes = false;    // 极值标注（单序列折线才开）
       this.mode = 'line';       // line | bar
       this.unit = '';
       this.decimals = 2;
@@ -72,15 +92,53 @@
       const o = opts || {};
       cancelAnimationFrame(this._anim);
       clearTimeout(this._animEnd);
-      this.bars = (Array.isArray(o.bars) ? o.bars : [])
-        .map((b) => ({ t: String(b.t || ''), v: Number(b.v) }))
-        .filter((b) => b.t && Number.isFinite(b.v));
+      const multi = Array.isArray(o.series) ? o.series
+        .map((s, i) => ({
+          name: String((s && s.name) || ''),
+          color: (s && s.color) || SERIES_COLORS[i % SERIES_COLORS.length],
+          bars: cleanBars(s && s.bars),
+          domainBars: cleanBars(s && s.domainBars),
+        }))
+        .filter((s) => s.bars.length) : null;
+
+      if (multi && multi.length) {
+        this.domainBars = null;
+        this.series = multi.map((s) => ({
+          name: s.name,
+          color: s.color,
+          bars: s.bars,
+          map: new Map(s.bars.map((b) => [b.t, b])),
+          domainBars: cleanBars(s.domainBars || []),
+        }));
+        // 时间轴取各序列日期键的并集（中债/美债交易日历不同，不能按数组下标对齐）
+        const keys = [];
+        const seen = new Set();
+        const startOf = new Map();   // 每个日期键对应的聚合桶期首（值域锚定用）
+        for (const s of this.series) for (const b of s.bars) {
+          if (!seen.has(b.t)) { seen.add(b.t); keys.push(b.t); }
+          const st = b.s || b.t;
+          const prev = startOf.get(b.t);
+          if (!prev || st < prev) startOf.set(b.t, st);
+        }
+        keys.sort();
+        this.bars = keys.map((t) => ({ t, s: startOf.get(t) }));
+      } else {
+        this.series = null;
+        this.bars = cleanBars(o.bars);
+        this.domainBars = Array.isArray(o.domainBars) ? cleanBars(o.domainBars) : null;
+      }
       this.mode = o.mode === 'bar' ? 'bar' : 'line';
+      this.band = !!o.band && !this.series && this.mode === 'line';
+      this.extremes = !!o.extremes && !this.series && this.mode === 'line';
       this.unit = o.unit || '';
       this.decimals = Number.isFinite(o.decimals) ? o.decimals : 2;
       this.freq = o.freq || 'D';
       this.name = o.name || '';
       this.hover = -1;
+      // 切聚合周期（日↔周↔月↔年）时由 app.js 传 resetZoom：点数的含义变了
+      // （255 个周点 ≠ 255 个日点），沿用旧的可视点数会把值域窗口缩到最近一小段，
+      // 表现为「切周期后 Y 轴跳一下」。这里回到整段区间，四个周期看到同一组收盘价。
+      if (o.resetZoom) { this.barsShown = 0; this.offset = 0; this._zoomTarget = 0; }
       const total = this.bars.length;
       if (total) {
         // 与 K 线一致：新数据沿用当前可见点数，只做上下限钳制；
@@ -102,6 +160,10 @@
       cancelAnimationFrame(this._anim);
       clearTimeout(this._animEnd);
       this.bars = [];
+      this.series = null;
+      this.domainBars = null;   // 值域锚定用的未聚合序列（切周期时 Y 轴口径不变）
+      this.band = false;
+      this.extremes = false;
       this.barsShown = 0;
       this.offset = 0;
       this.hover = -1;
@@ -348,8 +410,33 @@
       const view = this.bars.slice(start, end);
 
       // ---- 值域（按可见窗口算，和 K 线缩放后纵轴自适应一致） ----
+      // 单序列与多序列都只按 close（v）取值；区间带的 high/low 不参与。
+      // 聚合周期时用未聚合的日频 close 锚定值域（domainBars）——同一区间内
+      // 日/周/月/年看到的是同一组收盘价，Y 轴端点完全一致，切周期不跳。
+      // 窗口起点取首个可见桶的**期首**（s）：只按期末日期取会把区间开头那几天的
+      // 日频收盘价漏在窗口外，日频与周频的极值就可能对不上。
+      const t0 = view[0].s || view[0].t;
+      const t1 = view[n - 1].t;
+      const windowOf = (list) => {
+        if (!list || !list.length) return null;
+        const win = list.filter((b) => b.t >= t0 && b.t <= t1);
+        return win.length ? win : null;
+      };
       let lo = Infinity, hi = -Infinity;
-      for (const b of view) { if (b.v < lo) lo = b.v; if (b.v > hi) hi = b.v; }
+      if (this.series) {
+        for (const s of this.series) {
+          const anchor = windowOf(s.domainBars)
+            || view.map((b) => s.map.get(b.t)).filter(Boolean);
+          for (const b of anchor) {
+            if (b.v < lo) lo = b.v;
+            if (b.v > hi) hi = b.v;
+          }
+        }
+      } else {
+        const anchor = windowOf(this.domainBars) || view;
+        for (const b of anchor) { if (b.v < lo) lo = b.v; if (b.v > hi) hi = b.v; }
+      }
+      if (!Number.isFinite(lo) || !Number.isFinite(hi)) { lo = 0; hi = 1; }
       if (this.mode === 'bar') { lo = Math.min(0, lo); hi = Math.max(0, hi); }
       if (lo === hi) { const d = Math.abs(lo) * 0.05 || 1; lo -= d; hi += d; }
       else {
@@ -403,7 +490,33 @@
         ctx.moveTo(pad.l, zeroY + 0.5);
         ctx.lineTo(w - pad.r, zeroY + 0.5);
         ctx.stroke();
+      } else if (this.series) {
+        this._drawSeries(ctx, view, xOf, yOf, pad, plotW, plotH);
       } else {
+        // 区间带：期内 high/low（16% 透明），只在单序列时画；超出值域的上下沿裁到绘图区
+        if (this.band) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(pad.l, pad.t, plotW, plotH);
+          ctx.clip();
+          ctx.beginPath();
+          for (let i = 0; i < n; i++) {
+            const x = xOf(i);
+            const y = Math.max(pad.t, Math.min(pad.t + plotH, yOf(view[i].h)));
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          for (let i = n - 1; i >= 0; i--) {
+            const x = xOf(i);
+            const y = Math.max(pad.t, Math.min(pad.t + plotH, yOf(view[i].l)));
+            ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          ctx.fillStyle = accent;
+          ctx.globalAlpha = 0.16;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.restore();
+        }
         // 面积
         ctx.beginPath();
         for (let i = 0; i < n; i++) {
@@ -439,6 +552,29 @@
           ctx.arc(xOf(n - 1), yOf(view[n - 1].v), 2.2, 0, Math.PI * 2);
           ctx.fillStyle = accent;
           ctx.fill();
+        }
+        // 极值标注：可见窗口内 close 的最高/最低
+        if (this.extremes && n > 1) {
+          let iMax = 0, iMin = 0;
+          for (let i = 1; i < n; i++) {
+            if (view[i].v > view[iMax].v) iMax = i;
+            if (view[i].v < view[iMin].v) iMin = i;
+          }
+          ctx.font = '10px system-ui';
+          ctx.fillStyle = accent;
+          const mark = (i, above) => {
+            const x = xOf(i), y = yOf(view[i].v);
+            ctx.beginPath();
+            ctx.arc(x, y, 2.4, 0, Math.PI * 2);
+            ctx.fill();
+            const txt = this._fmtAxis(view[i].v) + this.unit;
+            const tw = ctx.measureText(txt).width;
+            const tx = Math.max(pad.l, Math.min(w - pad.r - tw, x - tw / 2));
+            const ty = above ? Math.max(pad.t + 10, y - 7) : Math.min(pad.t + plotH - 2, y + 14);
+            ctx.fillText(txt, tx, ty);
+          };
+          mark(iMax, true);
+          if (iMin !== iMax) mark(iMin, false);
         }
       }
 
@@ -480,24 +616,46 @@
         const b = view[this.hover];
         const abs = start + this.hover;          // 绝对索引：用于「较上期」取真实上一期
         const x = xOf(this.hover);
-        const y = yOf(b.v);
-        ctx.strokeStyle = '#9a9a9a';
-        ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + plotH); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        ctx.arc(x, y, 3.2, 0, Math.PI * 2);
-        ctx.fillStyle = accent;
-        ctx.fill();
+        const colors = [];
+        let diff = null;
+        let lines;
+        if (this.series) {
+          // 多期限同屏：只画竖线，浮窗逐档列出该期的值
+          ctx.strokeStyle = '#9a9a9a';
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + plotH); ctx.stroke();
+          ctx.setLineDash([]);
+          lines = [this._fmtTick(b.t, true)];
+          colors.push('#555');
+          for (const s of this.series) {
+            const hit = s.map.get(b.t);
+            lines.push(`${s.name} ${hit ? this._fmtAxis(hit.v) + this.unit : '—'}`);
+            colors.push(s.color);
+          }
+        } else {
+          const y = yOf(b.v);
+          ctx.strokeStyle = '#9a9a9a';
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + plotH); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = accent;
+          ctx.fill();
 
-        const prev = abs > 0 ? this.bars[abs - 1] : null;
-        const diff = prev ? b.v - prev.v : null;
-        const lines = [
-          this._fmtTick(b.t, true),
-          `${this._fmtAxis(b.v)}${this.unit}`,
-        ];
-        if (diff !== null) lines.push(`较上期 ${diff >= 0 ? '+' : ''}${this._fmtAxis(diff)}${this.unit}`);
+          const prev = abs > 0 ? this.bars[abs - 1] : null;
+          diff = prev ? b.v - prev.v : null;
+          lines = [
+            this._fmtTick(b.t, true),
+            `${this._fmtAxis(b.v)}${this.unit}`,
+          ];
+          colors.push('#555', ink);
+          if (diff !== null) {
+            lines.push(`较上期 ${diff >= 0 ? '+' : ''}${this._fmtAxis(diff)}${this.unit}`);
+            colors.push(diff >= 0 ? up : down);
+          }
+        }
         ctx.font = '12px system-ui';
         const tw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 18;
         const th = lines.length * 17 + 12;
@@ -510,10 +668,54 @@
         ctx.strokeRect(bx + 0.5, by + 0.5, tw, th);
         ctx.textAlign = 'left';
         lines.forEach((l, i) => {
-          ctx.fillStyle = i === 0 ? '#555' : (i === 2 && diff !== null ? (diff >= 0 ? up : down) : ink);
+          ctx.fillStyle = colors[i] || ink;
           ctx.fillText(l, bx + 9, by + 16 + i * 17);
         });
       }
+    }
+
+    // 多期限同屏：每个期限一条线，按日期键对齐（缺值处断开，不硬连）
+    _drawSeries(ctx, view, xOf, yOf, pad, plotW, plotH) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pad.l, pad.t, plotW, plotH);
+      ctx.clip();
+      for (const s of this.series) {
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i < view.length; i++) {
+          const b = s.map.get(view[i].t);
+          if (!b) { started = false; continue; }
+          const x = xOf(i), y = yOf(b.v);
+          if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 1.5;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 图例：左上角，半透明白底，避免压在网格上看不清
+      ctx.font = '11px system-ui';
+      ctx.textAlign = 'left';
+      let lw = 0;
+      for (const s of this.series) lw = Math.max(lw, ctx.measureText(s.name).width);
+      const boxW = lw + 34;
+      const boxH = this.series.length * 15 + 8;
+      ctx.fillStyle = 'rgba(255,255,255,.88)';
+      ctx.fillRect(pad.l + 4, pad.t + 4, boxW, boxH);
+      this.series.forEach((s, i) => {
+        const y = pad.t + 14 + i * 15;
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pad.l + 10, y - 3);
+        ctx.lineTo(pad.l + 22, y - 3);
+        ctx.stroke();
+        ctx.fillStyle = cssVar('--ink', '#2b2b2b');
+        ctx.fillText(s.name, pad.l + 27, y);
+      });
     }
 
     _fmtAxis(v) {

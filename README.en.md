@@ -59,7 +59,7 @@ Collection is split into five automatic pipelines (the briefing and history slic
 | ① | **News + quotes** | GitHub Actions `collect.yml` (triggered externally by the Cloudflare Worker) | 15 minutes | `data/archive/`, `latest.json`, `search.json`, `quotes.json` |
 | ② | **K-lines** | Actions `kline-full.yml` / `kline-minute.yml` | Full run daily at 12:23; last bar hourly | `data/kline/` |
 | ③ | **Point-in-time snapshots** | Actions `snapshot.yml` (Worker triggers every 30 minutes, backfills 5 days) | 30 minutes | `data/snapshots/` |
-| ④ | **Macro indicators** | Actions `snapshot.yml` (idempotent top-up for the current day after 17:00; each round refreshes the newest record's margin / CGB / UST tenors from the source) | Every trading day | `data/macro/daily.json`, `data/macro/<key>.json`, `kline/cgb_1y*` |
+| ④ | **Macro indicators** | Actions `snapshot.yml` (idempotent top-up for the current day after 17:00; each round refreshes the newest record's margin / CGB / UST tenors from the source) | Every trading day | `data/macro/daily.json`, `data/macro/<key>.json` |
 | ⑤ | **Local fallback / sync** | Windows scheduled tasks `MacroNews-Collect` / `MacroNews-Pull` | 120 minutes / 4 hours | Local `data/` (fallback collection, pull remote) |
 
 ```
@@ -87,7 +87,7 @@ Cloudflare Worker ──> │ after 17:00: collect-macro-if-due.mjs (idempotent)
   `sge_au9999` fetches Eastmoney `118.AU9999` every round while trading (day 09:00-15:30, night 20:00-02:30),
   then adopts the official SGE daily quote once after the 15:30 close (2.6.0);
   `usdcny` refreshes only at its publication time (09:15) and only when the stored value is not from today
-  (since 3.14.0 `cgb_1y` is no longer a quote instrument; 1Y CGB is carried by the `cn1y` macro series, and its K-line file is still updated daily).
+  (since 3.14.0 `cgb_1y` is no longer a quote instrument; 1Y CGB is carried by the `cn1y` macro series).
 - **News**: 8 sources fail independently; items are first deduplicated idempotently by `id`, then by the 2.4.5 "same-story merge" rules:
   same `url`, or same source + same time + same body/title ⇒ keep only one; channels are resolved by specificity
   `A-shares/China > domestic finance > FX/commodities/US equities > global`, and within the same channel the longer body wins.
@@ -198,7 +198,7 @@ both return the name "上证50" (verified 2026-11-02; see CHANGELOG).
 
 ### 2.4 Pipeline ④: macro (after 17:00, cloud)
 
-`node src/portfolio-collect.mjs` → <!--doc:macroIndicators-->12<!--/doc:macroIndicators--> macro indicators + 1Y government-bond daily K.
+`node src/portfolio-collect.mjs` → <!--doc:macroIndicators-->12<!--/doc:macroIndicators--> macro indicators.
 (<!--doc:macroIndicators-->12<!--/doc:macroIndicators--> = ChinaBond 1Y/5Y/10Y/30Y + US Treasury 2Y/5Y/10Y/30Y + margin financing, social financing, CPI, PMI.
 The four ChinaBond tenors come from **one request for the whole curve** and the four US tenors from adjacent columns of a single Eastmoney table,
 so adding tenors adds no requests. ChinaBond has no 2Y key tenor, hence no cn2y.)
@@ -206,7 +206,7 @@ Hooked into `snapshot.yml`: `scripts/collect-macro-if-due.mjs` checks every 30 m
 collects only after **17:00 on a Beijing working day when the day has no record yet** (17:13 / 17:43 are natural retries).
 17:00 is the lower bound: the ChinaBond curve is published after 17:00, and collecting at 16:30 would treat yesterday's value as today's.
 Each gate also first runs `scripts/backfill-macro.mjs --days 14`: backfill missing daily records for the last 14 days
-(margin financing / US Treasury tenors by target date, all four ChinaBond tenors in one curve request which also tops up the 1Y daily K,
+(margin financing / US Treasury tenors by target date, all four ChinaBond tenors in one curve request,
 social financing / CPI / PMI from the latest monthly value);
 when there is no gap it only reads a file once and sends no request.
 **Daily sources**: margin financing / US Treasury tenors prefer the Eastmoney data center (reachable from GitHub Actions);
@@ -449,7 +449,7 @@ Each record carries `price / prevClose / changePct / asOf / priceSource / note`.
 | `usdcny_mid` | After 09:15 and only when the stored value is not today (China Foreign Exchange Trade System; one value per day, no history) |
 
 > `cgb_1y` was removed from the quote list in 3.14.0; 1Y CGB is now carried by the `cn1y` macro series
-> (plus 5Y/10Y/30Y), while `data/kline/cgb_1y.json` keeps being written for the topic pages.
+> (plus 5Y/10Y/30Y). The site reads `data/macro/cn*.json`; `kline/cgb_1y*` is no longer a page data source.
 
 **Freshness states (2.4.0 / 2.4.1)**: only a **provable source time** (Eastmoney `f124` / Tencent time field) allows the label "live";
 source time ≤ **5 minutes** = live; market **not in session** and source time ≥ the most recent close = `Closed` / `Closed (holiday)`
@@ -565,7 +565,7 @@ node src/collect.mjs
 # Backfill missing point-in-time snapshots for the last 5 days
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\snapshot-collect-and-push.ps1 -Backfill 5
 
-# Closing snapshot + macro + 1Y government-bond daily K
+# Closing snapshot + macro indicators
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\portfolio-collect-and-push.ps1
 
 # Refresh only the last daily K of the current session (add --dry-run to inspect without writing)
@@ -927,8 +927,7 @@ feature nor cheap enough to justify the same scheduling cost, so we skip it.
 | Portfolio | Tencent `hf_XAU` / `hf_XAG` / `hf_OIL` / `usNDX` | London gold/silver, Brent, Nasdaq 100 | Eastmoney `100.NDX100` |
 | Portfolio | SGE official site | Shanghai gold Au99.99 | estimated fallback (note=estimated) |
 | Portfolio | China Foreign Exchange Trade System `ccpr.json` | CNY central parity rate | None (since 2.15.0 the offshore rate is no longer substituted) |
-| Portfolio | ChinaBond `queryGjqxInfo` | 1Y government-bond yield | none |
-| Macro | Eastmoney data center / PBoC / NBS | margin financing, 10Y US Treasury, social financing, CPI, PMI | SSE+SZSE / FRED |
+| Macro | ChinaBond / Eastmoney data center / PBoC / NBS | CGB 1Y/5Y/10Y/30Y and US Treasury 2Y/5Y/10Y/30Y yields, margin financing, social financing, CPI, PMI | SSE+SZSE / FRED |
 | News | Wallstreetcn / Eastmoney / Sina / China News Service / PBoC / Fed / ECB / NBS | flash news and policy releases | none |
 
 Fetch infrastructure `src/em.mjs`: host mirrors, 90ms global rate limit, exponential backoff, **circuit breakers isolated by host group**, disk cache.
@@ -961,7 +960,7 @@ macro-news/
 │   ├── em.mjs         mirrors / rate limit / backoff / circuit breaker / cache
 │   ├── snapshot.mjs   point-in-time snapshots (am/pm, with the close-time table in §3.1)
 │   ├── portfolio.mjs  portfolio quotes + 12 macro indicators (CGB/UST tenors + margin/social/CPI/PMI)
-│   └── portfolio-collect.mjs  macro + 1Y government-bond daily K (after 17:00 on workdays, cloud)
+│   └── portfolio-collect.mjs  macro indicators (CGB/UST tenors + margin/social/CPI/PMI; after 17:00 on workdays, cloud)
 ├── scripts/           serve · export-history · push-data.sh · update-kline-{full,minute,last} · PowerShell tasks
 ├── scripts/briefing/  prepare · publish · pipeline · generate · ensure · core · run-ensure.ps1 (briefing three stages and fallback)
 ├── docs/superpowers/specs/  design docs (2.2.0 history news / 2.2.1 briefing resilience / 2.3.0 three stages)

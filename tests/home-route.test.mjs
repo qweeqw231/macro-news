@@ -153,3 +153,42 @@ test('URL 契约：打开 pushState、关闭 replaceState、hashchange 只开合
   assert.match(app, /function restoreFedScroll\(\)/);
   assert.match(app, /uiState && uiState\.fed/);
 });
+
+// ── 3.14.0：宏观子段扩容（fed / cn / us）─────────────────────────────────
+// 产品规则：子段先取白名单再分派 —— cn/us 滚到国债专区，fed 才开弹窗，
+// 未知子段仍回列表；不能因为白名单加了两项就让所有子段都弹联邦基金。
+
+test('宏观子段白名单：fed / cn / us 各自可辨，其余一律空串', () => {
+  assert.equal(R.macroSubFromHash('#view-macro/fed'), 'fed');
+  assert.equal(R.macroSubFromHash('#view-macro/cn'), 'cn');
+  assert.equal(R.macroSubFromHash('#view-macro/us'), 'us');
+  for (const h of ['#view-macro', '#view-macro/', '#view-macro/xyz', '#view-macro/CN',
+    '#view-macro/fed/2', '#view-feed/fed', '']) {
+    assert.equal(R.macroSubFromHash(h), '', `${h} 不是合法宏观子段`);
+  }
+  assert.equal(R.fedOpenFromHash('#view-macro/cn'), false, 'cn 不能被当成联邦基金弹窗');
+  assert.equal(R.fedOpenFromHash('#view-macro/us'), false, 'us 不能被当成联邦基金弹窗');
+  assert.equal(R.fedOpenFromHash('#view-macro/fed'), true);
+});
+
+test('cn / us 深链：仍解析成宏观视图，且不写首页标记', () => {
+  for (const sub of ['cn', 'us']) {
+    const h = `#view-macro/${sub}`;
+    assert.equal(R.parseHash(h), 'macro');
+    assert.equal(R.parseRouteHash(h).sub, sub);
+    const d = R.decide({ hash: h, sessionView: null, homeSeen: false });
+    assert.equal(d.view, 'macro');
+    assert.equal(d.markHomeSeen, false);
+  }
+});
+
+test('cn / us 的页面分派：等列表渲染完再滚专区；fed 仍只开弹窗', () => {
+  const app = read('assets/app.js');
+  assert.match(app, /function macroSubFromHash\(\)/);
+  assert.match(app, /async function revealMacroTopic\(topic\) \{\s*await renderMacroList\(\);/);
+  assert.match(app, /const sec = document\.querySelector\(`#macroTopic-\$\{topic\}`\)/);
+  assert.match(app, /if \(sub === 'fed'\) openFed\(\{ restore: true \}\);/);
+  assert.match(app, /else if \(sub\) revealMacroTopic\(sub\);/);
+  // 规范化只看「子段不在白名单」，而不是「有没有点号」
+  assert.match(app, /if \(macroUnknownSub\(\)\) history\.replaceState\(null, '', '#view-macro'\);/);
+});

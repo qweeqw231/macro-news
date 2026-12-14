@@ -2,8 +2,8 @@
   "note": "由 scripts/asset-version-guard.mjs --write 生成：每个 index.html 引用的 assets/ 资源的缓存串与本文件指纹。sha256_16 取内容 sha256 的前 16 位；内容变了就必须同步改 index.html 的 ?v=。",
   "assets": {
     "assets/app.js": {
-      "v": "20261214a",
-      "sha256_16": "90315831e4251305"
+      "v": "20261214d",
+      "sha256_16": "d911a67f5859c25d"
     },
     "assets/archive-time.js": {
       "v": "20261123c",
@@ -22,7 +22,7 @@
       "sha256_16": "d1ae75e0a27e0912"
     },
     "assets/fed-chart.js": {
-      "v": "20261214a",
+      "v": "20261214d",
       "sha256_16": "1808871fc67959bf"
     },
     "assets/fuse.min.js": {
@@ -38,8 +38,8 @@
       "sha256_16": "8e042c302be8ae48"
     },
     "assets/home-route.js": {
-      "v": "20261212f",
-      "sha256_16": "cd25bf6a103abb3a"
+      "v": "20261212g",
+      "sha256_16": "080bb4940a464afc"
     },
     "assets/icon.svg": {
       "v": "20261113c",
@@ -54,12 +54,12 @@
       "sha256_16": "65c5d08382375af0"
     },
     "assets/macro-chart.js": {
-      "v": "20261123b",
-      "sha256_16": "3b87d814f21f8490"
+      "v": "20261214a",
+      "sha256_16": "9607c20e460302b9"
     },
     "assets/macro.js": {
-      "v": "20261122a",
-      "sha256_16": "a12903fea3282236"
+      "v": "20261214a",
+      "sha256_16": "b299009b9f5bac00"
     },
     "assets/market.js": {
       "v": "20261210a",
@@ -74,12 +74,12 @@
       "sha256_16": "9dd498df3c72c50f"
     },
     "assets/search-history.js": {
-      "v": "20261214a",
+      "v": "20261214d",
       "sha256_16": "3d6381fc99228e2e"
     },
     "assets/style.css": {
-      "v": "20261214a",
-      "sha256_16": "926f55e150e68ed9"
+      "v": "20261214d",
+      "sha256_16": "6c8fa3c814d87324"
     }
   }
 }

@@ -46,10 +46,26 @@ test('宏观图缩放/平移有边界：最少 20 点、最多全部、不能拖
 test('宏观图只画可见窗口：横轴/纵轴/浮窗按缩放后的 view 重算', () => {
   const src = read('assets/macro-chart.js');
   assert.match(src, /const view = this\.bars\.slice\(start, end\)/);
-  assert.match(src, /for \(const b of view\) \{ if \(b\.v < lo\) lo = b\.v; if \(b\.v > hi\) hi = b\.v; \}/);
+  // 3.14.0：纵轴仍按可见窗口算，但锚定未聚合的日频 close（domainBars）——
+  // 日/周/月/年切周期时看到的是同一组收盘价；窗口起点取首个可见桶的期首 s。
+  assert.match(src, /const t0 = view\[0\]\.s \|\| view\[0\]\.t;/);
+  assert.match(src, /const anchor = windowOf\(this\.domainBars\) \|\| view;/);
+  assert.match(src, /for \(const b of anchor\) \{ if \(b\.v < lo\) lo = b\.v; if \(b\.v > hi\) hi = b\.v; \}/);
   assert.match(src, /const txt = this\._fmtTick\(view\[i\]\.t\)/);
   // 「较上期」取真实上一期（跨可见窗口也对）
   assert.match(src, /const prev = abs > 0 \? this\.bars\[abs - 1\] : null/);
+});
+
+test('切换聚合周期复位视窗：日/周/月/年 Y 轴值域一致（都按 close）', () => {
+  const src = read('assets/macro-chart.js');
+  // 切周期由 app.js 传 resetZoom，回到整段区间（沿用旧点数会让值域窗口缩到最近一小段）
+  assert.match(src, /if \(o\.resetZoom\) \{ this\.barsShown = 0; this\.offset = 0; this\._zoomTarget = 0; \}/);
+  const app = read('assets/app.js');
+  assert.match(app, /macroRedraw\(true\)/);
+  assert.match(app, /resetZoom: !!resetZoom/);
+  // 聚合桶带上期首 s，值域窗口的起点才不会漏掉区间开头的日频收盘价
+  const mj = read('assets/macro.js');
+  assert.match(mj, /cur = \{ t: b\.t, s: b\.t, o: v, h: v, l: v, c: v, v \}/);
 });
 
 test('宏观图切换语义与 K 线一致：换指标 reset，区间切换保留缩放', () => {

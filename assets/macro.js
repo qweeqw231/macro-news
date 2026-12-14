@@ -62,6 +62,53 @@
     { id: 'all', label: '全部', days: 0 },
   ];
 
+  /** 周期分组键：'w' 按 ISO 周（周一起）/ 'M' 自然月 / 'y' 自然年 */
+  function periodKey(t, period) {
+    const s = String(t || '');
+    if (period === 'y') return s.slice(0, 4);
+    if (period === 'M') {
+      if (/^\d{4}-\d{2}$/.test(s)) return s;
+      const d = new Date(tMs(s));
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    }
+    const ms = tMs(s);
+    const dow = (new Date(ms).getUTCDay() + 6) % 7;   // 周一 = 0
+    return new Date(ms - dow * 86400000).toISOString().slice(0, 10);
+  }
+
+  /**
+   * 周期聚合：开=期内首条、高=期内最高、低=期内最低、收=期末最后一条。
+   * 返回 [{ t, s, o, h, l, c, v }]，t 取期末那条的日期（日频月聚合即当月最后一个交易日），
+   * s 取期首那条的日期（图表值域锚定用：首个可见桶要从期首算起，否则切周期时
+   * 区间起点附近的日频收盘价会漏出窗口、Y 轴端点对不上）；
+   * v 恒等于 c，图表值域统一按 close 算，切周期时 Y 轴不跳。
+   */
+  function aggregate(bars, period) {
+    const list = Array.isArray(bars) ? bars : [];
+    if (!period || period === 'D' || period === 'd') return list.slice();
+    const out = [];
+    let curKey = null;
+    let cur = null;
+    for (const b of list) {
+      const v = Number(b && b.v);
+      if (!Number.isFinite(v)) continue;
+      const key = periodKey(b.t, period);
+      if (key !== curKey) {
+        if (cur) out.push(cur);
+        curKey = key;
+        cur = { t: b.t, s: b.t, o: v, h: v, l: v, c: v, v };
+      } else {
+        cur.t = b.t;
+        cur.h = Math.max(cur.h, v);
+        cur.l = Math.min(cur.l, v);
+        cur.c = v;
+        cur.v = v;
+      }
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+
   /** 时间键 → UTC 毫秒（月频 t='YYYY-MM' 取当月 1 日） */
   function tMs(t) {
     const s = String(t || '');
@@ -145,7 +192,7 @@
   }
 
   window.MacroData = {
-    RANGES, loadIndex, loadSeries, sliceRange, rangeUsable,
+    RANGES, loadIndex, loadSeries, sliceRange, rangeUsable, aggregate,
     fmtValue, fmtChange, fmtPeriod, noteOf, tMs,
   };
 })();

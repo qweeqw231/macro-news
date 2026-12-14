@@ -49,6 +49,11 @@ const END = '<!-- home:auto:end -->';
 // （选这 6 个是为了覆盖不同的交易时段与资产类别，不是为了挑涨得好看的）
 const HOME_QUOTE_KEYS = ['sh_comp', 'hsi', 'ndx', 'xau', 'brent', 'dxy'];
 
+// 首页宏观速览固定 7 张：日频 → 月频 → 政策利率。
+// 两张 10Y 国债相邻，方便直接读中美利差；不带市场前缀（中文里「国债」默认中国，
+// 加前缀既拉长又和「10Y 美债」不等长）。'fed' 来自 data/fed/index.json。
+const HOME_MACRO_KEYS = ['margin', 'cn10y', 'us10y', 'social_financing', 'cpi', 'pmi', 'fed'];
+
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(DATA, rel), 'utf8'));
 
 const esc = (s) =>
@@ -148,7 +153,7 @@ export function latestMacroT(cards) {
 }
 
 // 联邦基金利率（data/fed/index.json）与 macro item 同形：name / unit / decimals / latest{t,v}。
-// 文件不存在（老检出、该链路还没落库）就退回 5 张卡，首页生成不受影响。
+// 文件不存在时 HOME_MACRO_KEYS 的断言会报缺卡，本次生成失败、保留上一版（不影响部署）。
 function readFedCard() {
   try {
     const fed = readJson('fed/index.json');
@@ -199,16 +204,20 @@ function collect() {
   const macroItems = macro.items || [];
   if (!macroItems.length) throw new Error('data/macro/index.json 没有 items');
 
-  // 宏观页有 N 张卡：宏观指标 + 联邦基金利率。首页按同一口径数卡，
-  // 但日频序列是 macroIndicators（fed 不进 data/macro/daily.json）——两个数分开写，不合并。
+  // 首页速览只放 7 张固定卡片（不是全部 13 张），顺序见 HOME_MACRO_KEYS。
+  // 断言的是「这 7 个 key 都能在 index items（+ fed 索引）里找到」，不是「卡片总数等于全部」。
   const fedCard = readFedCard();
-  const cardItems = fedCard ? [...macroItems, fedCard] : macroItems;
+  const macroByKey = new Map(macroItems.map((it) => [it.key, it]));
+  if (fedCard) macroByKey.set('fed', { ...fedCard, key: 'fed' });
+  const missing = HOME_MACRO_KEYS.filter((k) => !macroByKey.has(k));
+  if (missing.length) throw new Error(`首页宏观速览缺少卡片：${missing.join(' / ')}`);
+  const cardItems = HOME_MACRO_KEYS.map((k) => macroByKey.get(k));
   const macroAt = latestMacroT(cardItems);
 
-  // 卡片数与 README 标记共用 doc-numbers 的同一份实现；对不上就让本次构建失败（保留上一版）
+  // 卡片总数（13）与 README 标记共用 doc-numbers 的同一份实现；对不上就让本次构建失败（保留上一版）
   const scale = scaleNumbers();
-  if (cardItems.length !== scale.macroCards) {
-    throw new Error(`宏观卡片数不一致：页面 ${cardItems.length} 张，doc-numbers 算 ${scale.macroCards} 张`);
+  if (macroItems.length + (fedCard ? 1 : 0) !== scale.macroCards) {
+    throw new Error(`宏观卡片数不一致：页面 ${macroItems.length + (fedCard ? 1 : 0)} 张，doc-numbers 算 ${scale.macroCards} 张`);
   }
 
   const reports = periodic.reports || [];
@@ -292,7 +301,7 @@ ${rows}
           </div>
         </div>
         <div class="hm-sec">
-          <p class="hm-cap">宏观卡片 · ${d.cardItems.length} / ${d.cardItems.length}</p>
+          <p class="hm-cap">宏观卡片 · ${d.cardItems.length} / ${d.scale.macroCards}</p>
           <div class="hm-plist">
 ${macroRows}
           </div>

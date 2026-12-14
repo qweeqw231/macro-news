@@ -68,7 +68,7 @@
 | ① | **新闻 + 行情** | GitHub Actions `collect.yml`（Cloudflare Worker 外部触发） | 15 分钟 | `data/archive/`、`latest.json`、`search.json`、`quotes.json` |
 | ② | **K 线** | Actions `kline-full.yml` / `kline-minute.yml` | 全量每天 12:23；最后一根盘中 4 次/天 | `data/kline/` |
 | ③ | **时点快照** | Actions `snapshot.yml`（Worker 每 30 分钟触发，回补 5 天） | 30 分钟 | `data/snapshots/` |
-| ④ | **宏观指标** | Actions `snapshot.yml`（17:00 后幂等补当天；每轮用源侧最新值补最新记录的两融/国债/美债各档） | 每个交易日 | `data/macro/daily.json`、`data/macro/<key>.json`、`kline/cgb_1y*` |
+| ④ | **宏观指标** | Actions `snapshot.yml`（17:00 后幂等补当天；每轮用源侧最新值补最新记录的两融/国债/美债各档） | 每个交易日 | `data/macro/daily.json`、`data/macro/<key>.json` |
 | ⑤ | **本机回退 / 同步** | Windows 计划任务 `MacroNews-Collect` / `MacroNews-Pull` | 120 分钟 / 4 小时 | 本地 `data/`（回退采集、拉回远端） |
 
 ```
@@ -95,7 +95,7 @@ Cloudflare Worker ──> │ 17:00 后：collect-macro-if-due.mjs（幂等补�
   `sge_au9999` 盘中（日盘 09:00-15:30 / 夜盘 20:00-次日 02:30）每轮取东财 `118.AU9999`，
   15:30 收盘后再取一次上金所官方日行情覆盖（2.6.0）；
   `usdcny` 只在发布时刻（09:15）且存量不是今天时刷新。
-  （3.14.0 起 `cgb_1y` 已从行情摘牌，1Y 国债改由宏观序列 `cn1y` 承载；日 K 文件照旧日更。）
+  （3.14.0 起 `cgb_1y` 已从行情摘牌，1Y 国债改由宏观序列 `cn1y` 承载。）
 - **新闻**：8 个源独立容错，条目先按 `id` 幂等去重，再按 2.4.5 的「同文合并」规则去重：
   同一 `url`、或同一来源＋同一时间＋同一正文/标题 ⇒ 只留一条；频道按具体度取舍
   `A股/中国 > 国内财经 > 外汇/大宗/美股 > 全球`，同频道保留正文更长的一条。
@@ -243,14 +243,14 @@ Cloudflare Worker ──> │ 17:00 后：collect-macro-if-due.mjs（幂等补�
 
 ### 2.4 链路 ④：宏观（17:00 后，云端）
 
-`node src/portfolio-collect.mjs` → <!--doc:macroIndicators-->12<!--/doc:macroIndicators--> 个宏观指标 + 1Y 国债日 K。
+`node src/portfolio-collect.mjs` → <!--doc:macroIndicators-->12<!--/doc:macroIndicators--> 个宏观指标。
 （<!--doc:macroIndicators-->12<!--/doc:macroIndicators--> = 中债 1Y/5Y/10Y/30Y 四档 + 美债 2Y/5Y/10Y/30Y 四档 + 两融、社融、CPI、PMI 四条。
 中债四档来自**一次请求的整条曲线**，美债四档来自东财同一张表的相邻列 ⇒ 扩档不增加请求数。）
 挂在 `snapshot.yml` 里：`scripts/collect-macro-if-due.mjs` 每 30 分钟检查一次，
 只有**北京工作日 17:00 后、且当天还没有记录**时才真正采集（17:13 / 17:43 天然重试）。
 17:00 是下限：中债曲线要 17:00 后才发布，16:30 采会把昨天的值当今天。
 每次门禁还会先跑 `scripts/backfill-macro.mjs --days 14`：补最近 14 天缺失的日记录
-（两融/美债各档按目标日期取，中债曲线一次补齐四档并顺带补当日 1Y 日 K，社融/CPI/PMI 取最近一条月度值）；
+（两融/美债各档按目标日期取，中债曲线一次补齐四档，社融/CPI/PMI 取最近一条月度值）；
 没有缺口时只读一次文件，不发请求。
 **日频源**：两融 / 美债各档优先走东方财富数据中心（GitHub Actions 可达）；
 上交所+深交所 / FRED 仅作回退（Actions 实测不可达，FRED 只覆盖 10Y）。中债四档仍走中债官方曲线。
@@ -515,8 +515,8 @@ GitHub Actions 原来的 UTC 切日与新口径一致，本机不再按北京零
 | `sge_au9999` | 盘中（日盘 09:00-15:30 / 夜盘 20:00-02:30）每轮取东财 `118.AU9999`；15:30 后换用上金所官方日行情覆盖（2.6.0） |
 | `usdcny_mid` | 09:15 后、存量不是今天才取（中国货币网；只有当日值，无历史序列） |
 
-> `cgb_1y` 已于 3.14.0 从行情摘牌（行情标的不再含国债收益率），改由宏观序列 `cn1y`（及 5Y/10Y/30Y）承载，
-> 但仍保留 `data/kline/cgb_1y.json` 的日/周/月写入 —— 专题里 1Y 历史读的是它。
+> `cgb_1y` 已于 3.14.0 从行情摘牌（行情标的不再含国债收益率），改由宏观序列 `cn1y`（及 5Y/10Y/30Y）承载。
+> 站内宏观图读 `data/macro/cn*.json`；`kline/cgb_1y*` 不再作为页面数据源。
 
 **新鲜度状态（2.4.0 / 2.4.1）**：只有拿到**可证的源时间**（东财 `f124` / 腾讯时间字段）才允许标「实时」；
 源时间 ≤ **5 分钟** = 实时；市场**不在交易时段**且源时间 ≥ 最近一次收盘 = `已收盘` / `休市`
@@ -640,7 +640,7 @@ node src/collect.mjs
 # 补最近 5 天缺失的时点快照
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\snapshot-collect-and-push.ps1 -Backfill 5
 
-# 收盘快照 + 宏观 + 1Y国债日K
+# 收盘快照 + 宏观指标
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\portfolio-collect-and-push.ps1
 
 # 只刷新当前交易时段的最后一根日K（看结果不写盘加 --dry-run）
@@ -1061,7 +1061,7 @@ macro-news/
 │   ├── em.mjs         镜像 / 限速 / 退避 / 熔断 / 缓存
 │   ├── snapshot.mjs   时点快照（am/pm，含 §3.1 收盘时刻表）
 │   ├── portfolio.mjs  组合行情 + 12 个宏观指标（中债/美债各四档 + 两融/社融/CPI/PMI）
-│   └── portfolio-collect.mjs  宏观 + 1Y国债日K（每工作日 17:00 后，云端）
+│   └── portfolio-collect.mjs  宏观指标（中债/美债各四档 + 两融/社融/CPI/PMI；每工作日 17:00 后，云端）
 ├── scripts/           serve · export-history · push-data.sh · update-kline-{full,minute,last} · 各 PowerShell 任务
 ├── scripts/briefing/  prepare · publish · pipeline · generate · ensure · core · run-ensure.ps1（早报三段式与兜底）
 ├── docs/superpowers/specs/  设计文档（2.2.0 历史新闻 / 2.2.1 早报容错 / 2.3.0 三段式）

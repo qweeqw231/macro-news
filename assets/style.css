@@ -230,6 +230,18 @@ body { overflow-wrap: break-word; }
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   gap: 0.7rem;
 }
+/* 3.14.0：国债收益率专区 —— 复用行情页的分组头（.mkt-hd/.mkt-name），只加分区间距与入口按钮 */
+.macro-topic { margin-top: 1.1rem; }
+.macro-topic .mkt-hd { margin-bottom: 0.55rem; }
+.macro-multi {
+  margin-left: auto;
+  font-family: var(--sans); font-size: 0.72rem; font-weight: 600;
+  padding: 0.18rem 0.6rem; border-radius: 999px;
+  border: 1px solid var(--rule); background: var(--surface);
+  color: var(--ink-soft); cursor: pointer;
+  transition: border-color .15s, color .15s;
+}
+.macro-multi:hover { border-color: var(--accent); color: var(--accent); }
 .macro-card {
   display: block; width: 100%; text-align: left;
   background: var(--surface);
@@ -789,6 +801,8 @@ body.kline-open { overflow: hidden; }
 }
 .km-close:hover { background: var(--code-bg); color: var(--accent); }
 .km-periods { display: flex; gap: .35rem; flex-wrap: wrap; margin-bottom: .7rem; }
+/* 3.14.0：宏观图的聚合维度一行，紧贴区间 chips 下方；隐藏时整行不占位（[hidden] 优先） */
+.km-agg { margin-top: -.45rem; }
 .pchip {
   padding: .35rem .8rem; min-height: 34px;
   font-family: var(--sans); font-size: .82rem;

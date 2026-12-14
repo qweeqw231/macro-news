@@ -2020,12 +2020,34 @@
   };
 
   // 3.9.5：#view-macro/fed ⇔ 联邦基金详情开着。
-  //   刷新、直接粘贴链接、前进后退都靠它把弹窗还原；无效子段（#view-macro/xxx）
-  //   在这里判为 false —— 落到宏观列表，而不是弹出一张空白卡片。
-  function fedDetailFromHash() {
+  // 3.14.0：子段扩成 fed / cn / us —— 统一先取合法子段，再分派（未知子段返回 ''）。
+  function macroSubFromHash() {
     const R = window.MacroHomeRoute;
-    if (R && R.fedOpenFromHash) return R.fedOpenFromHash(location.hash);
-    return /^#view-macro\/fed$/.test(String(location.hash || ''));
+    if (R && R.macroSubFromHash) return R.macroSubFromHash(location.hash);
+    const m = String(location.hash || '').match(/^#view-macro\/(fed|cn|us)$/);
+    return m ? m[1] : '';
+  }
+
+  /** 是否有白名单之外的子段（#view-macro/xxx）：只有这种才把地址规范回列表 */
+  function macroUnknownSub() {
+    const R = window.MacroHomeRoute;
+    const r = R && R.parseRouteHash ? R.parseRouteHash(location.hash) : null;
+    const sub = r && r.view === 'macro' ? r.sub : '';
+    return !!sub && !macroSubFromHash();
+  }
+
+  function fedDetailFromHash() {
+    return macroSubFromHash() === 'fed';
+  }
+
+  /** 深链滚到国债专区：必须等列表渲染完再滚，否则目标还是骨架屏 */
+  async function revealMacroTopic(topic) {
+    await renderMacroList();
+    const sec = document.querySelector(`#macroTopic-${topic}`);
+    if (!sec) return;
+    const y = sec.getBoundingClientRect().top + window.scrollY - 72;
+    if (alignState) alignState.userMoved = true;   // 别让 ResizeObserver 把人拽回区块顶部
+    window.scrollTo({ top: Math.max(0, y), behavior: 'auto' });
   }
 
   function showView(v, instant) {
@@ -2076,9 +2098,11 @@
       // 3.9.5：视图本身只渲染这一遍；详情是**叠在它上面**的，
       //   带 #view-macro/fed 打开时直接补开详情，不重建列表、不闪一下。
       renderMacroList(); renderFedList();
-      if (fedDetailFromHash()) openFed({ restore: true });
-      // 无效/过期子段（#view-macro/xxx）规范回列表地址，避免刷新后再次误判
-      else if (/^#view-macro\/./.test(String(location.hash || ''))) history.replaceState(null, '', '#view-macro');
+      const sub = macroSubFromHash();
+      if (sub === 'fed') openFed({ restore: true });
+      else if (sub) revealMacroTopic(sub);              // cn / us：等列表画完再滚到位
+      // 白名单之外的子段才规范回列表地址，避免刷新后再次误判
+      else if (macroUnknownSub()) history.replaceState(null, '', '#view-macro');
     }
   }
 
@@ -3878,6 +3902,44 @@
   let macroRange = '5y';
   let mmChart = null;
   let macroReqId = 0;
+  // 3.14.0：日/周/月/年聚合（只对日频折线开放；柱状与月频指标不切）
+  let macroPeriod = 'D';
+  let macroBars = [];          // 单序列：当前指标原始 bars（切区间/周期都从这份重算）
+  let macroItem = null;
+  let macroTopicDocs = [];     // 多期限同屏：[{ item, bars }]，空 = 单序列模式
+
+  // 国债曲线专区的分组只看 key 形态（不用 topic：topic='cn' 也含两融/社融/CPI/PMI）
+  const MACRO_CURVE_RE = /^(cn|us)\d+y$/;
+  const MACRO_TOPICS = [
+    { id: 'cn', title: '中国国债收益率' },
+    { id: 'us', title: '美国国债收益率' },
+  ];
+  const MACRO_AGGS = { W: 'w', M: 'M', Y: 'y' };
+  const MACRO_PERIODS = [
+    { id: 'D', label: '日' },
+    { id: 'W', label: '周' },
+    { id: 'M', label: '月' },
+    { id: 'Y', label: '年' },
+  ];
+
+  /** 专区里的期限标签：cn10y / us10y → 10Y */
+  function macroTenor(key) {
+    const m = /^[a-z]{2}(\d+)y$/.exec(String(key || ''));
+    return m ? `${m[1]}Y` : String(key || '');
+  }
+
+  function macroCurveItems(topic) {
+    const items = (macroIndex && macroIndex.items) || [];
+    return items.filter((it) => {
+      const m = MACRO_CURVE_RE.exec(String(it.key || ''));
+      return !!m && m[1] === topic;
+    });
+  }
+
+  /** 指标是否支持日/周/月/年切换：日频折线（不含柱状的社融） */
+  function macroCanAggregate(item) {
+    return !!item && item.freq === 'D' && item.key !== 'social_financing';
+  }
 
   function macroCard(item) {
     const MD = window.MacroData;
@@ -3921,9 +3983,36 @@
         box.innerHTML = '<div class="empty">宏观数据尚未生成。</div>';
         return;
       }
+      // 3.14.0：按 key 形态从 index.json 分出两个国债专区（不维护第二份名单）
+      const curves = { cn: [], us: [] };
+      const rest = [];
+      items.forEach((it) => {
+        const m = MACRO_CURVE_RE.exec(String(it.key || ''));
+        if (m && curves[m[1]]) curves[m[1]].push(it);
+        else rest.push(it);
+      });
       const grid = el('div', 'macro-grid');
-      items.forEach((it) => grid.appendChild(macroCard(it)));
+      rest.forEach((it) => grid.appendChild(macroCard(it)));
       box.appendChild(grid);
+      MACRO_TOPICS.forEach((tp) => {
+        const list = curves[tp.id];
+        if (!list.length) return;
+        const sec = el('section', 'macro-topic');
+        sec.id = `macroTopic-${tp.id}`;
+        sec.dataset.topic = tp.id;
+        const hd = el('div', 'mkt-hd');
+        hd.appendChild(el('span', 'mkt-name', tp.title));
+        hd.appendChild(el('span', 'mkt-state', `${list.length} 档`));
+        const btn = el('button', 'macro-multi', '多期限同屏 ›');
+        btn.type = 'button';
+        btn.dataset.multi = tp.id;
+        hd.appendChild(btn);
+        sec.appendChild(hd);
+        const g = el('div', 'macro-grid');
+        list.forEach((it) => g.appendChild(macroCard(it)));
+        sec.appendChild(g);
+        box.appendChild(sec);
+      });
       const t = $('#macroTime');
       if (t) t.textContent = doc.generatedAt ? `数据更新于 ${fmtTime(doc.generatedAt)}` : '';
     } catch (e) {
@@ -3939,7 +4028,7 @@
     return years >= 5 ? '5y' : 'all';
   }
 
-  function renderMacroRanges(bars, item, cur) {
+  function renderMacroRanges(bars, cur) {
     const MD = window.MacroData;
     const box = $('#mmRanges');
     if (!box) return;
@@ -3953,18 +4042,49 @@
       b.onclick = () => {
         if (!usable) return;
         macroRange = r.id;
-        renderMacroRanges(bars, item, r.id);
-        drawMacro(bars, item, r.id);
+        renderMacroRanges(bars, r.id);
+        macroRedraw();
         saveUI();
       };
       box.appendChild(b);
     });
   }
 
-  function drawMacro(bars, item, range) {
+  /** 周期 chips：只有日频折线才出现；柱状（社融）与月频指标整行隐藏 */
+  function renderMacroPeriods(item) {
+    const box = $('#mmPeriods');
+    if (!box) return;
+    box.innerHTML = '';
+    const show = macroCanAggregate(item);
+    box.hidden = !show;
+    if (!show) return;
+    MACRO_PERIODS.forEach((p) => {
+      const b = el('button', 'pchip' + (p.id === macroPeriod ? ' on' : ''), p.label);
+      b.type = 'button';
+      b.dataset.period = p.id;
+      b.onclick = () => {
+        if (macroPeriod === p.id) return;
+        macroPeriod = p.id;
+        renderMacroPeriods(item);
+        macroRedraw(true);
+        saveUI();
+      };
+      box.appendChild(b);
+    });
+  }
+
+  function macroAggOf(item) {
+    return macroCanAggregate(item) ? (MACRO_AGGS[macroPeriod] || '') : '';
+  }
+
+  function drawMacroSingle(resetZoom) {
     const MD = window.MacroData;
-    if (!mmChart) return;
-    const slice = MD.sliceRange(bars, range);
+    const item = macroItem;
+    if (!mmChart || !item) return;
+    // 先切区间再聚合：区间边界上的周/月只画落在区间内的那段，不把窗口外的点算进来
+    const agg = macroAggOf(item);
+    const base = MD.sliceRange(macroBars, macroRange);
+    const slice = MD.aggregate(base, agg);
     if (slice.length < 2) {
       mmChart.setEmptyText('该区间数据不足');
       mmChart.setData({ bars: [], mode: 'line' });
@@ -3973,19 +4093,75 @@
     mmChart.setEmptyText('暂无数据');
     mmChart.setData({
       bars: slice,
+      domainBars: base,   // 值域锚定到未聚合的收盘价：切周期时 Y 轴不跳
+      resetZoom: !!resetZoom,   // 切周期时点数含义变了，回整段区间，四个周期值域一致
       mode: item.key === 'social_financing' ? 'bar' : 'line',
       unit: item.unit,
       decimals: item.decimals,
       freq: item.freq,
       name: item.name,
+      band: true,        // 区间带：单序列时开（日频高=低，视觉上无副作用）
+      extremes: true,
     });
     const note = $('#mmNote');
     if (note) {
-      const span = range === 'all'
+      const span = macroRange === 'all'
         ? `全部 ${slice.length} 个点`
-        : `${MD.RANGES.find((r) => r.id === range).label}内 ${slice.length} 个点`;
-      note.textContent = `${item.source || ''} · ${MD.noteOf(item)} · ${span}`;
+        : `${MD.RANGES.find((r) => r.id === macroRange).label}内 ${slice.length} 个点`;
+      const aggText = agg
+        ? ` · 按${MACRO_PERIODS.find((p) => MACRO_AGGS[p.id] === agg).label}聚合（开=期内首日，高/低=期内极值，收=期末）`
+        : '';
+      const head = [item.source, MD.noteOf(item)].filter(Boolean).join(' · ');
+      note.textContent = `${head ? `${head} · ` : ''}${span}${aggText}`;
     }
+  }
+
+  /** 多期限同屏：四条线共用一条日期轴，值域按各档期末（close）统一口径 */
+  function drawMacroMulti(resetZoom) {
+    const MD = window.MacroData;
+    if (!mmChart || !macroTopicDocs.length) return;
+    const agg = MACRO_AGGS[macroPeriod] || '';
+    const series = macroTopicDocs.map((d) => {
+      const base = MD.sliceRange(d.bars, macroRange);
+      return {
+        name: macroTenor(d.item.key),
+        bars: MD.aggregate(base, agg),
+        domainBars: base,   // 四档共用同一组日频收盘价锚定值域
+      };
+    }).filter((s) => s.bars.length >= 1);
+    if (series.length < 2) {
+      mmChart.setEmptyText('该区间数据不足');
+      mmChart.setData({ bars: [], mode: 'line' });
+      return;
+    }
+    mmChart.setEmptyText('暂无数据');
+    mmChart.setData({
+      series,
+      resetZoom: !!resetZoom,   // 同上：切周期回整段区间，值域按 close 统一口径
+      mode: 'line',
+      unit: '%',
+      decimals: 2,
+      freq: 'D',
+      band: false,       // 多期限同屏时关掉区间带与极值标注，避免四条带的边界互相压住
+      extremes: false,
+    });
+    const note = $('#mmNote');
+    if (note) {
+      const n = series[0].bars.length;
+      const span = macroRange === 'all'
+        ? `全部 ${n} 个点`
+        : `${MD.RANGES.find((r) => r.id === macroRange).label}内 ${n} 个点`;
+      const aggText = agg
+        ? ` · 按${MACRO_PERIODS.find((p) => MACRO_AGGS[p.id] === agg).label}聚合`
+        : '';
+      note.textContent = `多期限同屏：${series.map((s) => s.name).join(' / ')}（%）`
+        + ` · 值域按期末收盘值统一口径 · ${span}${aggText}`;
+    }
+  }
+
+  function macroRedraw(resetZoom) {
+    if (macroTopicDocs.length) drawMacroMulti(resetZoom);
+    else drawMacroSingle(resetZoom);
   }
 
   async function loadMacroSeries(key, range) {
@@ -4011,6 +4187,9 @@
         source: doc.source || (idxItem && idxItem.source) || '',
       };
       const bars = Array.isArray(doc.bars) ? doc.bars : [];
+      macroTopicDocs = [];       // 单序列模式：清掉多期限同屏的数据
+      macroItem = item;
+      macroBars = bars;
       $('#mmName').textContent = item.name;
       const last = bars[bars.length - 1];
       $('#mmValue').textContent = last ? MD.fmtValue(last.v, item) : '';
@@ -4020,13 +4199,15 @@
           mmChart.setEmptyText('暂无数据');
           mmChart.setData({ bars: [] });
         }
+        renderMacroPeriods(null);
         if (note) note.textContent = `${item.source || ''} · ${MD.noteOf(item)}`;
         return;
       }
       const use = (range && MD.rangeUsable(bars, range)) ? range : macroDefaultRange(bars);
       macroRange = use;
-      renderMacroRanges(bars, item, use);
-      drawMacro(bars, item, use);
+      renderMacroRanges(bars, use);
+      renderMacroPeriods(item);
+      drawMacroSingle();
     } catch (e) {
       if (myId !== macroReqId) return;
       if (mmChart) {
@@ -4041,6 +4222,9 @@
     if (!window.MacroData || !window.MacroChart) return;
     const idxItem = (macroIndex && macroIndex.items || []).find((x) => x.key === key) || null;
     macroKey = key;
+    macroTopicDocs = [];
+    macroItem = null;
+    macroBars = [];
     $('#macroModal').hidden = false;
     document.body.classList.add('kline-open');
     $('#mmName').textContent = idxItem ? idxItem.name : key;
@@ -4050,12 +4234,75 @@
       ? `所属期 ${window.MacroData.fmtPeriod(idxItem.latest.t, idxItem.freq)}` : '';
     $('#mmNote').textContent = '';
     $('#mmRanges').innerHTML = '';
+    $('#mmPeriods').innerHTML = '';
+    $('#mmPeriods').hidden = true;
     const box = $('#mmCanvas');
     // 与 K 线换标的一致：换指标先复位视图，避免把上一个指标的缩放/回看带过来
     if (!mmChart) mmChart = new window.MacroChart(box);
     else mmChart.reset();
     loadMacroSeries(key, range || macroRange);
     saveUI();
+  }
+
+  /** 专区头的「多期限同屏」：四条收益率曲线共用日期轴，周期/区间可切 */
+  async function openMacroTopic(topic) {
+    if (!window.MacroData || !window.MacroChart) return;
+    const items = macroCurveItems(topic);
+    if (items.length < 2) return;
+    const tp = MACRO_TOPICS.find((x) => x.id === topic) || { title: '国债收益率' };
+    const myId = ++macroReqId;
+    macroKey = '';
+    macroItem = null;
+    macroBars = [];
+    macroTopicDocs = [];
+    macroPeriod = 'D';
+    $('#macroModal').hidden = false;
+    document.body.classList.add('kline-open');
+    $('#mmName').textContent = tp.title;
+    $('#mmValue').textContent = '';
+    $('#mmAsOf').textContent = '';
+    $('#mmNote').textContent = '';
+    $('#mmRanges').innerHTML = '';
+    $('#mmPeriods').innerHTML = '';
+    const ten = items.find((it) => /^(cn|us)10y$/.test(it.key)) || items[items.length - 1];
+    if (ten && ten.latest) {
+      $('#mmValue').textContent = window.MacroData.fmtValue(ten.latest.v, ten);
+      $('#mmAsOf').textContent = `10Y 所属期 ${window.MacroData.fmtPeriod(ten.latest.t, ten.freq)}`;
+    }
+    const box = $('#mmCanvas');
+    if (!mmChart) mmChart = new window.MacroChart(box);
+    else mmChart.reset();
+    mmChart.setEmptyText('加载中…');
+    mmChart.setData({ bars: [], mode: 'line' });
+    try {
+      const docs = await Promise.all(items.map((it) => window.MacroData.loadSeries(it.key)));
+      if (myId !== macroReqId) return;
+      macroTopicDocs = docs.map((doc, i) => ({
+        item: {
+          ...items[i],
+          unit: doc.unit || items[i].unit || '',
+          decimals: Number.isFinite(doc.decimals) ? doc.decimals : items[i].decimals,
+          freq: doc.freq || items[i].freq || 'D',
+          source: doc.source || items[i].source || '',
+        },
+        bars: Array.isArray(doc.bars) ? doc.bars : [],
+      })).filter((d) => d.bars.length > 1);
+      if (macroTopicDocs.length < 2) throw new Error('insufficient');
+      const longest = macroTopicDocs.reduce((a, b) => (b.bars.length > a.bars.length ? b : a));
+      macroRange = macroDefaultRange(longest.bars);
+      macroItem = longest.item;        // 周期 chips 只关心 freq
+      renderMacroRanges(longest.bars, macroRange);
+      renderMacroPeriods(macroItem);
+      drawMacroMulti();
+      saveUI();
+    } catch (e) {
+      if (myId !== macroReqId) return;
+      if (mmChart) {
+        mmChart.setEmptyText('暂无数据');
+        mmChart.setData({ bars: [] });
+      }
+      $('#mmNote').textContent = '宏观数据由每日 16:30 采集生成，当前文件暂不可用。';
+    }
   }
 
   function closeMacro() {
@@ -4067,6 +4314,8 @@
   function bindMacro() {
     $('#mmClose').onclick = closeMacro;
     $('#macroList').addEventListener('click', (e) => {
+      const multi = e.target.closest('.macro-multi');
+      if (multi && multi.dataset.multi) { openMacroTopic(multi.dataset.multi); return; }
       const card = e.target.closest('.macro-card');
       if (card && card.dataset.key) openMacro(card.dataset.key);
     });
@@ -4300,23 +4549,23 @@
   }
 
   // 3.9.5：hash 与弹窗状态对齐（前进/后退、手改地址、切回宏观页都走这里）。
-  //   只开合详情，不碰列表渲染。
+  //   3.14.0：子段分派 —— fed 开弹窗，cn/us 滚到对应专区，未知子段规范回列表。
   function syncFedFromHash() {
     if (S.view !== 'macro') return;
     const el2 = $('#fedModal');
     if (!el2) return;
+    const sub = macroSubFromHash();
     const open = !el2.hidden;
-    if (fedDetailFromHash()) {
+    if (sub === 'fed') {
       if (!open) openFed({ restore: true });      // 前进键 / 直接粘贴链接
     } else if (open) {
       closeFed({ silent: true });                 // 后退键：URL 已经是 #view-macro 了
     }
-    // 3.9.5：手改成未知子段（#view-macro/xxx）时弹窗不开，但地址也要规范回列表 ——
+    if (sub === 'cn' || sub === 'us') revealMacroTopic(sub);
+    // 3.9.5：手改成白名单之外的子段（#view-macro/xxx）时弹窗不开，但地址也要规范回列表 ——
     //   否则刷新一次会再走一遍无效判定。replaceState 不入栈，后退仍回到上一屏。
     //   （同视图内的 hash 改动不会走 showView，只在 hashchange 里同步，所以这里也要做。）
-    if (!fedDetailFromHash() && /^#view-macro\/./.test(String(location.hash || ''))) {
-      history.replaceState(null, '', '#view-macro');
-    }
+    if (macroUnknownSub()) history.replaceState(null, '', '#view-macro');
   }
 
   async function openFed(opts) {

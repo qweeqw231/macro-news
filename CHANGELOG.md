@@ -67,8 +67,58 @@
 `tests/doc-numbers.test.mjs` 里读 `daily.json` 的 `[0]` 改成读最后一条 —— `daily.json` 是追加快照，
 `[0]` 是最老那条（仍是 5 项），按它断言会随历史增长而误报。
 
-回归：`node --test "tests/*.test.mjs"` **727 项全绿**。这次不动 `assets/`，缓存串不抬。
+回归：`node --test "tests/*.test.mjs"` **727 项全绿**。数据侧这次不动 `assets/`（前端改动见下一小节，缓存串随之上抬）。
 `data/` 下的历史快照一个没动（`index-sse50.test.mjs` 还锁着 2026-11-02 那份的 `cgb_1y`）。
+
+### 新增：宏观页两个国债专区 + 日/周/月/年聚合；首页速览固定 7 张
+
+**两个专区**：宏观页在「两融 / 社融 / CPI / PMI / 联邦基金」之外，按 `index.json` 的 key 形态
+`/^(cn|us)\d+y$/` 分出「中国国债收益率」「美国国债收益率」两段，形制沿用行情页分组头
+（`.mkt-hd` / `.mkt-name`），段头带「多期限同屏」入口。分组不写死名单、也不拿 `topic` 当专区
+（`topic:'cn'` 同时包含两融/社融/CPI/PMI），避免第二个真相源。
+
+**图表形态**：日频 K 线的实体只有 0.00px（`o==c` 恒成立，100% 画成阳线），周频跨标的又自相矛盾
+（美债实体 8.9px、中债 2.9px），所以宏观图统一折线，把日/周/月/年做成聚合维度：
+
+- `MacroData.aggregate(bars,'w'|'M'|'y')`（`assets/macro.js`）：开=期内首日、高=期内最高、
+  低=期内最低、收=期末最后；`t` 取期末日期，另带 `s`=期首日期（值域窗口的起点要用它，
+  否则区间开头那几天的日频收盘价会漏在窗口外，日频与周频的极值对不上）。4116 点月聚合 0.2ms、周 2.0ms。
+- `assets/macro-chart.js` 新增区间带（16% 透明，期内高低）与极值标注：单序列开，多期限同屏关；
+  值域一律按 close 算（区间带不参与）。
+- **切周期不跳轴的两处配套**：① 值域按 `domainBars`（未聚合的日频 close）在可见窗口内取极值，
+  窗口起点用首个可见桶的 `s` 而非期末 `t`；② 切周期时 `setData` 传 `resetZoom`，把
+  `barsShown/offset` 复位（周点的 255 个 ≠ 日点的 255 个，沿用旧点数会把窗口缩到最近一小段，
+  表现为 Y 轴跳一下）。区间 chips 切换仍保留缩放，与 K 线语义一致。
+- 多期限同屏：四条收益率共用一条日期轴（按日期键取并集，不按数组下标），缺值处断线不硬连，
+  左上角带图例；悬停浮窗逐档列出当期值。
+- 柱状指标（社融）与月频指标不参与周期切换，`#mmPeriods` 整行隐藏；`assets/style.css` 补
+  `.macro-topic` / `.macro-multi` / `.km-agg`。
+
+**首页七项**：`build-home.mjs` 不再假设「首页宏观 = 全部卡片」，改成显式 `HOME_MACRO_KEYS`
+（两融、10Y 国债、10Y 美债、社融、CPI、PMI、联邦基金），断言从「卡片数等于总数」改成
+「7 个 key 都能在 index items 里找到」。第二栏标题自然变成「宏观卡片 · 7 / 13」；
+两张国债相邻，便于直接读中美利差；标签用 `10Y国债` / `10Y美债`（不加市场前缀）。
+
+**深链**：新增 `#view-macro/cn`、`#view-macro/us`。原 `fedOpenFromHash()` 的语义是「白名单内
+任何子段 = 打开 fed」，直接加 `cn` 会弹联邦基金，所以拆成 `macroSubFromHash()`（`'fed'|'cn'|'us'|''`）
+再分派：`fed` 开弹窗，`cn`/`us` 先 `await renderMacroList()` 再滚到专区（否则目标还是骨架屏）。
+地址规范化条件也从「有子段就打回」改成「子段不在白名单才打回」；`tests/home-route.test.mjs`
+补 3 条用例（子段白名单 / cn、us 深链 / 页面分派与滚动时机）。
+
+**口径与文案**：行情 79→78、首页宏观 6→7、全部宏观 13、`macroIndicators` 12，`index.html`
+的 og/twitter description、hero 副标题、两条 lane、「57 个标的」旧注释一并改掉；README 中英双版
+删掉「1Y 国债日 K」「17:00 补 K 线」「`kline/cgb_1y*`」「组合表 1Y 行」等过期说法；
+`docs/home.md` 的两个数字口径与速览行改成 7 / 13。`node scripts/doc-numbers.mjs --write` 后
+两版 README 标记全部一致。
+
+**缓存串**：共享四文件（`app.js` / `style.css` / `fed-chart.js` / `search-history.js`）
+`20261214c` → `20261214d`（约定必须同串，`style.css` 本次没改内容也一起抬，守卫按「只抬串」
+放行）；`home-route.js` → `20261212g`，`macro.js` / `macro-chart.js` → `20261214a`；
+`graph.js` 与 `GRAPH_ASSET_V` 未动。`node scripts/asset-version-guard.mjs --write` 已同步锁文件。
+
+回归：`node --test "tests/*.test.mjs"` **731 项全绿**；桌面 1440×900 / 1280×800、手机 390×844
+实跑验收（两专区渲染、周期切换前后 Y 轴刻度完全一致、多期限同屏四条线不重叠、首页 7 行且第二栏
+`7 / 13`、`#view-macro/cn`/`us` 直达并滚到位、`fed` 只弹联邦基金弹窗、未知子段打回列表）。
 
 ## [3.13.0] - 2026-12-14
 

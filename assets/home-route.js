@@ -30,9 +30,13 @@
   //
   // 3.9.5：详情状态要能从 URL 还原（刷新、粘贴链接、前进后退）。
   //   子段必须**白名单**：手改成 #view-macro/xxx 时仍解析成 macro，
-  //   由 fedOpenFromHash() 判为「没有详情」，落到宏观列表而不是一张空卡片。
+  //   由 macroSubFromHash() 判为「没有详情」，落到宏观列表而不是一张空卡片。
+  // 3.14.0：宏观子段扩成 fed（联邦基金弹窗）/ cn、us（两个国债专区）。
   var SUB_FED = 'fed';
-  var SUB_ALLOWED = { macro: { fed: true } };
+  var SUB_CN = 'cn';
+  var SUB_US = 'us';
+  var SUB_MACRO = [SUB_FED, SUB_CN, SUB_US];
+  var SUB_ALLOWED = { macro: { fed: true, cn: true, us: true } };
 
   function parseRouteHash(hash) {
     var h = String(hash || '');
@@ -47,13 +51,18 @@
     return r ? r.view : null;
   }
 
-  // 是否落在「联邦基金利率详情」：只有 #view-macro/fed 为真；
-  // 未知子段（#view-macro/xxx、#view-feed/fed）一律为假 → 显示宏观列表。
-  function fedOpenFromHash(hash) {
+  // 宏观视图的合法子段：'fed' | 'cn' | 'us' | ''（无子段或白名单之外都返回 ''）。
+  //   调用方据此分派：fed 开弹窗，cn/us 滚到对应国债专区，'' 落在列表。
+  function macroSubFromHash(hash) {
     var r = parseRouteHash(hash);
-    if (!r || r.view !== 'macro') return false;
+    if (!r || r.view !== 'macro') return '';
     var allowed = SUB_ALLOWED.macro;
-    return !!(r.sub && allowed[r.sub]);
+    return (r.sub && allowed[r.sub]) ? r.sub : '';
+  }
+
+  // 兼容旧接口：是否落在「联邦基金利率详情」
+  function fedOpenFromHash(hash) {
+    return macroSubFromHash(hash) === SUB_FED;
   }
 
   // 判定首屏该显示哪个视图。
@@ -87,9 +96,13 @@
     HOME_SEEN_KEY: HOME_SEEN_KEY,
     UI_KEY: UI_KEY,
     SUB_FED: SUB_FED,
+    SUB_CN: SUB_CN,
+    SUB_US: SUB_US,
+    SUB_MACRO: SUB_MACRO,
     parseRouteHash: parseRouteHash,
     parseHash: parseHash,
     fedOpenFromHash: fedOpenFromHash,
+    macroSubFromHash: macroSubFromHash,
     decide: decide,
   };
 
