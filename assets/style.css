@@ -152,6 +152,7 @@ body { overflow-wrap: break-word; }
 }
 .q {
   display: block;
+  position: relative;
   background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: 6px;
@@ -181,6 +182,43 @@ body { overflow-wrap: break-word; }
   margin-top: 0.1rem; font-family: var(--sans); font-size: 0.62rem;
   color: var(--ink-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+
+/* ---------- 卡片复制按钮（3.13.0） ----------
+   为什么是右下角：右上角是 .q-px 现价（right 对齐，压上去比压名字更糟），
+   名称在上方且带 ellipsis，右下角离名字最远。
+   最后一行（.q-time / .q-sub）预留 padding-right —— 任何宽度下都是文字先被截断，
+   不会钻到按钮底下；按钮本体不参与 .q-hd 排版，长名该截多长还是多长。 */
+.q-copy {
+  position: absolute; right: 0.2rem; bottom: 0.2rem;
+  width: 30px; height: 30px;                 /* 窄屏也点得中，见下方 @media */
+  display: flex; align-items: center; justify-content: center;
+  padding: 0; border: 0; border-radius: 5px;
+  background: transparent; color: var(--ink-faint);
+  font: inherit; line-height: 1; cursor: pointer;
+  transition: color .15s, background-color .15s;
+}
+.q-copy:hover { color: var(--accent); background: var(--accent-soft); }
+.q-copy:active { transform: scale(0.93); }
+.q-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.q-time, .q-sub { padding-right: 1.95rem; }
+
+/* ---------- 轻提示（toast） ----------
+   复制成功/失败的唯一反馈。全站原来只有行内 hint，没有全局提示层，
+   所以这里只做一个单例（app.js 的 toast()），不排队、不叠层；
+   pointer-events:none 保证它盖在卡片上时也不挡点击。 */
+.toast {
+  position: fixed; left: 50%; bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  z-index: 300;
+  max-width: min(90vw, 22rem);
+  padding: 0.45rem 0.95rem; border-radius: 999px;
+  background: rgba(26, 26, 26, .9); color: #fff;
+  font-family: var(--sans); font-size: 0.8rem; line-height: 1.5;
+  text-align: center; white-space: normal;
+  opacity: 0; pointer-events: none;
+  transform: translate(-50%, 8px);
+  transition: opacity .18s ease, transform .18s ease;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---------- 宏观指标（2.36.0） ---------- */
 .macro-sub {
@@ -675,6 +713,8 @@ td.num, .num { text-align: right; font-variant-numeric: tabular-nums; white-spac
   .mkt-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.5rem; }
   .q { padding: 0.55rem 0.65rem; }
   .q-px { font-size: 1rem; }
+  /* 底部导航 56px 常驻：提示条抬到它上面，否则会被压在导航栏底下看不见 */
+  .toast { bottom: calc(56px + 1rem + env(safe-area-inset-bottom)); }
 
   .item { padding: 0.65rem 0.6rem; }
   .item-title { font-size: 0.9875rem; }

@@ -1,5 +1,55 @@
 # 更新日志
 
+## [3.13.0] - 2026-12-14
+
+### 新增：行情卡片的标的名称可一键复制（右下角小按钮）
+
+现象：想抄一个标的名称，按住鼠标横拖/竖拖都选不中文字 —— 卡片里没有任何选区，只是
+`#` 跳了一下或者什么也没发生。
+
+先把「名称到底画在哪、被谁抢走」查清楚，不猜：
+
+- 名称是 **DOM**（`span.q-name`，`buildQuotes` 建的），不是画布；`document.elementFromPoint`
+  命中 `SPAN.q-name`，祖先链 `span.q-name → div.q-name-box → div.q-hd → a.q`。
+- 全站**没有** `user-select:none`（`body` / `.q` / `.q-name` 实测都是 `auto`），
+  `touch-action` 只写在 canvas 上。
+- 抢走手势的是**原生链接拖拽**：卡片整张是 `<a href="#">`，`draggable` 默认 `true`，
+  按下拖动先被当成「拖链接」，选区根本没建立（拖完 `getSelection()` 为空、`type: "Caret"`；
+  同样手法拖非 `<a>` 的 `.mkt-name` 能正常选中，作为对照）。
+- 顺带澄清：K 线弹窗是手写 canvas（`kline.js`），没有 ECharts `roam`；`roam: true` 只存在于
+  图谱页的 ECharts graph。所以这不是「roam 抢监听」问题。
+
+修法（只做行情卡片，不动 K 线抽屉）：
+
+- 卡片右下角加一个 30×30 的复制按钮（`button.q-copy`）。位置选右下而不是右上：右上角是
+  `.q-px` 现价（right 对齐，压上去比压名字更糟）；名称在上方且带 ellipsis，右下离名字最远。
+- 按钮绝对定位、不参与 `.q-hd` 排版，长名该截多长还是多长；`.q-time` / `.q-sub` 留
+  `padding-right`，任何宽度下都是**文字先被 ellipsis 截断**，不会钻到按钮底下
+  （320 宽实测：名称右边缘到按钮左边缘还有 25px 余量，文字框与按钮交集为 0）。
+- 按钮在 `<a>` 内，点击时 `preventDefault` + `stopPropagation`，不会顺带打开 K 线。
+- 复制内容取数据里的 `q.name`（完整值），**不回读**可能被截断的 `.q-name` 文本；
+  `aria-label` 也用全名。
+- 剪贴板双路径：https / localhost 走 `navigator.clipboard.writeText`；非安全上下文或权限
+  被拒回退 `execCommand('copy')`（离屏 textarea）；两条都失败就弹可读提示，不静默。
+- 反馈复用了一个**单例** toast（仓库原来只有行内 hint `#gpHint` / `#histHint`，没有全局提示层，
+  没再造第二套）：`pointer-events:none`、不排队、1.8s 自动消失，手机端底部导航之上 56px。
+
+**验证**（headless Chrome + CDP，真实触摸/鼠标事件，把 `writeText` 的实参记下来并回读剪贴板）：
+
+| 场景 | 结果 |
+| --- | --- |
+| 1440×900 点按钮 | toast「已复制标的名称」，剪贴板 = `上海金Au99.99`，K 线未打开 |
+| 390×844 手指 tap | 同上，`clicks: 1 / 复制: 1`，无重复触发 |
+| 320×568（8 个标的名称被截断） | 点被截断的「1Y国债收益率」，剪贴板 = 全名，非截断文本 |
+| 三档宽度的几何 | 按钮 30×30、在视口内；名称/代码/现价/涨跌/时间/副行文字框与按钮交集 **0** |
+| 点卡片其它位置 | 仍正常打开 K 线（回归） |
+| 删掉 `navigator.clipboard`（≈非 https / 权限被拒） | 走 `execCommand` 降级，仍成功 + 同一提示 |
+| 再把 `execCommand` 打回 false | 提示「复制失败：浏览器未授权剪贴板，请检查权限后重试」 |
+
+回归：`node --test "tests/*.test.mjs"` **726 项全绿**。缓存串：共享四文件（`style.css` /
+`fed-chart.js` / `search-history.js` / `app.js`）`20261213f` → `20261214a`；`graph.js`
+`20261213g` 与 `GRAPH_ASSET_V 20261212b` 未动；`assets-version.lock.json` 由 `--write` 重生成。
+
 ## [3.12.2] - 2026-12-13
 
 ### 修复：图谱刷新后丢失选中项（视口与布局坐标明确不抢）

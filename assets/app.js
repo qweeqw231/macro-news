@@ -390,6 +390,76 @@
     return `≈ ¥${txt}（按离岸 CNH 折算）`;
   }
 
+  // ---------- 复制标的名称（3.13.0） ----------
+  // 为什么要有按钮：卡片整张是 <a href="#">，按住拖动只会触发浏览器原生的**链接拖拽**，
+  // 选区根本不会建立（实测 elementFromPoint 命中 span.q-name，横拖/竖拖 getSelection() 都是空）。
+  // 所以「复制名称」只能给一个独立入口，而不是指望用户拖选文字。
+  //
+  // 位置为什么是右下角：右上角是 .q-px 现价（right 对齐、比名称更值钱），压上去是硬伤；
+  // 名称在上方且 .q-name 有 ellipsis，右下角离名字最远。压不到字还靠 .q-time/.q-sub
+  // 的 padding-right 预留（见 style.css），窄屏下先截断文字、不会钻到按钮底下。
+  const COPY_ICON = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">'
+    + '<rect x="5.2" y="1.2" width="9.6" height="9.6" rx="1.7" fill="none" stroke="currentColor" stroke-width="1.3"/>'
+    + '<rect x="1.2" y="5.2" width="9.6" height="9.6" rx="1.7" fill="var(--surface)" stroke="currentColor" stroke-width="1.3"/></svg>';
+
+  let toastTimer = 0;
+  /**
+   * 全站唯一的轻提示。仓库里原本只有行内 hint（#gpHint / #histHint），没有全局 toast，
+   * 这里只补一个单例：不排队、不叠层，重复调用就改文案并顺延消失时间。
+   */
+  function toast(msg) {
+    let t = $('#toast');
+    if (!t) {
+      t = el('div', 'toast');
+      t.id = 'toast';
+      t.setAttribute('role', 'status');
+      t.setAttribute('aria-live', 'polite');
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  /**
+   * 写剪贴板。https / localhost 走异步 API；非安全上下文或权限被拒时回退 execCommand，
+   * 两条路都失败就返回 false —— 调用方必须给出可读提示，不能静默。
+   */
+  function copyText(text) {
+    const legacy = () => {
+      try {
+        const ta = el('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;top:0;left:-9999px;opacity:0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return !!ok;
+      } catch {
+        return false;
+      }
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(() => true, legacy);
+    }
+    return Promise.resolve(legacy());
+  }
+
+  /** 复制卡片标的名称：取数据里的 q.name（完整值），不回读可能被 ellipsis 截断的 .q-name。 */
+  function copyQuoteName(card) {
+    const key = card && card.dataset.key;
+    const q = (S.quotes || []).find((x) => x.key === key);
+    const name = (q && q.name) || (card.querySelector('.q-name') || {}).textContent || '';
+    if (!name) { toast('没有取到标的名称'); return; }
+    copyText(name).then((ok) => {
+      toast(ok ? '已复制标的名称' : '复制失败：浏览器未授权剪贴板，请检查权限后重试');
+    });
+  }
+
   // 2.4.12：15s 轮询时原地更新，不整块 replaceChildren。
   // 整块重建会把卡片节点全部换掉：焦点丢失、过渡动画重启、滚动锚点抖动，
   // 而且每次都要重新创建 60+ 个 DOM 节点。这里按 data-key 对齐后只改真正变化的字段。
@@ -533,6 +603,14 @@
           card.appendChild(tm);
           const subTxt = subLineOf(q, quotes);
           if (subTxt) card.appendChild(el('div', 'q-sub', subTxt));
+          // 复制按钮：绝对定位在卡片右下角，不参与 .q-hd 的排版（不会把名字挤窄）。
+          // aria-label 用完整名称 —— 视觉上的 .q-name 可能已经被 ellipsis 截断。
+          const copyBtn = el('button', 'q-copy');
+          copyBtn.type = 'button';
+          copyBtn.title = '复制标的名称';
+          copyBtn.setAttribute('aria-label', `复制标的名称：${q.name}`);
+          copyBtn.innerHTML = COPY_ICON;
+          card.appendChild(copyBtn);
           grid.appendChild(card);
         });
         g.appendChild(grid);
@@ -4737,6 +4815,14 @@
     });
     // 指数卡片点击 → 打开K线（阻止 href="#" 默认跳回页首）
     $('#quotes').addEventListener('click', (e) => {
+      // 复制按钮在 <a class="q"> 里面：不拦住这两个默认行为，就会顺带把 K 线一起打开
+      const copyBtn = e.target.closest('.q-copy');
+      if (copyBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        copyQuoteName(copyBtn.closest('.q'));
+        return;
+      }
       const card = e.target.closest('.q');
       if (card && card.dataset.key) { e.preventDefault(); openKline(card.dataset.key); }
     });
