@@ -1,4 +1,4 @@
-// tests/graph-build.test.mjs
+﻿// tests/graph-build.test.mjs
 // 3.10.0：图谱机械层（src/graph-build.mjs）的口径测试。
 //
 // 全部用**合成夹具**（测试自己构造的输入），按 docs/test-conventions.md §3.1：
@@ -171,7 +171,7 @@ test('与前一日比较：rankPrev / deltaPct / deltaPp / deltas 都按前一�
       { key: 'pboc', heat: 5, share: 50, rank: 1 },
       { key: 'gold', heat: 5, share: 50, rank: 2 },
     ],
-    transmissions: [{ id: 'tr-pboc-cgb_1y', verdict: '对上' }],
+    transmissions: [{ id: 'tr-pboc-cn10y', verdict: '对上' }],
   };
   const items = [
     item('央行降准'), item('央行逆回购'), item('黄金储备创新高'),
@@ -189,9 +189,9 @@ test('与前一日比较：rankPrev / deltaPct / deltaPp / deltas 都按前一�
   assert.deepEqual(doc.deltas.newThemes, []);
   assert.deepEqual(doc.deltas.droppedThemes, []);
   // 传导结论翻转：prev 说「对上」，今天的结论只要不是「对上」就该出现在 flipped 里
-  const cur = doc.transmissions.find((t) => t.id === 'tr-pboc-cgb_1y');
+  const cur = doc.transmissions.find((t) => t.id === 'tr-pboc-cn10y');
   assert.notEqual(cur.verdict, '对上', '夹具应让今日结论与前一日不同');
-  assert.deepEqual(doc.deltas.flipped, [{ id: 'tr-pboc-cgb_1y', from: '对上', to: cur.verdict }]);
+  assert.deepEqual(doc.deltas.flipped, [{ id: 'tr-pboc-cn10y', from: '对上', to: cur.verdict }]);
 });
 
 test('prevHeat = 0 ⇒ 新上榜 且 deltaPct = null（不写 0，避免假持平）', () => {
@@ -222,7 +222,7 @@ test('口径版本不同的前一日不静默混读：比较字段一律留空',
     day: '2026-12-10',
     calcVersion: 'g0.9.0',          // 旧口径
     themes: [{ key: 'pboc', heat: 5, share: 100, rank: 1 }],
-    transmissions: [{ id: 'tr-pboc-cgb_1y', verdict: '背离' }],
+    transmissions: [{ id: 'tr-pboc-cn10y', verdict: '背离' }],
   };
   const doc = buildDayArchive({ day: DAY, items: [item('央行降准')], prev, series: makeSeries(), now: NOW });
   const pboc = doc.themes[0];

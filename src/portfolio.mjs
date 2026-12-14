@@ -3,7 +3,7 @@
 //
 // 与 sources.mjs 的分工：
 //   sources.mjs  → 新闻 + 20 个指数行情（站点主数据）
-//   portfolio.mjs→ 组合分析所需的 5 个新增行情 key + 5 个宏观指标
+//   portfolio.mjs→ 组合分析所需的行情 key + 12 个宏观指标
 //
 // 所有字段索引均经本机实测验证（2026-10-28/29），未采信规格书里的示例值。
 // 规格书与实测不一致处，已在对应代码处注明原因。
@@ -603,67 +603,96 @@ async function fetchFxCross(def) {
 }
 
 // ============================================================================
-// §3.5 1Y 国债收益率（cgb_1y）—— 中债收益率曲线
+// §3.5 中债国债收益率曲线（1Y / 5Y / 10Y / 30Y）—— 宏观日频序列
 // ============================================================================
 // 接口：https://yield.chinabond.com.cn/cbweb-cbrc-web/cbrc/queryGjqxInfo?workTime=YYYY-MM-DD
-// 表格结构（实测）：
-//   表头：["2026-10-28(%)","隔夜 隔夜","3月","6月","1年","3年","5年","7年","10年","30年"]
-//   行：  ["中债国债收益率曲线","0.9306","1.1634","1.1648","1.1693",...]
-// 即：第 0 列是曲线名，其后依次为隔夜/3月/6月/1年/3年/5年/7年/10年/30年，
-// 「1年」= 第 4 列。
+// 表格结构（2026-12-11 实测）：
+//   表头：["2026-12-11(%)","隔夜 隔夜","3月","6月","1年","3年","5年","7年","10年","30年"]
+//   行：  ["中债国债收益率曲线","0.9800","1.1126","1.1198","1.1104","1.1347","1.2646","1.3397","1.5173","1.9763"]
+// 即：第 0 列是曲线名，其后依次为隔夜/3月/6月/1年/3年/5年/7年/10年/30年。
+// ⚠ 中债的关键期限里**没有 2Y**（隔夜→3月→6月→1年→3年→5年→7年→10年→30年），
+//   所以国债曲线只取 1Y/5Y/10Y/30Y 四档，不要凭「主流期限」补一个 2Y 出来。
 // ⚠ 休市日（或当天曲线尚未发布）该接口只返回表头、没有数据行 → 需回退到上一交易日。
 //
-// 抽出成独立函数：日更（portfolio-collect）与历史回补（scripts/backfill-cgb1y.mjs）共用。
+// 一次请求就是**整条曲线**，所以四档共用一个请求（fetchCgbCurveLatest 按进程缓存）。
+// 抽出成独立函数：日更（portfolio-collect 的宏观指标 + 1Y 日 K）与历史回补
+// （scripts/backfill-cgb1y.mjs）共用。
+export const CGB_TENORS = [
+  { field: 'y1', label: '1年', key: 'cn1y', name: '1Y国债' },
+  { field: 'y5', label: '5年', key: 'cn5y', name: '5Y国债' },
+  { field: 'y10', label: '10年', key: 'cn10y', name: '10Y国债' },
+  { field: 'y30', label: '30年', key: 'cn30y', name: '30Y国债' },
+];
+
+// 表头标签解析失败时的兜底列号（表头顺序见上；「1年」= 第 4 列）
+const CGB_FALLBACK_COL = { y1: 4, y5: 6, y10: 8, y30: 9 };
+
+/** 解析 queryGjqxInfo 的 HTML 表格为二维数组 */
+function parseCgbRows(html) {
+  return [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((m) =>
+    [...m[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => stripTags(c[1]))
+  );
+}
+
 /**
- * 取中债国债收益率曲线的「1 年期」值。
+ * 取中债国债收益率曲线整条（1Y/5Y/10Y/30Y）。
  * @param {string} day YYYY-MM-DD
- * @returns {Promise<{srcDate: string, oneY: number}|null>} 该日没有曲线时返回 null
+ * @returns {Promise<{srcDate: string, y1: number, y5: number|null, y10: number|null, y30: number|null}|null>}
+ *          该日没有曲线时返回 null；1Y 缺失也视为无曲线（它是 K 线的主口径）
  */
-export async function fetchCgbCurveOneY(day) {
+export async function fetchCgbCurve(day) {
   const html = await get(
     `https://yield.chinabond.com.cn/cbweb-cbrc-web/cbrc/queryGjqxInfo?workTime=${day}&locale=zh_CN`,
     { headers: { Referer: 'https://yield.chinabond.com.cn/' }, retries: 1 }
   );
-  const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((m) =>
-    [...m[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => stripTags(c[1]))
-  );
+  const rows = parseCgbRows(html);
   const cgb = rows.find((r) => r[0] && r[0].includes('中债国债收益率曲线'));
   if (!cgb) return null;
-  const oneY = num(cgb[4]);
-  if (oneY === null) return null;
-  // 表头首格形如 "2026-10-28(%)"，取其中的日期（可能是回退到的上一交易日）
-  const hdr = rows[0]?.[0] || '';
+  // 优先按表头标签（「1年」「5年」…）定位列，表头不可用时退回固定列号
+  const header = rows[0] || [];
+  const cell = (t) => {
+    const i = header.indexOf(t.label);
+    return num(cgb[i > 0 ? i : CGB_FALLBACK_COL[t.field]]);
+  };
+  const out = { y1: null, y5: null, y10: null, y30: null };
+  for (const t of CGB_TENORS) out[t.field] = cell(t);
+  if (out.y1 === null) return null;
+  // 表头首格形如 "2026-12-11(%)"，取其中的日期（可能是回退到的上一交易日）
+  const hdr = header[0] || '';
   const dm = hdr.match(/(\d{4}-\d{2}-\d{2})/);
-  return { srcDate: dm ? dm[1] : day, oneY };
+  return { srcDate: dm ? dm[1] : day, ...out };
 }
 
-async function fetchCgb1y() {
-  let lastErr = null;
-  for (let back = 0; back <= 7; back++) {
-    const d = new Date(Date.now() - back * 86400000);
-    const day = ymd(d);
-    try {
-      const c = await fetchCgbCurveOneY(day);
-      if (!c) { lastErr = new Error(`中债 ${day} 无国债收益率曲线`); continue; }
-      const { srcDate, oneY } = c;
-      return {
-        key: 'cgb_1y',
-        name: '1Y国债收益率',
-        market: 'CN',
-        price: oneY,
-        // 收益率没有「昨收」，用上一交易日的同口径值；此处先留空，由调用方补
-        prevClose: null,
-        changePct: null,
-        updatedAt: `${srcDate}T17:00:00+08:00`,
-        note: back > 0 ? 'carried' : '',
-        // 内部用：实际命中的数据日期，供 fetchPrevCgb1y 从「该日的前一天」起算
-        _srcDate: srcDate,
-      };
-    } catch (err) {
-      lastErr = err;
-    }
+/**
+ * 最近 8 个自然日里第一条有曲线的数据（四档来自同一次请求）。
+ * 进程内缓存：4 个宏观指标 + 1Y 日 K 共用一次请求（行情侧已摘牌，不再单独取数）。
+ * @param {string} [fromDay] 起始日；缺省为北京时间的今天
+ */
+let cgbCurveCache = null; // { key: fromDay, at: ms, promise }
+export function fetchCgbCurveLatest(fromDay) {
+  const key = fromDay || ymd(new Date(Date.now() + 8 * 3600 * 1000));
+  const now = Date.now();
+  if (cgbCurveCache && cgbCurveCache.key === key && now - cgbCurveCache.at < 5 * 60 * 1000) {
+    return cgbCurveCache.promise;
   }
-  throw lastErr || new Error('中债：最近 8 个自然日均无国债收益率曲线');
+  const base = Date.parse(`${key}T00:00:00Z`);
+  const promise = (async () => {
+    let lastErr = null;
+    for (let back = 0; back <= 7; back++) {
+      const day = new Date(base - back * 86400000).toISOString().slice(0, 10);
+      try {
+        const c = await fetchCgbCurve(day);
+        if (c) return c;
+        lastErr = new Error(`中债 ${day} 无国债收益率曲线`);
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error('中债：最近 8 个自然日均无国债收益率曲线');
+  })();
+  cgbCurveCache = { key, at: now, promise };
+  promise.catch(() => { if (cgbCurveCache && cgbCurveCache.promise === promise) cgbCurveCache = null; });
+  return promise;
 }
 
 // ============================================================================
@@ -681,41 +710,7 @@ export const PORTFOLIO_QUOTES = [
   { key: 'usdcny_mid', label: '人民币中间价', run: fetchUsdcnyMid },
   // 交叉盘：5 个 key 共用一次新浪请求（见 fetchFxRaw）
   ...FX_CROSS.map((d) => ({ key: d.key, label: d.name, run: () => fetchFxCross(d) })),
-  { key: 'cgb_1y', label: '1Y国债收益率', run: fetchCgb1y },
 ];
-
-/**
- * 取 cgb_1y 的「上一交易日」同口径值（用于算日环比）。
- * ⚠ fromDate 必须是**实际命中的数据日期**，而不是「今天」。
- *   之前固定从「今天往前 1 天」起算，当今天尚未发布曲线（回退到前一交易日命中）时，
- *   会把命中日自己当成 prevClose → changePct 恒为 0。
- * @param {string} fromDate 实际命中的数据日期 YYYY-MM-DD
- */
-async function fetchPrevCgb1y(fromDate) {
-  const base = Date.parse(`${fromDate}T00:00:00Z`);
-  if (Number.isNaN(base)) return null;
-  for (let back = 1; back <= 7; back++) {
-    const day = ymd(new Date(base - back * 86400000));
-    let html;
-    try {
-      html = await get(
-        `https://yield.chinabond.com.cn/cbweb-cbrc-web/cbrc/queryGjqxInfo?workTime=${day}&locale=zh_CN`,
-        { headers: { Referer: 'https://yield.chinabond.com.cn/' } }
-      );
-    } catch {
-      continue; // 单日取不到就继续往前
-    }
-    const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((m) =>
-      [...m[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => stripTags(c[1]))
-    );
-    const cgb = rows.find((r) => r[0] && r[0].includes('中债国债收益率曲线'));
-    if (cgb) {
-      const v = num(cgb[4]);
-      if (v !== null) return v;
-    }
-  }
-  return null;
-}
 
 /**
  * 采集 5 个新增行情 key。
@@ -736,31 +731,16 @@ export async function fetchPortfolioQuotes(prevQuotes = []) {
   const quotes = [];
   const ok = [];
   const fail = {};
-  let cgbSrcDate = null;
   settled.forEach((r, i) => {
     const s = PORTFOLIO_QUOTES[i];
     if (r.status === 'fulfilled' && r.value) {
       const q = { ...r.value };
-      if (q._srcDate) { cgbSrcDate = q._srcDate; delete q._srcDate; }
       quotes.push(q);
       ok.push(s.key);
     } else {
       fail[s.key] = String(r.reason?.message || r.reason).slice(0, 200);
     }
   });
-
-  // cgb_1y 补上一交易日的同口径值 → 算出涨跌幅（收益率按 bp 变化更直观，
-  // 这里给百分比变化，与其余 key 的 changePct 口径保持一致）
-  const cgb = quotes.find((q) => q.key === 'cgb_1y');
-  if (cgb && cgb.prevClose === null && cgbSrcDate) {
-    try {
-      const prev = await fetchPrevCgb1y(cgbSrcDate);
-      if (prev !== null && prev > 0) {
-        cgb.prevClose = prev;
-        cgb.changePct = Number((((cgb.price - prev) / prev) * 100).toFixed(4));
-      }
-    } catch { /* 拿不到就留空，不影响其他 key */ }
-  }
 
   // ---- §3.3 上海金的 estimated 回退 ----
   // 规格：页面解析失败时，用「伦敦金涨跌幅 ± 汇率调整」估算，并在 note 标 estimated。
@@ -791,12 +771,13 @@ export async function fetchPortfolioQuotes(prevQuotes = []) {
 // 对美股指数 / 24 小时贵金属就意味着「收盘后要等第二天才有新值」。
 // 现在并入 Actions 的 15 分钟采集，但不是所有 key 都值得每 15 分钟抓一遍：
 //   · 正在交易（ndx 已并入指数批量；xau/xag/brent 24 小时）→ 每轮取；
-//   · 一天只发布一次（上海金 15:30 / 中间价 09:15 / 1Y国债 17:00）
+//   · 一天只发布一次（中间价 09:15）
 //     → 过了发布时刻且存量不是今天的，才重取。
 // 2.6.0：上海金移出「一天只发一次」名单 —— 它日盘/夜盘连续交易，
 // 15:30 之前一律沿用上一交易日收盘，卡片整天停在旧价（11-06 实测）。
 // 现在：盘中每轮取东财实时；15:30 收盘后再取一次上金所官方收盘价覆盖。
-const DAILY_PUBLISH = { usdcny_mid: '09:15', cgb_1y: '17:00' };
+// 3.14.0：1Y 国债从行情摘牌（改由宏观序列 cn1y 承载），名单里不再有 cgb_1y。
+const DAILY_PUBLISH = { usdcny_mid: '09:15' };
 const SGE_CLOSE_HM = '15:30';
 
 /** 北京时间的 日期 / 时刻 / 星期（0=周日） */
@@ -854,7 +835,6 @@ export async function fetchPortfolioQuotesFast(prevQuotes = []) {
   const quotes = [];
   const ok = [];
   const fail = {};
-  let cgbSrcDate = null;
   settled.forEach((r, i) => {
     const s = due[i];
     if (r.status === 'fulfilled' && r.value) {
@@ -865,23 +845,12 @@ export async function fetchPortfolioQuotesFast(prevQuotes = []) {
       if (q.note === 'carried' && p0 && String(p0.updatedAt || '') > String(q.updatedAt || '')) {
         return;
       }
-      if (q._srcDate) { cgbSrcDate = q._srcDate; delete q._srcDate; }
       quotes.push(q);
       ok.push(s.key);
     } else {
       fail[s.key] = String(r.reason?.message || r.reason).slice(0, 200);
     }
   });
-  const cgb = quotes.find((q) => q.key === 'cgb_1y');
-  if (cgb && cgb.prevClose === null && cgbSrcDate) {
-    try {
-      const p = await fetchPrevCgb1y(cgbSrcDate);
-      if (p !== null && p > 0) {
-        cgb.prevClose = p;
-        cgb.changePct = Number((((cgb.price - p) / p) * 100).toFixed(4));
-      }
-    } catch { /* 拿不到就留空 */ }
-  }
   return { quotes: quotes.map(markStale), ok, fail };
 }
 
@@ -996,24 +965,57 @@ export async function fetchMargin(day) {
   }
 }
 
-/** 10Y 美债收益率（%）：东方财富中美国债收益率优先；失败回退 FRED。 */
-async function fetchUs10yEastmoney(day) {
+// 美债四档：东财「中美国债收益率」同一张表、相邻列，一次请求取回四档。
+// 列义已用 2026-12-10 一天的数据与 FRED DGS2/DGS5/DGS10/DGS30 核对过（4.78/4.78/4.93/5.30 全等）：
+//   EMG00001306 = 2Y、EMG00001308 = 5Y、EMG00001310 = 10Y、EMG00001312 = 30Y
+// ⚠ 同一张表里 EMM00588704/166462/166466/166469 是**中国**国债的 2Y/5Y/10Y/30Y，
+//   不要拿来当美债用（中债口径走 §3.5 的中债曲线）。
+export const US_TENORS = [
+  { key: 'us2y', field: 'EMG00001306', name: '2Y美债' },
+  { key: 'us5y', field: 'EMG00001308', name: '5Y美债' },
+  { key: 'us10y', field: 'EMG00001310', name: '10Y美债' },
+  { key: 'us30y', field: 'EMG00001312', name: '30Y美债' },
+];
+
+/**
+ * 东财「中美国债收益率」表的最近 60 行（按日期倒序）。
+ * 进程内按目标日缓存：四档美债共用一次请求（避免 macroIndicators 一扩就多打 3 个请求）。
+ */
+let usTreasuryCache = null; // { day, at, promise }
+function fetchUsTreasuryRows(day) {
   const target = day || ymd(new Date());
-  const j = await get(
-    `${EM_DATACENTER}?reportName=RPTA_WEB_TREASURYYIELD` +
-      '&columns=SOLAR_DATE,EMG00001310&sortColumns=SOLAR_DATE&sortTypes=-1' +
-      '&token=894050c76af8597a853f5b408b759f5d&pageNumber=1&pageSize=60&source=WEB&client=WEB',
-    { json: true, headers: { Referer: 'https://data.eastmoney.com/' }, retries: 1 }
-  );
-  const rows = j?.result?.data || [];
-  // 按日期倒序：第一个 <= 目标日的就是「目标日或之前最近的有效值」
-  const row = rows.find((r) => String(r?.SOLAR_DATE || '').slice(0, 10) <= target);
-  if (!row) throw new Error(`东方财富美债数据缺失（${target}）`);
-  const v = num(row.EMG00001310);
-  if (v === null) throw new Error('东方财富 10Y 美债缺失');
+  const now = Date.now();
+  if (usTreasuryCache && usTreasuryCache.day === target && now - usTreasuryCache.at < 5 * 60 * 1000) {
+    return usTreasuryCache.promise;
+  }
+  const promise = (async () => {
+    const j = await get(
+      `${EM_DATACENTER}?reportName=RPTA_WEB_TREASURYYIELD` +
+        `&columns=SOLAR_DATE,${US_TENORS.map((t) => t.field).join(',')}` +
+        '&sortColumns=SOLAR_DATE&sortTypes=-1' +
+        '&token=894050c76af8597a853f5b408b759f5d&pageNumber=1&pageSize=60&source=WEB&client=WEB',
+      { json: true, headers: { Referer: 'https://data.eastmoney.com/' }, retries: 1 }
+    );
+    const rows = j?.result?.data || [];
+    // 按日期倒序：第一个 <= 目标日的就是「目标日或之前最近的有效值」
+    const row = rows.find((r) => String(r?.SOLAR_DATE || '').slice(0, 10) <= target);
+    if (!row) throw new Error(`东方财富美债数据缺失（${target}）`);
+    return row;
+  })();
+  usTreasuryCache = { day: target, at: now, promise };
+  promise.catch(() => { if (usTreasuryCache && usTreasuryCache.promise === promise) usTreasuryCache = null; });
+  return promise;
+}
+
+/** 单档美债（东财）：% */
+async function fetchUsTenorEastmoney(t, day) {
+  const row = await fetchUsTreasuryRows(day);
+  const v = num(row[t.field]);
+  // 休市日东财会发 null（偶尔是 0）：收益率不可能 ≤0，宁可整档失败也不写 0 进序列
+  if (v === null || v <= 0) throw new Error(`东方财富 ${t.name} 缺失`);
   return {
-    key: 'us10y',
-    name: '10Y美债',
+    key: t.key,
+    name: t.name,
     value: v,
     unit: '%',
     source: '东方财富（中美国债收益率）',
@@ -1041,9 +1043,14 @@ async function fetchUs10yFRED(day) {
   throw new Error('FRED DGS10 无有效值');
 }
 
+/** 2Y/5Y/30Y 美债：只有东财一个源（FRED 回退仅覆盖 10Y，保持既有口径） */
+async function fetchUsTenor(t) {
+  return fetchUsTenorEastmoney(t);
+}
+
 export async function fetchUs10y(day) {
   try {
-    return await fetchUs10yEastmoney(day);
+    return await fetchUsTenorEastmoney(US_TENORS[2], day);
   } catch (e) {
     try {
       return await fetchUs10yFRED(day);
@@ -1051,6 +1058,21 @@ export async function fetchUs10y(day) {
       throw new Error(`美债失败：东财 ${e.message}；FRED ${e2.message}`);
     }
   }
+}
+
+/** 单档中债国债（1Y/5Y/10Y/30Y）：整条曲线一次请求，4 档共用 */
+async function fetchCgbTenor(t) {
+  const c = await fetchCgbCurveLatest();
+  const v = c[t.field];
+  if (v === null || v <= 0) throw new Error(`中债曲线缺 ${t.label}（${c.srcDate}）`);
+  return {
+    key: t.key,
+    name: t.name,
+    value: v,
+    unit: '%',
+    source: '中债国债收益率曲线',
+    note: c.srcDate,
+  };
 }
 
 /** 社会融资规模增量（亿元）：人民银行「社会融资规模增量统计表」 */
@@ -1116,15 +1138,34 @@ async function fetchPmi() {
 }
 
 export const MACRO_INDICATORS = [
+  ...CGB_TENORS.map((t) => ({ key: t.key, label: t.name, run: () => fetchCgbTenor(t) })),
+  ...US_TENORS.map((t) =>
+    t.key === 'us10y'
+      ? { key: t.key, label: t.name, run: fetchUs10y }
+      : { key: t.key, label: t.name, run: () => fetchUsTenor(t) }
+  ),
   { key: 'margin', label: '两融余额', run: fetchMargin },
-  { key: 'us10y', label: '10Y美债', run: fetchUs10y },
-  { key: 'social_financing', label: '社融增量', run: fetchSocialFinancing },
-  { key: 'cpi', label: 'CPI同比', run: fetchCpi },
-  { key: 'pmi', label: '制造业PMI', run: fetchPmi },
+  { key: 'social_financing', label: '社融增量', run: fetchSocialFinancing, freq: 'M' },
+  { key: 'cpi', label: 'CPI同比', run: fetchCpi, freq: 'M' },
+  { key: 'pmi', label: '制造业PMI', run: fetchPmi, freq: 'M' },
 ];
 
 /**
- * 采集 5 个宏观指标（单条失败只跳过该条）。
+ * 只取「日频」指标的最新可用值（收益率 4+4 档 + 两融）。
+ * 用于 daily.json 最新一条的补新（scripts/backfill-macro.mjs 的 toppedUp 段）：
+ * 月频项按所属期发布，不参与「今天要比昨天新」的判断，别跟着一起打请求。
+ * @returns {Promise<object[]>} 成功取到的 items（失败的静默丢弃）
+ */
+export async function fetchDailyMacroItems() {
+  const settled = await Promise.allSettled(
+    MACRO_INDICATORS.filter((s) => s.freq !== 'M').map(async (s) => s.run())
+  );
+  return settled.filter((r) => r.status === 'fulfilled' && r.value).map((r) => r.value);
+}
+
+/**
+ * 采集 12 个宏观指标（单条失败只跳过该条）。
+ * 收益率四档各自成条，但底层共用一次请求：中债曲线 1 次、东财美债表 1 次。
  * @returns {Promise<{items: object[], ok: string[], fail: object}>}
  */
 export async function fetchMacroIndicators() {

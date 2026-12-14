@@ -3,13 +3,14 @@
 // 「一指标一文件」的历史序列，供前端「宏观」视图画图。
 //
 // 为什么单独一套文件：
-//   · daily.json 每天一份快照（5 个指标 × 最多 400 天），适合 AI 做月度/事件分析；
+//   · daily.json 每天一份快照（12 个指标 × 最多 400 天），适合 AI 做月度/事件分析；
 //     画图需要的是**每个指标自己的时间轴**，日频和月频不能混在一个数组里。
 //   · 与 K 线同构：列表读 index.json（对应 quotes.json），点开读 <key>.json（对应 kline/<key>.json）。
 //
 // 口径（前端标题/浮窗直接用）：
-//   · 两融余额、社融增量：亿元；10Y 美债、CPI 同比：%；制造业 PMI：指数点。
+//   · 两融余额、社融增量：亿元；国债/美债各档、CPI 同比：%；制造业 PMI：指数点。
 //   · 日频 t = YYYY-MM-DD；月频 t = YYYY-MM（所属期，不是采集日）。
+//   · topic 是给前端分组的：`cn`（中债/两融/社融/CPI/PMI）、`us`（美债各档）。
 //
 // 纯函数在前（单测直接 import），文件 IO 在 syncMacroSeries()。
 
@@ -18,11 +19,18 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 export const MACRO_SERIES = [
-  { key: 'margin', name: '两融余额', unit: '亿元', freq: 'D', decimals: 2, source: '东方财富（三市两融）' },
-  { key: 'us10y', name: '10Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）' },
-  { key: 'social_financing', name: '社融增量', unit: '亿元', freq: 'M', decimals: 0, source: '人民银行 / 商务部数据中心' },
-  { key: 'cpi', name: 'CPI同比', unit: '%', freq: 'M', decimals: 2, source: '国家统计局（东方财富）' },
-  { key: 'pmi', name: '制造业PMI', unit: '', freq: 'M', decimals: 1, source: '国家统计局（东方财富）' },
+  { key: 'cn1y', name: '1Y国债', unit: '%', freq: 'D', decimals: 4, source: '中债国债收益率曲线', topic: 'cn' },
+  { key: 'cn5y', name: '5Y国债', unit: '%', freq: 'D', decimals: 4, source: '中债国债收益率曲线', topic: 'cn' },
+  { key: 'cn10y', name: '10Y国债', unit: '%', freq: 'D', decimals: 4, source: '中债国债收益率曲线', topic: 'cn' },
+  { key: 'cn30y', name: '30Y国债', unit: '%', freq: 'D', decimals: 4, source: '中债国债收益率曲线', topic: 'cn' },
+  { key: 'us2y', name: '2Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）', topic: 'us' },
+  { key: 'us5y', name: '5Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）', topic: 'us' },
+  { key: 'us10y', name: '10Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）', topic: 'us' },
+  { key: 'us30y', name: '30Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）', topic: 'us' },
+  { key: 'margin', name: '两融余额', unit: '亿元', freq: 'D', decimals: 2, source: '东方财富（三市两融）', topic: 'cn' },
+  { key: 'social_financing', name: '社融增量', unit: '亿元', freq: 'M', decimals: 0, source: '人民银行 / 商务部数据中心', topic: 'cn' },
+  { key: 'cpi', name: 'CPI同比', unit: '%', freq: 'M', decimals: 2, source: '国家统计局（东方财富）', topic: 'cn' },
+  { key: 'pmi', name: '制造业PMI', unit: '', freq: 'M', decimals: 1, source: '国家统计局（东方财富）', topic: 'cn' },
 ];
 
 export const MACRO_SERIES_KEYS = MACRO_SERIES.map((m) => m.key);
@@ -61,11 +69,20 @@ export function periodKey(item, fallbackDate = '') {
 
 // 量级护栏：只拦「明显不是这个指标」的值（防止源改字段后把价格/成交量写进曲线）。
 // 区间按 2026 年真实量级放到很宽，不做业务判断。
-// ⚠ us10y 下界取 0.01 而不是 -5：东财在美股休市日会发一条 EMG00001310=null 的行，
+// ⚠ 收益率各档下界取 0.01 而不是 -5：东财在美股休市日会发一条 EMG00001310=null 的行，
 //   空值一旦被 Number(null) 化成 0 写进序列，折线就会在图上扎到 0 再弹回（2.36.1）。
+// ⚠ VALID_RANGE 必须覆盖 MACRO_SERIES 的**每一个** key：漏掉不报错，
+//   那些日期会被 validMacroValue 判为不合格而静默丢弃（页面只剩「暂无数据」）。
 const VALID_RANGE = {
-  margin: [1000, 100000],
+  cn1y: [0.01, 30],
+  cn5y: [0.01, 30],
+  cn10y: [0.01, 30],
+  cn30y: [0.01, 30],
+  us2y: [0.01, 30],
+  us5y: [0.01, 30],
   us10y: [0.01, 30],
+  us30y: [0.01, 30],
+  margin: [1000, 100000],
   social_financing: [-100000, 200000],
   cpi: [-20, 50],
   pmi: [10, 90],
@@ -124,13 +141,14 @@ export function seriesDoc(key, bars, generatedAt) {
     freq: meta.freq,
     decimals: meta.decimals,
     source: meta.source,
+    topic: meta.topic,
     generatedAt,
     bars: Array.isArray(bars) ? bars : [],
   };
 }
 
 /**
- * 从 5 份序列构建列表索引。
+ * 从全部序列构建列表索引（条目以 MACRO_SERIES 为准，与盘上有几份文件无关）。
  * docs：{ [key]: { bars, ... } } 或 [{key,bars}]。
  * 没有数据的指标也保留一项（latest=null），前端据此显示「暂无数据」。
  */
@@ -153,6 +171,7 @@ export function buildMacroIndex(docs, generatedAt) {
       freq: meta.freq,
       decimals: meta.decimals,
       source: doc.source || meta.source,
+      topic: meta.topic,
       latest: last ? { t: last.t, v: last.v } : null,
       prev: prev ? { t: prev.t, v: prev.v } : null,
       first: bars.length ? bars[0].t : null,
@@ -167,7 +186,7 @@ export function buildMacroIndex(docs, generatedAt) {
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * 把 daily.json 的记录沉淀进 5 份序列文件，并重建 index.json。
+ * 把 daily.json 的记录沉淀进各份序列文件，并重建 index.json。
  *
  * @param {string} dir data/macro 目录
  * @param {Array<{date:string, items:Array}>} records daily.json 风格的记录（顺序不限）

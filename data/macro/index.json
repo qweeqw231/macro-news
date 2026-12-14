@@ -1,25 +1,131 @@
 {
-  "generatedAt": "2026-12-14T01:14:39.650Z",
+  "generatedAt": "2026-12-14T07:04:36.100Z",
   "items": [
     {
-      "key": "margin",
-      "name": "两融余额",
-      "unit": "亿元",
+      "key": "cn1y",
+      "name": "1Y国债",
+      "unit": "%",
       "freq": "D",
-      "decimals": 2,
-      "source": "东方财富（三市两融）",
+      "decimals": 4,
+      "source": "中债国债收益率曲线",
+      "topic": "cn",
       "latest": {
         "t": "2026-12-11",
-        "v": 22267.64
+        "v": 1.1104
       },
       "prev": {
         "t": "2026-12-10",
-        "v": 22361.8
+        "v": 1.12
       },
-      "first": "2010-03-31",
+      "first": "2010-01-04",
       "last": "2026-12-11",
-      "count": 4057,
-      "series": "margin.json"
+      "count": 4116,
+      "series": "cn1y.json"
+    },
+    {
+      "key": "cn5y",
+      "name": "5Y国债",
+      "unit": "%",
+      "freq": "D",
+      "decimals": 4,
+      "source": "中债国债收益率曲线",
+      "topic": "cn",
+      "latest": {
+        "t": "2026-12-11",
+        "v": 1.2646
+      },
+      "prev": {
+        "t": "2026-12-10",
+        "v": 1.2753
+      },
+      "first": "2010-01-04",
+      "last": "2026-12-11",
+      "count": 4116,
+      "series": "cn5y.json"
+    },
+    {
+      "key": "cn10y",
+      "name": "10Y国债",
+      "unit": "%",
+      "freq": "D",
+      "decimals": 4,
+      "source": "中债国债收益率曲线",
+      "topic": "cn",
+      "latest": {
+        "t": "2026-12-11",
+        "v": 1.5173
+      },
+      "prev": {
+        "t": "2026-12-10",
+        "v": 1.5245
+      },
+      "first": "2010-01-04",
+      "last": "2026-12-11",
+      "count": 4116,
+      "series": "cn10y.json"
+    },
+    {
+      "key": "cn30y",
+      "name": "30Y国债",
+      "unit": "%",
+      "freq": "D",
+      "decimals": 4,
+      "source": "中债国债收益率曲线",
+      "topic": "cn",
+      "latest": {
+        "t": "2026-12-11",
+        "v": 1.9763
+      },
+      "prev": {
+        "t": "2026-12-10",
+        "v": 1.9953
+      },
+      "first": "2010-01-04",
+      "last": "2026-12-11",
+      "count": 4116,
+      "series": "cn30y.json"
+    },
+    {
+      "key": "us2y",
+      "name": "2Y美债",
+      "unit": "%",
+      "freq": "D",
+      "decimals": 2,
+      "source": "东方财富（中美国债收益率）",
+      "topic": "us",
+      "latest": {
+        "t": "2026-12-11",
+        "v": 4.74
+      },
+      "prev": {
+        "t": "2026-12-10",
+        "v": 4.78
+      },
+      "first": "1990-12-19",
+      "last": "2026-12-11",
+      "count": 9000,
+      "series": "us2y.json"
+    },
+    {
+      "key": "us5y",
+      "name": "5Y美债",
+      "unit": "%",
+      "freq": "D",
+      "decimals": 2,
+      "source": "东方财富（中美国债收益率）",
+      "topic": "us",
+      "latest": {
+        "t": "2026-12-11",
+        "v": 4.73
+      },
+      "prev": {
+        "t": "2026-12-10",
+        "v": 4.78
+      },
+      "first": "1990-12-19",
+      "last": "2026-12-11",
+      "count": 8965,
+      "series": "us5y.json"
     },
     {
       "key": "us10y",
@@ -28,6 +134,7 @@
       "freq": "D",
       "decimals": 2,
       "source": "东方财富（中美国债收益率）",
+      "topic": "us",
       "latest": {
         "t": "2026-12-11",
         "v": 4.88
@@ -42,19 +149,62 @@
       "series": "us10y.json"
     },
     {
+      "key": "us30y",
+      "name": "30Y美债",
+      "unit": "%",
+      "freq": "D",
+      "decimals": 2,
+      "source": "东方财富（中美国债收益率）",
+      "topic": "us",
+      "latest": {
+        "t": "2026-12-11",
+        "v": 5.26
+      },
+      "prev": {
+        "t": "2026-12-10",
+        "v": 5.3
+      },
+      "first": "1990-12-19",
+      "last": "2026-12-11",
+      "count": 7971,
+      "series": "us30y.json"
+    },
+    {
+      "key": "margin",
+      "name": "两融余额",
+      "unit": "亿元",
+      "freq": "D",
+      "decimals": 2,
+      "source": "东方财富（三市两融）",
+      "topic": "cn",
+      "latest": {
+        "t": "2026-12-11",
+        "v": 22267.64
+      },
+      "prev": {
+        "t": "2026-12-10",
+        "v": 22361.8
+      },
+      "first": "2010-03-31",
+      "last": "2026-12-11",
+      "count": 4057,
+      "series": "margin.json"
+    },
+    {
       "key": "social_financing",
       "name": "社融增量",
       "unit": "亿元",
       "freq": "M",
       "decimals": 0,
       "source": "人民银行 / 商务部数据中心",
+      "topic": "cn",
       "latest": {
         "t": "2026-10",
         "v": 11429
       },
       "prev": {
         "t": "2026-09",
-        "v": 35476
+        "v": 35547
       },
       "first": "2015-01",
       "last": "2026-10",
@@ -68,6 +218,7 @@
       "freq": "M",
       "decimals": 2,
       "source": "国家统计局（东方财富）",
+      "topic": "cn",
       "latest": {
         "t": "2026-11",
         "v": 0.6
@@ -88,6 +239,7 @@
       "freq": "M",
       "decimals": 1,
       "source": "国家统计局（东方财富）",
+      "topic": "cn",
       "latest": {
         "t": "2026-11",
         "v": 49.4

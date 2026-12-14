@@ -3,14 +3,19 @@
 //
 // 背景：data/macro/daily.json 的记录由 17:13 的日更写入，但两个源在那之前拿不到当天值：
 //   · 两融：交易所晚间才发布（17:13 时最新只有前一交易日，2026-11-16 实测就是这样）；
-//   · 10Y 美债：要等美股收盘（北京时间次日 05:00）。
+//   · 美债各档：要等美股收盘（北京时间次日 05:00）；
+//   · 中债各档：曲线 17:00 前后才发布，日更若早于该时刻就只有前一交易日。
 // 之后 collect-macro-if-due 看到「今天已有记录」就跳过，backfill 又按 hasDailyItems 跳过，
 // 于是消费端会整天停在 T-1（2026-11-17 实测：11-16 记录里还是 11-13 的值）。
 //
 // 这里只处理「最新一条记录」：源侧有更新的数据日期（note 更大）才替换对应 item，
 // 相同或更旧一律保留现有值（源抖动不能把数据改回旧的）。月度项（社融/CPI/PMI）不在这里动。
 
-export const DAILY_MACRO_KEYS = ['margin', 'us10y'];
+export const DAILY_MACRO_KEYS = [
+  'cn1y', 'cn5y', 'cn10y', 'cn30y',
+  'us2y', 'us5y', 'us10y', 'us30y',
+  'margin',
+];
 
 /**
  * @param {Array<{key:string,value:number,note?:string}>} items 现有记录的 items

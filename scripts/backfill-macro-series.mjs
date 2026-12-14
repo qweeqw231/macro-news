@@ -3,13 +3,17 @@
 //
 // 日常增量由 src/portfolio-collect.mjs 与 scripts/backfill-macro.mjs 负责；
 // 本脚本用于「首次建库」或换源/补历史，人工执行：
-//   node scripts/backfill-macro-series.mjs                 # 全量回补 5 个指标
+//   node scripts/backfill-macro-series.mjs                 # 全量回补（12 个指标）
 //   node scripts/backfill-macro-series.mjs --only=margin,us10y
 //   node scripts/backfill-macro-series.mjs --dry-run       # 只抓不算写盘
 //
-// 源与口径（2026-11-22 实测）：
+// 源与口径（2026-12-14 实测）：
 //   · 两融余额：东财 RPT_MARGIN_DATASTATISTICS，4041 条（2010-03 起），元 → 亿元
-//   · 10Y 美债：东财 RPTA_WEB_TREASURYYIELD（EMG00001310），9393 条（1989 起）
+//   · 美债 2Y/5Y/10Y/30Y：东财 RPTA_WEB_TREASURYYIELD（EMG00001306/1308/1310/1312），
+//     9408 条（1989 起）；30Y 在 2002~2006 停发，那段自然缺口
+//   · 1Y 国债（cn1y）：直接播种 data/kline/cgb_1y.json（同一个中债源，不额外请求）
+//   · 5Y/10Y/30Y 国债（cn5y/cn10y/cn30y）：中债只有逐日接口，由
+//     scripts/backfill-cgb1y.mjs 逐日回补（同一请求顺带补齐），本脚本不管
 //   · CPI 同比：东财 RPT_ECONOMY_CPI（NATIONAL_SAME），226 个月（2008-01 起）
 //   · 制造业 PMI：东财 RPT_ECONOMY_PMI（MAKE_INDEX），226 个月
 //   · 社融增量：商务部数据中心 shrzgmQuery（2015-01 ~ 2025-12，已停更）
@@ -106,21 +110,47 @@ async function loadMargin() {
   return out;
 }
 
-async function loadUs10y() {
-  const rows = await emAll({
-    reportName: 'RPTA_WEB_TREASURYYIELD',
-    columns: 'SOLAR_DATE,EMG00001310',
-    sortColumns: 'SOLAR_DATE',
-    token: '894050c76af8597a853f5b408b759f5d',
-  });
+// 美债四档同在「中美国债收益率」一张表里：一次分页抓全，四档共用（别按档各抓一遍）。
+let treasuryRows = null;
+async function treasuryAll() {
+  if (!treasuryRows) {
+    treasuryRows = await emAll({
+      reportName: 'RPTA_WEB_TREASURYYIELD',
+      columns: 'SOLAR_DATE,EMG00001306,EMG00001308,EMG00001310,EMG00001312',
+      sortColumns: 'SOLAR_DATE',
+      token: '894050c76af8597a853f5b408b759f5d',
+    });
+  }
+  return treasuryRows;
+}
+
+/** 单档美债：列义见 src/portfolio.mjs 的 US_TENORS（已用一天数据与 FRED 核对） */
+async function loadUs(field) {
+  const rows = await treasuryAll();
   const out = [];
   for (const r of rows) {
     const t = String(r.SOLAR_DATE || '').slice(0, 10);
-    const v = n(r.EMG00001310);
-    // 休市日东财会发 null（偶尔是 0）：10Y 收益率不可能为 0，跳过而不是写成 0，
-    // 否则折线会在缺口处扎到 0（2.36.1）。
+    const v = n(r[field]);
+    // 休市日东财会发 null（偶尔是 0）：收益率不可能为 0，跳过而不是写成 0，
+    // 否则折线会在缺口处扎到 0（2.36.1）。30Y 在 2002~2006 停发，同样按缺口处理。
     if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || v === null || v <= 0) continue;
     out.push({ t, v: Number(v.toFixed(2)) });
+  }
+  return out;
+}
+
+const loadUs10y = () => loadUs('EMG00001310');
+
+/** 1Y 国债：直接用中债日 K 的历史播种（同一数据源，省 4000+ 次请求） */
+async function loadCn1y() {
+  const file = path.join(ROOT, 'data', 'kline', 'cgb_1y.json');
+  const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const out = [];
+  for (const b of Array.isArray(j.bars) ? j.bars : []) {
+    const t = String(b.t || '').slice(0, 10);
+    const v = n(b.c);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || v === null || v <= 0) continue;
+    out.push({ t, v });
   }
   return out;
 }
@@ -204,8 +234,12 @@ async function loadSocial() {
 }
 
 const LOADERS = {
-  margin: loadMargin,
+  cn1y: loadCn1y,
+  us2y: () => loadUs('EMG00001306'),
+  us5y: () => loadUs('EMG00001308'),
   us10y: loadUs10y,
+  us30y: () => loadUs('EMG00001312'),
+  margin: loadMargin,
   social_financing: loadSocial,
   cpi: () => loadMonthly('RPT_ECONOMY_CPI', 'NATIONAL_SAME'),
   pmi: () => loadMonthly('RPT_ECONOMY_PMI', 'MAKE_INDEX'),
@@ -226,6 +260,11 @@ async function main() {
 
   const targets = MACRO_SERIES.filter((m) => !ONLY || ONLY.has(m.key));
   for (const meta of targets) {
+    if (!LOADERS[meta.key]) {
+      // cn5y/cn10y/cn30y 只有中债逐日接口，由 scripts/backfill-cgb1y.mjs 回补
+      console.log(`  ${meta.key}：无批量源，交由 scripts/backfill-cgb1y.mjs 逐日回补，跳过`);
+      continue;
+    }
     const started = Date.now();
     let points = [];
     try {

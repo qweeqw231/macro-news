@@ -101,8 +101,10 @@ test('标的登记与真实数据对得上：能在 quotes.json / kline / macro 
   }
 });
 
-test('us10y 走宏观序列、其余走 K 线（口径写在登记里，不靠猜）', () => {
+test('us10y / cn10y 走宏观序列、其余走 K 线（口径写在登记里，不靠猜）', () => {
   const macroKeys = INSTRUMENTS.filter((x) => x.series === 'macro').map((x) => x.key);
-  assert.deepEqual(macroKeys, ['us10y']);
+  assert.deepEqual(macroKeys, ['us10y', 'cn10y']);
   assert.ok(fs.existsSync(path.join(ROOT, 'data', 'macro', 'us10y.json')), 'us10y 的宏观序列必须存在');
+  // 3.14.0：1Y 国债从行情摘牌，图谱国债节点改用宏观的 10Y（cn10y）
+  assert.ok(fs.existsSync(path.join(ROOT, 'data', 'macro', 'cn10y.json')), 'cn10y 的宏观序列必须存在');
 });

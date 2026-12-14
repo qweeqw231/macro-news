@@ -193,7 +193,8 @@ function buildTargets() {
       amBar: '11:30',
     });
   }
-  // 组合 14 个 key：日频/24 小时连续，无分钟级历史 → 只在当日有效
+  // 组合 13 个 key：日频/24 小时连续，无分钟级历史 → 只在当日有效
+  // （3.14.0 起 1Y 国债从行情摘牌，改由宏观序列 cn1y 承载，快照里不再有 cgb_1y）
   for (const [key, name, market] of [
     ['ndx', '纳指100', 'US'],
     // 纳指期货（2026-12-10）：报价走新浪 hf_NQ，目标是「采集时点的连续合约报价」。
@@ -212,7 +213,6 @@ function buildTargets() {
     ['jpycny', '100日元/人民币', 'FX'],
     ['krwcny', '100韩元/人民币', 'FX'],
     ['audcny', '澳元/人民币', 'FX'],
-    ['cgb_1y', '1Y国债收益率', 'CN'],
   ]) {
     list.push({ key, name, market, kind: 'portfolio', secid: null, tx: null, amBar: null });
   }

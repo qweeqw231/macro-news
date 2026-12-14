@@ -48,9 +48,17 @@ test('宏观是两个数：日频序列 = data/macro/index.json 条目数，卡�
   const n = collectNumbers();
   const ids = JSON.parse(read('data/macro/index.json')).items.map((i) => i.key);
   assert.equal(n.macroIndicators, ids.length);
-  assert.deepEqual(ids, ['margin', 'us10y', 'social_financing', 'cpi', 'pmi']);
-  // data/macro/daily.json 只是这几条序列的快照，不能把序列数算成 6
-  assert.equal(JSON.parse(read('data/macro/daily.json'))[0].items.length, n.macroIndicators);
+  assert.deepEqual(ids, [
+    'cn1y', 'cn5y', 'cn10y', 'cn30y',
+    'us2y', 'us5y', 'us10y', 'us30y',
+    'margin', 'social_financing', 'cpi', 'pmi',
+  ]);
+  // data/macro/daily.json 只是这几条序列的快照，不能拿它反推序列数。
+  // ⚠ daily.json 是**追加快照**：最后一条才是最新记录，[0] 是最老那条（还是 5 项）。
+  const daily = JSON.parse(read('data/macro/daily.json'));
+  const newest = daily[daily.length - 1];
+  assert.ok(newest.items.length > 0, 'daily.json 最新记录没有 items');
+  assert.ok(newest.items.length <= n.macroIndicators, 'daily.json 项数不该超过序列数');
   // 卡片数含「联邦基金利率」那张卡（data/fed/index.json 在就算 1 张）
   assert.equal(n.macroCards, n.macroIndicators + 1);
   // 首页数字区与 README 标记必须吃同一份口径

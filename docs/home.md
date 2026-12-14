@@ -76,7 +76,7 @@ HTML 的默认视图是要闻流（搜索框 + 快讯列表）。对**每天都�
 | 1 | 定位说明 | 一句话定位 + 两个入口按钮（要闻流 / 行情） | 手写文案 | 否 |
 | 2 | 四个关键数字 | 本地归档条数与天数、归档前历史条数与天数、周期报告期数、行情标的/宏观卡片数 | `data/index.json`（`total`、`days`）、`data/history/index.json`（`total`、`days`）、`data/periodic/index.json`（`count`）；行情标的与宏观卡片数取自 `scripts/doc-numbers.mjs` 的 `scaleNumbers()`（与 README 标记同一份实现，不在首页脚本里另算） | 是 |
 | 3 | 今日早报摘要 | 日期、覆盖区间与条数、`overview` 全文、前 3 条要点、`watch`、跳该新闻日归档 | `data/briefings/<day>.json` + `data/index.json` 的当日 `count` | 是 |
-| 4 | 六加六速览 | 6 个固定行情标的（上证 / 恒生 / 纳斯达克100 / 伦敦金 / 布伦特 / 美元指数）的价与涨跌幅；6 张宏观卡片（5 个宏观指标 + 联邦基金利率）的最新值与所属期 | `data/quotes.json`、`data/macro/index.json`、`data/fed/index.json` 的 `latest.t / latest.v / unit` | 是 |
+| 4 | 速览（6 行情 + 13 宏观卡） | 6 个固定行情标的（上证 / 恒生 / 纳斯达克100 / 伦敦金 / 布伦特 / 美元指数）的价与涨跌幅；全部宏观卡片（12 个宏观指标 + 联邦基金利率 = 13 张）的最新值与所属期 | `data/quotes.json`、`data/macro/index.json`、`data/fed/index.json` 的 `latest.t / latest.v / unit`；卡片数由 `scaleNumbers().macroCards` 校验，对不上构建失败 | 是 |
 | 5 | 最新一期周期报告 | 最近一期周报 / 月报 / 年报的标题与区间，以及三类各多少期 | `data/periodic/index.json` 的 `reports[]`（读 `type / title / window.from / window.to`） | 是 |
 | 6 | 六分栏说明 | 要闻流 / 行情 / 宏观 / 图谱 / 归档 / 来源各一句，链到对应视图 | 手写文案 | 否 |
 | 7 | 口径与免责 | 「新闻日 ≠ 自然日」「卡片 N 条 ≠ 0–24 点」「早报窗口 08:00 起」+ 非投资建议 + 仓库链接 | 手写文案（与 `docs/day-boundary.md` 同一口径） | 否 |

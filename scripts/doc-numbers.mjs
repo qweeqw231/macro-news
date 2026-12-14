@@ -6,7 +6,7 @@
 //   node scripts/doc-numbers.mjs --write   # 回填 README.md / README.en.md 里带标记的占位
 //
 // 为什么要有这个脚本：
-//   GitHub 仓库 About 与 README 里的「79 个标的 / 8 个新闻源 / 5 个宏观指标」是人工写的，
+//   GitHub 仓库 About 与 README 里的「行情标的 / 新闻源 / 宏观指标」是人工写的，
 //   每加一个标的就会过期一次（About 现在还写着 59，README 正文里还有 78/26/70 等旧值）。
 //   这些数字全部由代码或数据决定，人工抄写没有任何收益 ⇒ 让脚本从唯一来源算。
 //
@@ -28,7 +28,9 @@
 //                      它们与指数走同一张东财批量表，报价与日/周/月 K 都同源，故一并计入。
 //   quoteEtfs          src/etf.mjs 的 ETFS 长度。
 //   quotePortfolio     余量：quotes 总数 − 指数 − ETF。含纳指100、纳指期货、伦敦金/银、布伦特、
-//                      上海金、比特币、人民币中间价、1Y 国债与 5 个人民币交叉盘。
+//                      上海金、比特币、人民币中间价与 5 个人民币交叉盘。
+//                      （3.14.0 起 1Y 国债收益率从行情摘牌，余量里不再有它 ——
+//                        国债各档改由宏观序列 cn1y/cn5y/cn10y/cn30y 承载。）
 //   klineFullInstruments
 //                      INDICES + PORTFOLIO_KLINE 里**非 minuteOnly** 的条目：
 //                      这就是 update-kline-full 会生成 _full.json 的标的数（nq 只做分钟，不计）。
@@ -59,8 +61,8 @@ import { ETFS } from '../src/etf.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = ['README.md', 'README.en.md'];
 
-// 标记形如：<!--doc:quoteInstruments-->79<!--/doc:quoteInstruments-->
-// 用 HTML 注释包住数字：GitHub 渲染时注释不显示，正文读起来仍是「79 个行情标的」。
+// 标记形如：<!--doc:quoteInstruments-->78<!--/doc:quoteInstruments-->
+// 用 HTML 注释包住数字：GitHub 渲染时注释不显示，正文读起来仍是「78 个行情标的」。
 const MARKER_RE = /<!--doc:([A-Za-z][\w.]*)-->([\s\S]*?)<!--\/doc:\1-->/g;
 
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));

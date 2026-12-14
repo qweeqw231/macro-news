@@ -38,6 +38,11 @@ test('量级护栏：明显不属于该指标的值被丢弃', () => {
   assert.equal(validMacroValue('margin', 2.2), false);        // 把「亿元」写成「万亿元」
   assert.equal(validMacroValue('us10y', 4.92), true);
   assert.equal(validMacroValue('us10y', 0), false);           // 休市日的空值占位，不是真实收益率
+  // 3.14.0：中债四档 + 美债 2Y/5Y/30Y 各有一档护栏
+  assert.equal(validMacroValue('cn1y', 1.1104), true);
+  assert.equal(validMacroValue('cn10y', 1.5173), true);
+  assert.equal(validMacroValue('cn30y', 1.9763), true);
+  assert.equal(validMacroValue('us30y', 0), false);
   assert.equal(validMacroValue('pmi', 49.3), true);
   assert.equal(validMacroValue('pmi', 493), false);
   const pts = pointsFromItems([
@@ -160,7 +165,16 @@ test('前端默认 5 年；社融用柱状、其余折线', () => {
   assert.match(mj, /function fmtChange\(item\)/);
 });
 
-test('数据文件：10Y 美债没有 0 值占位根（休市日断点会让折线扎到 0）', () => {
+test('每条序列都必须有 topic 与量级护栏（漏一项会被静默丢弃，页面只剩「暂无数据」）', () => {
+  for (const m of MACRO_SERIES) {
+    assert.ok(['cn', 'us'].includes(m.topic), `${m.key} 缺 topic`);
+    // 护栏存在的判定：1 / 50 / 22000 三个探针里至少一个落在区间内
+    const ok = [1, 50, 22000].some((v) => validMacroValue(m.key, v));
+    assert.ok(ok, `${m.key} 在 VALID_RANGE 里没有条目`);
+  }
+});
+
+test('数据文件：us10y 没有 0 值占位根（休市日断点会让折线扎到 0）', () => {
   const file = path.join(ROOT, 'data', 'macro', 'us10y.json');
   if (!fs.existsSync(file)) return; // 未回补时跳过
   const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -171,7 +185,7 @@ test('数据文件：10Y 美债没有 0 值占位根（休市日断点会让折�
   );
 });
 
-test('数据文件：index.json 的 5 项与序列文件一致、时间升序', () => {
+test('数据文件：index.json 的 12 项与序列文件一致、时间升序', () => {
   const dir = path.join(ROOT, 'data', 'macro');
   if (!fs.existsSync(path.join(dir, 'index.json'))) return; // 未回补时跳过（CI 首跑）
   const idx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));

@@ -3,11 +3,11 @@
 // 本机手动补跑用 scripts\portfolio-collect-and-push.ps1）
 //
 // 规格：docs/archive/采集规格-2026-10-28.md §2/§4/§5/§6（原文已归档，采集入口见 collect-macro-if-due.mjs）
-//   · 采集 5 个宏观指标
+//   · 采集 12 个宏观指标（中债 1Y/5Y/10Y/30Y、美债 2Y/5Y/10Y/30Y、两融/社融/CPI/PMI）
 //   · 追加写入 data/macro/daily.json
 //   · 运行日志写入 data/_last-run.json
 //
-// ⚠ 2026-10-31 起：行情（ndx / xau / xag / brent / sge / usdcny / cgb_1y）
+// ⚠ 2026-10-31 起：行情（ndx / xau / xag / brent / sge / usdcny）
 //   全部并入 collect.mjs 的 15 分钟采集（portfolio.mjs 的 fetchPortfolioQuotesFast），
 //   本任务不再读写 data/quotes.json —— 否则每天 16:30（美股开盘前）会用旧值
 //   把高频任务刚更新的卡片覆盖回去。
@@ -21,7 +21,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchMacroIndicators, fetchCgbCurveOneY } from './portfolio.mjs';
+import { MACRO_INDICATORS, fetchMacroIndicators, fetchCgbCurveLatest } from './portfolio.mjs';
 import { aggregateDaily } from './aggregate.mjs';
 import { markCloseOnlyBars } from './kline-guard.mjs';
 import { syncMacroSeries } from './macro-series.mjs';
@@ -101,7 +101,7 @@ async function main() {
   //   否则每天 16:30（美股开盘前）会把高频任务刚更新的卡片用旧值覆盖回去。
   const mRes = await fetchMacroIndicators();
   const { items: macroItems, ok: mOk, fail: mFail } = mRes;
-  console.log(`  宏观成功 ${mOk.length}/5：${mOk.join(', ') || '无'}`);
+  console.log(`  宏观成功 ${mOk.length}/${MACRO_INDICATORS.length}：${mOk.join(', ') || '无'}`);
   for (const [k, v] of Object.entries(mFail)) console.log(`  ❌ 宏观 ${k}：${v}`);
 
   // 运行日志的 at 按规格 §6 的示例用 +08:00。
@@ -119,14 +119,15 @@ async function main() {
   // 站点上「1Y国债收益率」这张卡片的 K 线**只有这一个源**（中债逐日曲线），
   // 没有东财 secid、没有腾讯代码 ⇒ 前端只能读本地预生成文件。
   // 收益率没有开高低收，o=h=l=c=收益率，v=0。
+  // 3.14.0：行情侧已摘牌（quotes 里不再有 cgb_1y），但专题里的 1Y 历史仍靠这个日 K，
+  //   所以文件照旧日更 —— 「摘掉行情登记」不等于「停止更新」。
   let cgbDate = day, cgbVal = null;
-  for (let back = 0; back <= 7 && cgbVal === null; back++) {
-    const tryDay = dayKey(new Date(Date.now() - back * 86400000));
-    try {
-      const c = await fetchCgbCurveOneY(tryDay);
-      if (c) { cgbVal = c.oneY; cgbDate = c.srcDate; }
-    } catch { /* 当天没有曲线就继续往前找 */ }
-  }
+  try {
+    // 整条曲线一次请求，且与上面 4 个中债宏观指标共用进程内缓存
+    const c = await fetchCgbCurveLatest();
+    cgbVal = c.y1;
+    cgbDate = c.srcDate;
+  } catch { /* 拿不到曲线就跳过本轮 K 线写入 */ }
   if (Number.isFinite(cgbVal)) {
     const lock = await acquireKlineLock('cgb_1y');
     if (!lock.ok) {

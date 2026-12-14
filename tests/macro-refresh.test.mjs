@@ -1,9 +1,9 @@
 // tests/macro-refresh.test.mjs
 // 2.19.0：宏观最新记录补新的判定（纯函数） + 回补脚本接线检查。
 //
-// 背景：17:13 的日更拿不到当天才发布的两融（晚间）与 10Y 美债（美股收盘后），
-//   门禁又按「今天已有记录」永久跳过 → 消费端会整天停在 T-1。这里锁住补新规则：
-//   只有源侧数据日期**变新**才替换，相同/更旧一律不动（源抖动不能把数据改回去）。
+// 背景：17:13 的日更拿不到当天才发布的两融（晚间）、中债曲线（17:00 后）与
+//   美债（美股收盘后）⇒ 门禁又按「今天已有记录」永久跳过 → 消费端会整天停在 T-1。
+//   这里锁住补新规则：只有源侧数据日期**变新**才替换，相同/更旧一律不动（源抖动不能把数据改回去）。
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -49,13 +49,19 @@ test('缺 key 时追加；非日频 key 与无日期值不参与', () => {
   const again = mergeLatestDaily(r.items, [{ key: 'us10y', value: 1, note: '' }]);
   assert.equal(again.changes.length, 0);
   assert.equal(again.items.find((x) => x.key === 'us10y').value, 5.12);
-  assert.deepEqual(DAILY_MACRO_KEYS, ['margin', 'us10y']);
+  assert.deepEqual(DAILY_MACRO_KEYS, [
+    'cn1y', 'cn5y', 'cn10y', 'cn30y',
+    'us2y', 'us5y', 'us10y', 'us30y',
+    'margin',
+  ]);
 });
 
 test('回补脚本接上了补新与「记录完整但缺日 K」两个分支', () => {
   const src = read('scripts/backfill-macro.mjs');
-  assert.match(src, /import \{ mergeLatestDaily \} from '\.\.\/src\/macro-refresh\.mjs'/);
+  assert.match(src, /import \{ mergeLatestDaily, DAILY_MACRO_KEYS \} from '\.\.\/src\/macro-refresh\.mjs'/);
   assert.match(src, /mergeLatestDaily\(newest\.items, latest\)/);
+  // 日频项（含中债/美债各档）一起回源，不能只补两融 + 10Y
+  assert.match(src, /const latest = await fetchDailyMacroItems\(\)/);
   assert.match(src, /addDays\(bjToday\(\), -3\)/);
   assert.match(src, /记录完整，补 1Y 国债日 K/);
   // 今天：17:13 那轮可能拿不到 17:00 后的曲线，必须每轮幂等补一次

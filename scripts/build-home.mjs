@@ -21,7 +21,7 @@
 // 两个时间的口径（3.9.4 修过一次真 bug）：
 //   · 行情：6 个标的 updatedAt 里**完整时间戳**最大的那个，只显示 HH:MM。
 //     不能先截 HH:MM 再排序 —— 跨 0 点后美盘 01:xx 会输给上一个交易日下午的 16:11。
-//   · 宏观：各宏观卡片 latest.t 的最大值（不是 items[0]，5 个指标频率并不一致）。
+//   · 宏观：各宏观卡片 latest.t 的最大值（不是 items[0]，各指标频率并不一致）。
 //
 // 规模数字（行情标的 / 宏观卡片）一律取自 scripts/doc-numbers.mjs 的 scaleNumbers()，
 // 与 README 的 <!--doc:*--> 标记共用同一份实现，不在本脚本里另算一遍。
@@ -199,8 +199,8 @@ function collect() {
   const macroItems = macro.items || [];
   if (!macroItems.length) throw new Error('data/macro/index.json 没有 items');
 
-  // 宏观页今天有 6 张卡：5 个指标 + 联邦基金利率。首页按同一口径数卡，
-  // 但日频序列仍是 5（fed 不进 data/macro/daily.json）——两个数分开写，不合并。
+  // 宏观页有 N 张卡：宏观指标 + 联邦基金利率。首页按同一口径数卡，
+  // 但日频序列是 macroIndicators（fed 不进 data/macro/daily.json）——两个数分开写，不合并。
   const fedCard = readFedCard();
   const cardItems = fedCard ? [...macroItems, fedCard] : macroItems;
   const macroAt = latestMacroT(cardItems);

@@ -9,12 +9,14 @@
 //   §0.3 也写明实际链路是 `cgb_1y`（src/portfolio.mjs）与 `sge_au9999`（src/pm-gate.mjs）。
 //   这里按**真实数据 key** 登记 —— 归档里的 key 必须能直接对上行情/日线文件，
 //   否则前端点开标的时没有可跳转的行情卡。
+// 3.14.0：1Y 国债从行情摘牌（quotes 里不再有 cgb_1y），国债节点改用宏观序列
+//   data/macro/cn10y.json 的 10Y 国债（10Y 才是降准降息传导的主口径）。
 
 /**
  * 标的登记表（16 个）。
  * series 决定日线取自哪里：
  *   · kline → data/kline/<key>.json 的 bars[{t, c}]
- *   · macro → data/macro/<key>.json 的 bars[{t, v}]（us10y 是日频宏观序列，不是行情 K）
+ *   · macro → data/macro/<key>.json 的 bars[{t, v}]（us10y / cn10y 是日频宏观序列，不是行情 K）
  * name 不在这里写死：归档里的 name 取自数据文件自身的 name 字段（口径只有一份）。
  * short 是图上标签（≤5 字），因为它是展示口径、不是数据口径。
  *
@@ -28,7 +30,7 @@ export const INSTRUMENTS = [
   { key: 'dxy', short: '美元', series: 'kline' },
   { key: 'us10y', short: '美债10Y', series: 'macro' },
   { key: 'usdcny', short: '人民币', series: 'kline' },
-  { key: 'cgb_1y', short: '国债1Y', series: 'kline' },
+  { key: 'cn10y', short: '国债10Y', series: 'macro' },
   { key: 'ndx', short: '纳指', series: 'kline' },
   { key: 'sox', short: '半导体', series: 'kline' },
   { key: 'sh_comp', short: '上证', series: 'kline' },
@@ -55,7 +57,7 @@ export const TRANSMISSIONS = [
   { source: 'fed', target: 'btc', expect: -1, label: '加息→风险资产承压' },
   { source: 'cewc', target: 'sh_comp', expect: 1, label: '稳增长→A股' },
   { source: 'cewc', target: 'usdcny', expect: -1, label: '宽松→人民币走强' },
-  { source: 'pboc', target: 'cgb_1y', expect: -1, label: '降准降息→收益率下行' },
+  { source: 'pboc', target: 'cn10y', expect: -1, label: '降准降息→收益率下行' },
   { source: 'tariff', target: 'csi300', expect: 1, label: '休战→出口链' },
   { source: 'geo', target: 'brent', expect: 1, label: '地缘升级→油价' },
   { source: 'ai', target: 'etf_159819', expect: 1, label: 'AI融资担忧→AI链' },

@@ -1,7 +1,7 @@
 name: 文档数字漂移检查
 
 # 为什么单独一条 workflow：
-#   README（中英双版）里的「79 个标的 / 8 个新闻源 / 5 个宏观指标 / 6 个页签」原本是人工写的，
+#   README（中英双版）里的「78 个标的 / 8 个新闻源 / 12 个宏观指标 / 6 个页签」原本是人工写的，
 #   每加一个标的就过期一次（仓库 About 一度还停在 59）。现在这些数字由
 #   scripts/doc-numbers.mjs 从 src/sources.mjs、src/etf.mjs、data/quotes.json、
 #   data/macro/index.json、index.html 算出并回填标记；这里只负责「不一致就红」。

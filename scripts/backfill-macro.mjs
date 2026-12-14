@@ -4,7 +4,7 @@
 // 背景：日常增量由 src/portfolio-collect.mjs 只写「今天」；云端某个工作日全失败时，
 //      这一天的记录就永久缺失。本脚本按日期重建：
 //   · 两融余额 / 10Y 美债：按目标日期取当日（或之前最近）的值；
-//   · 1Y 国债：查中债该日曲线，补一根日 K（周/月 K 同步重算）；
+//   · 中债曲线：查中债该日整条曲线（1Y/5Y/10Y/30Y），1Y 补日 K、四档进 daily.json；
 //   · 社融 / CPI / PMI 是月度值：从现有记录里取**离目标日最近**的一条（它们不会逐日变化）。
 //
 // 用法：
@@ -18,8 +18,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchMargin, fetchUs10y, fetchCgbCurveOneY } from '../src/portfolio.mjs';
-import { mergeLatestDaily } from '../src/macro-refresh.mjs';
+import { fetchMargin, fetchUs10y, fetchCgbCurve, fetchDailyMacroItems, CGB_TENORS } from '../src/portfolio.mjs';
+import { mergeLatestDaily, DAILY_MACRO_KEYS } from '../src/macro-refresh.mjs';
 import { syncMacroSeries } from '../src/macro-series.mjs';
 import { aggregateDaily } from '../src/aggregate.mjs';
 import { mergeBars } from '../src/kline-guard.mjs';
@@ -105,22 +105,41 @@ async function main() {
   let toppedUp = 0;
   const errors = [];
 
-  /** 补某一天的 1Y 国债日 K（已有则返回「已有」；返回是否真的追加） */
-  async function fillCgbBar(day) {
+  /** 补某一天的 1Y 国债日 K（已有则返回「已有」；返回是否真的追加）
+   *  @param {string} day
+   *  @param {object|null} [preCurve] 已经取到的该日整条曲线（避免重复请求）
+   */
+  async function fillCgbBar(day, preCurve) {
     const before = bars.length;
     if (barDay.has(day)) return { text: '已有', added: false };
     try {
-      const c = await fetchCgbCurveOneY(day);
-      if (c && c.srcDate === day && Number.isFinite(c.oneY)) {
-        bars.push({ t: day, o: c.oneY, c: c.oneY, h: c.oneY, l: c.oneY, v: 0 });
+      const c = preCurve || (await fetchCgbCurve(day));
+      if (c && c.srcDate === day && Number.isFinite(c.y1)) {
+        bars.push({ t: day, o: c.y1, c: c.y1, h: c.y1, l: c.y1, v: 0 });
         barDay.add(day);
         cgbChanged = true;
-        return { text: `${c.oneY}%`, added: bars.length > before };
+        return { text: `${c.y1}%`, added: bars.length > before };
       }
       return { text: '无当日曲线', added: false };
     } catch (e) {
       return { text: `失败（${e.message}）`, added: false };
     }
+  }
+
+  /** 中债曲线四档 → daily.json 的 items（曲线日期必须就是这一天） */
+  function curveItems(day, curve) {
+    if (!curve || curve.srcDate !== day) return [];
+    const out = [];
+    for (const t of CGB_TENORS) {
+      const v = curve[t.field];
+      if (Number.isFinite(v)) {
+        out.push({
+          key: t.key, name: t.name, value: v, unit: '%',
+          source: '中债国债收益率曲线', note: curve.srcDate,
+        });
+      }
+    }
+    return out;
   }
 
   // ---- 2.19.0：最新一条记录补新 ----
@@ -132,10 +151,8 @@ async function main() {
     null
   );
   if (newest && !REFRESH) {
-    const [mLate, uLate] = await Promise.allSettled([fetchMargin(), fetchUs10y()]);
-    const latest = [];
-    if (mLate.status === 'fulfilled') latest.push(mLate.value);
-    if (uLate.status === 'fulfilled') latest.push(uLate.value);
+    // 日频项（两融 + 中债四档 + 美债四档）一起回源取一次最新：中债曲线与东财美债表各只有 1 个请求
+    const latest = await fetchDailyMacroItems();
     const merged = mergeLatestDaily(newest.items, latest);
     if (merged.changes.length) {
       newest.items = merged.items;
@@ -143,10 +160,7 @@ async function main() {
       detail(`${newest.date}（最新记录）：源侧有新值 ${merged.changes.join('、')}`);
     }
     if (!latest.length) {
-      detail(
-        `${newest.date}：源侧最新值均取不到（两融 ${mLate.reason?.message || mLate.reason || '失败'}；` +
-        `美债 ${uLate.reason?.message || uLate.reason || '失败'}）`
-      );
+      detail(`${newest.date}：源侧最新值均取不到（日频 ${DAILY_MACRO_KEYS.join('/')} 全失败）`);
     }
   }
 
@@ -176,16 +190,20 @@ async function main() {
       fetchMargin(day),
       fetchUs10y(day),
     ]);
+    // 中债整条曲线一次请求：既补 1Y 日 K，也给 daily.json 四档收益率
+    const curve = await fetchCgbCurve(day).catch(() => null);
     const dailyItems = [];
     if (mRes.status === 'fulfilled') dailyItems.push(mRes.value);
     if (uRes.status === 'fulfilled') dailyItems.push(uRes.value);
+    const cn = curveItems(day, curve);
+    dailyItems.push(...cn);
     const mText = mRes.status === 'fulfilled' ? fmtVal(mRes.value) : `失败（${mRes.reason?.message || '未知'}）`;
     const uText = uRes.status === 'fulfilled'
       ? `${fmtVal(uRes.value)}${uRes.value.note ? `（${uRes.value.note}）` : ''}`
       : `失败（${uRes.reason?.message || '未知'}）`;
 
     // 1Y 国债：只补目标日那一根
-    const { text: cgbText } = await fillCgbBar(day);
+    const { text: cgbText } = await fillCgbBar(day, curve);
 
     if (!dailyItems.length) {
       noData++;
@@ -195,7 +213,7 @@ async function main() {
         us10y: uRes.status === 'fulfilled' ? 'ok' : String(uRes.reason?.message || uRes.reason),
         cgb: cgbText,
       });
-      detail(`${day}：两融/美债均无数据，跳过（cgb ${cgbText}）`);
+      detail(`${day}：两融/美债/中债曲线均无数据，跳过（cgb ${cgbText}）`);
       continue;
     }
     if (mRes.status !== 'fulfilled' || uRes.status !== 'fulfilled') {
@@ -218,7 +236,8 @@ async function main() {
       existing.items = items;
       filled++;
       detail(
-        `${day} ${WEEK[weekday(day)]}：补日频 两融 ${mText} · 美债 ${uText} · 1Y国债 ${cgbText}`
+        `${day} ${WEEK[weekday(day)]}：补日频 两融 ${mText} · 美债 ${uText} · ` +
+        `中债 ${cn.length} 档 · 1Y日K ${cgbText}`
       );
       continue;
     }
@@ -230,7 +249,7 @@ async function main() {
     filled++;
     detail(
       `${day} ${WEEK[weekday(day)]}：两融 ${mText} · 美债 ${uText} · ` +
-      `1Y国债 ${cgbText} · 月度 ${monthly.length} 项`
+      `中债 ${cn.length} 档 · 1Y日K ${cgbText} · 月度 ${monthly.length} 项`
     );
   }
 

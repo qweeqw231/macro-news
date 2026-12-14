@@ -379,7 +379,8 @@ test('宏观页频次说明覆盖四类节奏，且不再沿用「每交易日 1
   // README 中英双版同步（doc 标记不动，只改标记外的说明）
   assert.match(read('README.md'), /\| 宏观 \|.*联邦基金利率.*\|/);
   assert.match(read('README.en.md'), /\| Macro \|.*fed funds.*\|/i);
-  assert.match(read('README.md'), /<!--doc:macroIndicators-->5<!--\/doc:macroIndicators-->/);
+  // 数字本身由 doc-numbers 校验，这里只要求标记还在（别把具体数字写死在断言里）
+  assert.match(read('README.md'), /<!--doc:macroIndicators-->\d+<!--\/doc:macroIndicators-->/);
 });
 
 // ── 产物一致性（数据存在才断言，允许仓库尚未生成） ─────────────────────
