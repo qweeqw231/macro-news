@@ -58,7 +58,8 @@ test('缺 key 时追加；非日频 key 与无日期值不参与', () => {
 
 test('回补脚本接上了补新与「记录完整但缺日 K」两个分支', () => {
   const src = read('scripts/backfill-macro.mjs');
-  assert.match(src, /import \{ mergeLatestDaily, DAILY_MACRO_KEYS \} from '\.\.\/src\/macro-refresh\.mjs'/);
+  assert.match(src, /import \{ mergeLatestDaily, DAILY_MACRO_KEYS, MONTHLY_MACRO_KEYS \} from '\.\.\/src\/macro-refresh\.mjs'/);
+  assert.match(src, /const MONTHLY_KEYS = new Set\(MONTHLY_MACRO_KEYS\)/);
   assert.match(src, /mergeLatestDaily\(newest\.items, latest\)/);
   // 日频项（含中债/美债各档）一起回源，不能只补两融 + 10Y
   assert.match(src, /const latest = await fetchDailyMacroItems\(\)/);

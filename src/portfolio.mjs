@@ -3,12 +3,13 @@
 //
 // 与 sources.mjs 的分工：
 //   sources.mjs  → 新闻 + 20 个指数行情（站点主数据）
-//   portfolio.mjs→ 组合分析所需的行情 key + 12 个宏观指标
+//   portfolio.mjs→ 组合分析所需的行情 key + 20 个宏观指标（含 8 个中美月度项）
 //
 // 所有字段索引均经本机实测验证（2026-10-28/29），未采信规格书里的示例值。
 // 规格书与实测不一致处，已在对应代码处注明原因。
 
 import { parseTencentTime } from './quote-time.mjs';
+import { monthKey, upsertSeries } from './macro-series.mjs';
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
@@ -18,15 +19,22 @@ const TIMEOUT_MS = 20000;
 
 // 东方财富数据中心：GitHub Actions 可达（SSE/FRED 在 Actions 上实测不可达）
 const EM_DATACENTER = 'https://datacenter.eastmoney.com/securities/api/data/v1/get';
+// 宏观数据在 datacenter-web 主机（与上面的 securities 主机不是同一套接口）。
+const EM_DATA_WEB = 'https://datacenter-web.eastmoney.com/api/data/v1/get';
 
 /** 带超时的请求；可选重试。gbk=true 时按 GBK 解码（腾讯行情返回 GBK）。 */
-async function get(url, { json = false, headers = {}, timeout = TIMEOUT_MS, retries = 0, gbk = false } = {}) {
+async function get(url, {
+  json = false, headers = {}, timeout = TIMEOUT_MS, retries = 0, gbk = false,
+  method = 'GET', body,
+} = {}) {
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt++) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeout);
     try {
       const res = await fetch(url, {
+        method,
+        ...(body !== undefined ? { body } : {}),
         signal: ctrl.signal,
         headers: { 'User-Agent': UA, Accept: json ? 'application/json' : '*/*', ...headers },
       });
@@ -1137,6 +1145,427 @@ async function fetchPmi() {
   return { key: 'pmi', name: '制造业PMI', value: v, unit: '', source: '国家统计局', note: rec?.TIME || '' };
 }
 
+// ============================================================================
+// 3.15.0：8 个中美关键月度指标
+// 可行性/口径：docs/macro-key-indicators-feasibility.md
+//   · 中国 PPI、美国 CPI/ISM/非农/失业率：东财（美国 4 项共用一次请求）
+//   · 中国城镇调查失业率：统计局新版 esData
+//   · 美国 PPI 同比：FRED PPIFID（东财没有 headline PPI 同比）
+//   · ADP：官网 ner_production.json → line_national.json → line_national.csv
+// 所有月度项的空值（null / ""）一律跳过，不写 0，也不拿 PRE_VALUE 补。
+// ============================================================================
+
+const round = (v, d) => Number(Number(v).toFixed(d));
+
+/** 东财美国月度指标：同一次请求返回 4 个 INDICATOR_ID，按 key 拆分。 */
+export const US_MONTHLY_INDICATORS = [
+  {
+    key: 'us_cpi', id: 'EMG00000733', name: '美国CPI同比',
+    unit: '%', scale: 1, decimals: 1, source: '美国劳工部（东方财富）',
+  },
+  {
+    key: 'us_ism', id: 'EMG00002790', name: '美国ISM制造业PMI',
+    unit: '', scale: 1, decimals: 1, source: 'ISM（东方财富）',
+  },
+  {
+    // ⚠ 东财 VALUE 是「千人」：-6 表示 -6 千人 = -0.6 万，不是 -6 万。
+    key: 'us_nfp', id: 'EMG00152118', name: '美国新增非农',
+    unit: '万', scale: 0.1, decimals: 1, source: '美国劳工部（东方财富）',
+  },
+  {
+    key: 'us_unemployment', id: 'EMG00001039', name: '美国失业率',
+    unit: '%', scale: 1, decimals: 1, source: '美国劳工部（东方财富）',
+  },
+];
+
+/** 东财美国月度表 → 单指标 [{t:'YYYY-MM', v}]（跳过 null，NFP 千人→万） */
+export function parseUsMonthlyRows(rows, key) {
+  const def = US_MONTHLY_INDICATORS.find((d) => d.key === key);
+  if (!def) return [];
+  const out = [];
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (String(r?.INDICATOR_ID || '') !== def.id) continue;
+    const t = monthKey(String(r?.REPORT_DATE || '').slice(0, 7));
+    const v = num(r?.VALUE);
+    if (!t || v === null) continue;
+    out.push({ t, v: round(v * def.scale, def.decimals) });
+  }
+  return upsertSeries([], out);
+}
+
+/**
+ * FRED graph API 的 observations：[ms, value] 对（可能是 observations[0] 包一层）。
+ * 时间戳统一按 UTC 取月份；月度序列的时区偏移不会跨月。
+ */
+export function parseFredGraphJson(json) {
+  const raw = json && json.observations;
+  if (!Array.isArray(raw) || !raw.length) return [];
+  const rows = Array.isArray(raw[0]) && Array.isArray(raw[0][0]) ? raw[0] : raw;
+  const out = [];
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length < 2) continue;
+    const ms = Number(row[0]);
+    const v = num(row[1]);
+    if (!Number.isFinite(ms) || v === null) continue;
+    const t = new Date(ms).toISOString().slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(t)) out.push({ t, v });
+  }
+  return upsertSeries([], out);
+}
+
+/** 简单 CSV 行拆分：支持带引号的逗号（ADP 的 133,028,000 可能带引号） */
+function splitCsvLine(line) {
+  const out = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < String(line).length; i++) {
+    const c = String(line)[i];
+    if (c === '"') {
+      if (quoted && String(line)[i + 1] === '"') { cur += '"'; i++; }
+      else quoted = !quoted;
+    } else if (c === ',' && !quoted) {
+      out.push(cur);
+      cur = '';
+    } else {
+      cur += c;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
+/** FRED CSV（observation_date,PPIFID）→ 指数 [{t,v}]；'.' 等空值跳过 */
+export function parseFredCsv(csv) {
+  const lines = String(csv || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return [];
+  const head = splitCsvLine(lines[0]).map((s) => s.trim().toLowerCase());
+  let dateIdx = head.findIndex((h) => h === 'date' || h === 'observation_date');
+  let valIdx = head.findIndex((h) => h === 'ppifid');
+  if (dateIdx < 0) dateIdx = 0;
+  if (valIdx < 0) valIdx = head.length > 1 ? 1 : -1;
+  if (valIdx < 0) return [];
+  const out = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = splitCsvLine(lines[i]);
+    const t = monthKey(cols[dateIdx]);
+    const v = num(cols[valIdx]);
+    if (t && v !== null) out.push({ t, v });
+  }
+  return upsertSeries([], out);
+}
+
+function shiftMonth(t, delta) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(t));
+  if (!m) return '';
+  const total = Number(m[1]) * 12 + (Number(m[2]) - 1) + delta;
+  const mo = ((total % 12) + 12) % 12;
+  return `${Math.floor(total / 12)}-${String(mo + 1).padStart(2, '0')}`;
+}
+
+/** 指数序列 → 同比（%）；上年同月缺失的月份直接跳过，不插值 */
+export function fredYoYPoints(points, decimals = 2) {
+  const list = Array.isArray(points) ? points : [];
+  const map = new Map();
+  for (const p of list) if (p && p.t) map.set(p.t, Number(p.v));
+  const out = [];
+  for (const p of list) {
+    const prev = map.get(shiftMonth(p.t, -12));
+    const v = Number(p.v);
+    if (!(prev > 0) || !(v > 0)) continue;
+    out.push({ t: p.t, v: round((v / prev - 1) * 100, decimals) });
+  }
+  return out.sort((a, b) => a.t.localeCompare(b.t));
+}
+
+/** ADP line_national.csv（date,Private Employment）→ 就业水平 [{t,v}] */
+export function parseAdpCsv(text) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return [];
+  const head = splitCsvLine(lines[0]).map((s) => s.trim());
+  let dateIdx = head.findIndex((h) => /^date$/i.test(h));
+  let valIdx = head.findIndex((h) => /private employment/i.test(h));
+  if (dateIdx < 0) dateIdx = 0;
+  if (valIdx < 0) valIdx = head.length > 1 ? 1 : -1;
+  if (valIdx < 0) return [];
+  const out = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = splitCsvLine(lines[i]);
+    const t = monthKey(cols[dateIdx]);
+    const v = num(cols[valIdx]);
+    if (t && v !== null) out.push({ t, v });
+  }
+  return upsertSeries([], out);
+}
+
+/** 就业水平 → 月增（万人）。只算连续月份，避免缺月时把两个月增量写成一个月。 */
+export function adpMonthlyChanges(levels, decimals = 1) {
+  const bars = upsertSeries([], Array.isArray(levels) ? levels : []);
+  const out = [];
+  for (let i = 1; i < bars.length; i++) {
+    if (shiftMonth(bars[i - 1].t, 1) !== bars[i].t) continue;
+    out.push({ t: bars[i].t, v: round((bars[i].v - bars[i - 1].v) / 10000, decimals) });
+  }
+  return out;
+}
+
+/** NBS esData（全国城镇调查失业率）→ [{t,v}]；未来月 value="" 跳过 */
+export function parseNbsUnemployment(json) {
+  const rows = Array.isArray(json?.data) ? json.data : [];
+  const out = [];
+  for (const r of rows) {
+    const t = monthKey(String(r?.code || '').slice(0, 6)) || monthKey(r?.name);
+    const values = Array.isArray(r?.values) ? r.values : [];
+    let v = null;
+    for (const x of values) {
+      const n = num(x?.value);
+      if (n !== null) { v = n; break; }
+    }
+    if (!t || v === null) continue;
+    out.push({ t, v: round(v, 1) });
+  }
+  return upsertSeries([], out);
+}
+
+/** 东财美国 4 指标：一次请求分页拉全量，进程内缓存 5 分钟 */
+let usMonthlyCache = null;
+async function fetchUsMonthlyRowsAll() {
+  const filter = `(INDICATOR_ID in (${US_MONTHLY_INDICATORS.map((d) => `"${d.id}"`).join(',')}))`;
+  const rows = [];
+  let pages = 1;
+  for (let page = 1; page <= pages; page++) {
+    const qs = new URLSearchParams({
+      reportName: 'RPT_ECONOMICVALUE_USANEW',
+      columns: 'INDICATOR_ID,REPORT_DATE,PUBLISH_DATE,VALUE,PRE_VALUE',
+      filter,
+      pageNumber: String(page),
+      pageSize: '500',
+      sortColumns: 'REPORT_DATE',
+      sortTypes: '-1',
+      source: 'WEB',
+      client: 'WEB',
+    });
+    const j = await get(`${EM_DATA_WEB}?${qs}`, {
+      json: true, headers: { Referer: 'https://data.eastmoney.com/' }, retries: 1,
+    });
+    if (!j?.result) throw new Error(`东方财富美国指标第 ${page} 页失败：${j?.message || '无 result'}`);
+    pages = Number(j.result.pages) || 1;
+    rows.push(...(j.result.data || []));
+  }
+  return rows;
+}
+
+/** 东财美国 4 指标全量历史：{ [key]: [{t,v}] } */
+export async function fetchUsMacroHistory() {
+  const now = Date.now();
+  if (usMonthlyCache && now - usMonthlyCache.at < 5 * 60 * 1000) return usMonthlyCache.promise;
+  const promise = (async () => {
+    const rows = await fetchUsMonthlyRowsAll();
+    const out = {};
+    for (const def of US_MONTHLY_INDICATORS) out[def.key] = parseUsMonthlyRows(rows, def.key);
+    if (!Object.values(out).some((p) => p.length)) throw new Error('东方财富美国指标无有效值');
+    return out;
+  })();
+  usMonthlyCache = { at: now, promise };
+  promise.catch(() => { if (usMonthlyCache && usMonthlyCache.promise === promise) usMonthlyCache = null; });
+  return promise;
+}
+
+async function fetchUsMonthlyByKey(key) {
+  const def = US_MONTHLY_INDICATORS.find((d) => d.key === key);
+  if (!def) throw new Error(`未知美国指标 ${key}`);
+  const hist = await fetchUsMacroHistory();
+  const bars = hist[key] || [];
+  const last = bars[bars.length - 1];
+  if (!last) throw new Error(`${def.name} 无有效值`);
+  return {
+    key: def.key, name: def.name, value: last.v, unit: def.unit,
+    source: def.source, note: last.t,
+  };
+}
+
+/** 中国 PPI 同比（%）：东财 RPT_ECONOMY_PPI 的 BASE_SAME（不是 BASE 指数） */
+async function fetchCnPpi() {
+  const j = await get(
+    `${EM_DATA_WEB}?reportName=RPT_ECONOMY_PPI&columns=REPORT_DATE,TIME,BASE_SAME` +
+      '&pageNumber=1&pageSize=6&sortColumns=REPORT_DATE&sortTypes=-1&source=WEB&client=WEB',
+    { json: true, headers: { Referer: 'https://data.eastmoney.com/' }, retries: 1 }
+  );
+  for (const rec of j?.result?.data || []) {
+    const v = num(rec?.BASE_SAME);
+    if (v === null) continue;
+    return {
+      key: 'cn_ppi', name: '中国PPI同比', value: v, unit: '%',
+      source: '国家统计局（东方财富）',
+      note: monthKey(rec?.TIME) || String(rec?.REPORT_DATE || '').slice(0, 7),
+    };
+  }
+  throw new Error('中国 PPI 同比缺失');
+}
+
+// 统计局新版接口（旧 easyquery 在本机 403 WAF，见可行性文档 §3.2）
+const NBS_ESDATA = 'https://data.stats.gov.cn/dg/website/publicrelease/web/external/stream/esData';
+const NBS_UNEMPLOYMENT_ID = '3888eac6062945a79c8a27e5f13d4953';
+
+/** 北京时间当前月份 → YYYYMM；monthsAgo=0 为本月 */
+function bjYm(monthsAgo = 0) {
+  const t = new Date(Date.now() + 8 * 3600 * 1000);
+  const total = t.getUTCFullYear() * 12 + t.getUTCMonth() - monthsAgo;
+  return `${Math.floor(total / 12)}${String((((total % 12) + 12) % 12) + 1).padStart(2, '0')}`;
+}
+
+/**
+ * 全国城镇调查失业率：只取「全国」1 个 indicatorId。
+ * @param {{from?:string, months?:number}} [opts] from='2018-01' 用于回补；日常用 months=24
+ */
+export async function fetchCnUnemploymentPoints({ from, months = 24 } = {}) {
+  const to = bjYm(0);
+  const start = from
+    ? String(from).replace(/[^0-9]/g, '').slice(0, 6)
+    : bjYm(Math.max(0, months - 1));
+  const body = JSON.stringify({
+    cid: 'ee3b7046b390415b9b7745e3d16f6052',
+    indicatorIds: [NBS_UNEMPLOYMENT_ID],
+    daCatalogId: '',
+    das: [{ text: '全国', value: '000000000000' }],
+    dts: [`${start}MM-${to}MM`],
+    showType: '1',
+    rootId: 'fc982599aa684be7969d7b90b1bd0e84',
+  });
+  const j = await get(NBS_ESDATA, {
+    method: 'POST',
+    body,
+    json: true,
+    headers: {
+      'Content-Type': 'application/json;charset=UTF-8',
+      Origin: 'https://data.stats.gov.cn',
+      Referer: 'https://data.stats.gov.cn/dg/website/page.html#/pc/national/monthData',
+    },
+    retries: 1,
+  });
+  const points = parseNbsUnemployment(j);
+  if (!points.length) throw new Error('NBS 城镇调查失业率无有效值');
+  return points;
+}
+
+async function fetchCnUnemployment() {
+  const points = await fetchCnUnemploymentPoints({ months: 24 });
+  const last = points[points.length - 1];
+  return {
+    key: 'cn_unemployment', name: '城镇调查失业率', value: last.v, unit: '%',
+    source: '国家统计局', note: last.t,
+  };
+}
+
+// FRED PPIFID：final demand，非季调，指数（基期 2009-11=100）；同比自己算。
+// 本机 Node/curl 直连 FRED 曾超时，webfetch 可达；Actions 出口未复测。
+// 主路径用 graph API（JSON），失败再退回 CSV —— 两条路都走同一个 fredYoYPoints。
+const FRED_PPIFID_API = 'https://fred.stlouisfed.org/graph/api/series/?obs=true&id=PPIFID';
+const FRED_PPIFID_CSV = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=PPIFID';
+
+export async function fetchUsPpiHistory() {
+  let points = [];
+  let apiErr = null;
+  try {
+    const j = await get(FRED_PPIFID_API, {
+      json: true,
+      headers: { Referer: 'https://fred.stlouisfed.org/series/PPIFID' },
+      timeout: 12000,
+    });
+    points = parseFredGraphJson(j);
+  } catch (e) {
+    apiErr = e;
+  }
+  if (!points.length) {
+    try {
+      const csv = await get(FRED_PPIFID_CSV, {
+        headers: { Referer: 'https://fred.stlouisfed.org/series/PPIFID' },
+        timeout: 12000,
+      });
+      points = parseFredCsv(csv);
+    } catch (e) {
+      throw new Error(`FRED PPIFID 失败：API ${apiErr?.message || '无数据'}；CSV ${e.message}`);
+    }
+  }
+  const yoy = fredYoYPoints(points, 2);
+  if (!yoy.length) throw new Error('FRED PPIFID 无可计算同比的月份');
+  return yoy;
+}
+
+async function fetchUsPpi() {
+  const points = await fetchUsPpiHistory();
+  const last = points[points.length - 1];
+  return {
+    key: 'us_ppi', name: '美国PPI同比', value: last.v, unit: '%',
+    source: 'FRED（PPIFID）', note: last.t,
+  };
+}
+
+// ADP：官网入口 → 当前全国序列的图表 JSON → data.csvURL → line_national.csv。
+// 兼容 chartSubsections 没有 csvURL 的现状（2026-12-16 实测）；ZIP 不作为主路径。
+const ADP_PRODUCTION = 'https://adpemploymentreport.com/ner_production.json';
+
+export async function fetchUsAdpHistory() {
+  const meta = await get(ADP_PRODUCTION, { json: true, retries: 1 });
+  const subs = [];
+  for (const sec of Array.isArray(meta?.chartSections) ? meta.chartSections : []) {
+    for (const sub of Array.isArray(sec?.chartSubsections) ? sec.chartSubsections : []) subs.push(sub);
+  }
+  const national = subs.find(
+    (s) => /national/i.test(`${s?.tab_title || ''} ${s?.title || ''}`)
+  ) || subs[0] || null;
+
+  let csvUrl = '';
+  if (national?.jsonFile) {
+    try {
+      const chart = await get(national.jsonFile, { json: true, retries: 1 });
+      csvUrl = chart?.data?.csvURL || chart?.data?.csvUrl || '';
+    } catch { /* 继续走下面的 fallback */ }
+  }
+  if (!csvUrl && meta?.reportDownloadLink) {
+    try { csvUrl = new URL('line_national.csv', meta.reportDownloadLink).href; } catch { /* ignore */ }
+  }
+  if (!csvUrl && national?.downloadLink) {
+    try { csvUrl = new URL('line_national.csv', national.downloadLink).href; } catch { /* ignore */ }
+  }
+  if (!csvUrl) throw new Error('ADP：未找到 line_national.csv 地址');
+
+  const absolute = new URL(csvUrl, national?.jsonFile || 'https://adpemploymentreport.com/').href;
+  const csv = await get(absolute, { retries: 1 });
+  const levels = parseAdpCsv(csv);
+  const changes = adpMonthlyChanges(levels, 1);
+  if (!changes.length) throw new Error('ADP：CSV 无可计算月度差分的行');
+  return changes;
+}
+
+async function fetchUsAdp() {
+  const points = await fetchUsAdpHistory();
+  const last = points[points.length - 1];
+  return {
+    key: 'us_adp', name: '美国ADP就业', value: last.v, unit: '万',
+    source: 'ADP National Employment Report', note: last.t,
+  };
+}
+
+/**
+ * P1 晚间补采：美国 4 项 + PPI + ADP。单源失败只跳过该条。
+ * 返回 fail 供脚本打日志（权重：宁可漏一项，也不因为一项失败放弃整轮）。
+ */
+export async function fetchLateMonthlyItems() {
+  const tasks = [
+    ...US_MONTHLY_INDICATORS.map((d) => ({ key: d.key, run: () => fetchUsMonthlyByKey(d.key) })),
+    { key: 'us_ppi', run: fetchUsPpi },
+    { key: 'us_adp', run: fetchUsAdp },
+  ];
+  const settled = await Promise.allSettled(tasks.map((t) => t.run()));
+  const items = [];
+  const fail = {};
+  settled.forEach((r, i) => {
+    if (r.status === 'fulfilled' && r.value) items.push(r.value);
+    else fail[tasks[i].key] = String(r.reason?.message || r.reason).slice(0, 200);
+  });
+  return { items, fail };
+}
+
 export const MACRO_INDICATORS = [
   ...CGB_TENORS.map((t) => ({ key: t.key, label: t.name, run: () => fetchCgbTenor(t) })),
   ...US_TENORS.map((t) =>
@@ -1148,6 +1577,14 @@ export const MACRO_INDICATORS = [
   { key: 'social_financing', label: '社融增量', run: fetchSocialFinancing, freq: 'M' },
   { key: 'cpi', label: 'CPI同比', run: fetchCpi, freq: 'M' },
   { key: 'pmi', label: '制造业PMI', run: fetchPmi, freq: 'M' },
+  { key: 'cn_ppi', label: '中国PPI同比', run: fetchCnPpi, freq: 'M' },
+  { key: 'cn_unemployment', label: '城镇调查失业率', run: fetchCnUnemployment, freq: 'M' },
+  { key: 'us_cpi', label: '美国CPI同比', run: () => fetchUsMonthlyByKey('us_cpi'), freq: 'M' },
+  { key: 'us_ppi', label: '美国PPI同比', run: fetchUsPpi, freq: 'M' },
+  { key: 'us_ism', label: '美国ISM制造业PMI', run: () => fetchUsMonthlyByKey('us_ism'), freq: 'M' },
+  { key: 'us_nfp', label: '美国新增非农', run: () => fetchUsMonthlyByKey('us_nfp'), freq: 'M' },
+  { key: 'us_unemployment', label: '美国失业率', run: () => fetchUsMonthlyByKey('us_unemployment'), freq: 'M' },
+  { key: 'us_adp', label: '美国ADP就业', run: fetchUsAdp, freq: 'M' },
 ];
 
 /**
@@ -1164,7 +1601,7 @@ export async function fetchDailyMacroItems() {
 }
 
 /**
- * 采集 12 个宏观指标（单条失败只跳过该条）。
+ * 采集 20 个宏观指标（单条失败只跳过该条；月频由日常 17:13 或晚间补采触发）。
  * 收益率四档各自成条，但底层共用一次请求：中债曲线 1 次、东财美债表 1 次。
  * @returns {Promise<{items: object[], ok: string[], fail: object}>}
  */

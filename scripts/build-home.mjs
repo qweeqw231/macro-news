@@ -204,7 +204,7 @@ function collect() {
   const macroItems = macro.items || [];
   if (!macroItems.length) throw new Error('data/macro/index.json 没有 items');
 
-  // 首页速览只放 7 张固定卡片（不是全部 13 张），顺序见 HOME_MACRO_KEYS。
+  // 首页速览只放 7 张固定卡片（不是全部 21 张），顺序见 HOME_MACRO_KEYS。
   // 断言的是「这 7 个 key 都能在 index items（+ fed 索引）里找到」，不是「卡片总数等于全部」。
   const fedCard = readFedCard();
   const macroByKey = new Map(macroItems.map((it) => [it.key, it]));
@@ -214,7 +214,7 @@ function collect() {
   const cardItems = HOME_MACRO_KEYS.map((k) => macroByKey.get(k));
   const macroAt = latestMacroT(cardItems);
 
-  // 卡片总数（13）与 README 标记共用 doc-numbers 的同一份实现；对不上就让本次构建失败（保留上一版）
+  // 卡片总数（21）与 README 标记共用 doc-numbers 的同一份实现；对不上就让本次构建失败（保留上一版）
   const scale = scaleNumbers();
   if (macroItems.length + (fedCard ? 1 : 0) !== scale.macroCards) {
     throw new Error(`宏观卡片数不一致：页面 ${macroItems.length + (fedCard ? 1 : 0)} 张，doc-numbers 算 ${scale.macroCards} 张`);

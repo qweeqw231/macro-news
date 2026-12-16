@@ -8,7 +8,7 @@ Automated collection and archive of global macro news: **rates · FX · policy �
 |---|---|
 | Site | **https://qweeqw231.github.io/macro-news/** |
 | Form | Pure static site (GitHub Pages) + scheduled collection writing JSON; **no server / database needed** |
-| Data scale | **<!--doc:quoteInstruments-->78<!--/doc:quoteInstruments--> quote instruments** (<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> on-exchange ETFs + <!--doc:quotePortfolio-->13<!--/doc:quotePortfolio--> portfolio), <!--doc:macroCards-->13<!--/doc:macroCards--> macro cards (<!--doc:macroIndicators-->12<!--/doc:macroIndicators--> indicators + fed funds), <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
+| Data scale | **<!--doc:quoteInstruments-->78<!--/doc:quoteInstruments--> quote instruments** (<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> on-exchange ETFs + <!--doc:quotePortfolio-->13<!--/doc:quotePortfolio--> portfolio), <!--doc:macroCards-->21<!--/doc:macroCards--> macro cards (<!--doc:macroIndicators-->20<!--/doc:macroIndicators--> indicators + fed funds), <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
 | Frontend | Vanilla JS + hand-drawn Canvas K-lines, zero dependencies |
 
 > **Scale numbers are generated, not hand-written**: the instrument / index / ETF / portfolio / macro / source / tab counts above and below are computed by `node scripts/doc-numbers.mjs` from `src/sources.mjs` (`SOURCES` / `INDICES` / `PORTFOLIO_KLINE`), `src/etf.mjs`, `data/quotes.json`, `data/macro/index.json` and `index.html`, then written into `<!--doc:key-->` HTML-comment markers (not rendered). `node --test "tests/*.test.mjs"` fails when docs drift from the generated values — **change the script, not the numbers**.
@@ -25,7 +25,7 @@ The site has <!--doc:views-->7<!--/doc:views--> tabs (top on desktop/tablet, bot
 |---|---|
 | Headlines | Search + channel filters + latest news (default view) |
 | Markets | Quote cards for <!--doc:quoteInstruments-->78<!--/doc:quoteInstruments--> instruments, searchable by name / code / English abbreviation; click a card to open the K-line drawer |
-| Macro | <!--doc:macroCards-->13<!--/doc:macroCards--> macro cards: long-history curves for <!--doc:macroIndicators-->12<!--/doc:macroIndicators--> macro indicators (large files load only when opened), plus a **fed funds** card (three-segment history since 1954: annual discount rate → weekly effective rate → daily EFFR, with the target range, an FOMC event layer and SEP dot plots) |
+| Macro | <!--doc:macroCards-->21<!--/doc:macroCards--> macro cards: long-history curves for <!--doc:macroIndicators-->20<!--/doc:macroIndicators--> macro indicators (large files load only when opened), plus a **fed funds** card (three-segment history since 1954: annual discount rate → weekly effective rate → daily EFFR, with the target range, an FOMC event layer and SEP dot plots) |
 | Graph | Hot-topic transmission graph: heat and rank changes for 13 themes, 3 representative events per theme, daily moves for 16 instruments, verdicts for 10 transmission hypotheses (match / diverge / neutral) and 14 correlation pairs; archived per news day in `data/graph/day/` (write-once), only the last 180 news days are kept |
 | Archive | Lists item counts by day; click a day to see everything for that day |
 | Sources | Status / item count / elapsed time / errors for the <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
@@ -198,19 +198,26 @@ both return the name "上证50" (verified 2026-11-02; see CHANGELOG).
 
 ### 2.4 Pipeline ④: macro (after 17:00, cloud)
 
-`node src/portfolio-collect.mjs` → <!--doc:macroIndicators-->12<!--/doc:macroIndicators--> macro indicators.
-(<!--doc:macroIndicators-->12<!--/doc:macroIndicators--> = ChinaBond 1Y/5Y/10Y/30Y + US Treasury 2Y/5Y/10Y/30Y + margin financing, social financing, CPI, PMI.
+`node src/portfolio-collect.mjs` → <!--doc:macroIndicators-->20<!--/doc:macroIndicators--> macro indicators.
+(<!--doc:macroIndicators-->20<!--/doc:macroIndicators--> = ChinaBond 1Y/5Y/10Y/30Y + US Treasury 2Y/5Y/10Y/30Y + margin financing
++ social financing, CPI, PMI, China PPI, urban surveyed unemployment + US CPI, PPI, ISM, nonfarm payrolls, unemployment, ADP.
 The four ChinaBond tenors come from **one request for the whole curve** and the four US tenors from adjacent columns of a single Eastmoney table,
-so adding tenors adds no requests. ChinaBond has no 2Y key tenor, hence no cn2y.)
+so adding tenors adds no requests. ChinaBond has no 2Y key tenor, hence no cn2y.
+US CPI/ISM/NFP/unemployment share one paged Eastmoney request; US PPI comes from FRED, ADP from the official CSV,
+and China's surveyed unemployment from the NBS esData API.)
 Hooked into `snapshot.yml`: `scripts/collect-macro-if-due.mjs` checks every 30 minutes and
 collects only after **17:00 on a Beijing working day when the day has no record yet** (17:13 / 17:43 are natural retries).
 17:00 is the lower bound: the ChinaBond curve is published after 17:00, and collecting at 16:30 would treat yesterday's value as today's.
 Each gate also first runs `scripts/backfill-macro.mjs --days 14`: backfill missing daily records for the last 14 days
 (margin financing / US Treasury tenors by target date, all four ChinaBond tenors in one curve request,
-social financing / CPI / PMI from the latest monthly value);
+social financing / CPI / PMI and other monthly items from the latest monthly value);
 when there is no gap it only reads a file once and sends no request.
+US monthly releases land at 20:15–23:00 Beijing time, after the 17:13 run ⇒ `scripts/refresh-macro-late.mjs`
+re-collects US CPI/PPI/ISM/NFP/unemployment/ADP between 23:30 and 02:00, updating only monthly items in the
+newest `daily.json` record whose period is newer or revised; the next day's 17:13 run remains the fallback.
 **Daily sources**: margin financing / US Treasury tenors prefer the Eastmoney data center (reachable from GitHub Actions);
-SSE+SZSE / FRED are fallback only (measured unreachable from Actions; FRED covers 10Y only). ChinaBond tenors still use the official ChinaBond curve.
+SSE+SZSE / FRED are fallback only for yields (measured unreachable from Actions; FRED covers 10Y only);
+US PPI separately uses FRED `PPIFID`. ChinaBond tenors still use the official ChinaBond curve.
 **No longer reads or writes `quotes.json`** (all quotes are merged into pipeline ①, avoiding stale values overwriting high-frequency results).
 
 ### 2.5 Pipeline ⑤: local fallback and sync
@@ -521,7 +528,7 @@ What must hold is that it **updates with collection**:
 | `data/kline/<key>.json` / `_1w` / `_1M` | <!--doc:klineFullInstruments-->44<!--/doc:klineFullInstruments--> instruments × daily/weekly/monthly | Pipeline ② |
 | `data/kline/<key>_full.json` | Full daily K for <!--doc:klineFullInstruments-->44<!--/doc:klineFullInstruments--> instruments (<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices + <!--doc:klinePortfolio-->11<!--/doc:klinePortfolio--> portfolio) (compact arrays `[t,o,c,h,l,v]`) | Pipeline ② |
 | `data/kline/min/<key>_<period>.json` | 23 instruments × minute periods (including London gold, PHLX Semiconductor and DXY; source split in 2.2) | Pipeline ② |
-| `data/macro/daily.json` | Daily snapshot records covering the <!--doc:macroIndicators-->12<!--/doc:macroIndicators--> macro indicators (append-only) | Pipeline ④ |
+| `data/macro/daily.json` | Daily snapshot records covering the <!--doc:macroIndicators-->20<!--/doc:macroIndicators--> macro indicators (append-only) | Pipeline ④ |
 | `data/_last-run.json` | Run status per pipeline (fields coexist, read-modify-write) | All pipelines |
 | `data/_briefing-status.json` | Briefing generation status (last 14 days, read by the footer) | `scripts/briefing/*` |
 

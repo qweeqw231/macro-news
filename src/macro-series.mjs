@@ -3,14 +3,15 @@
 // 「一指标一文件」的历史序列，供前端「宏观」视图画图。
 //
 // 为什么单独一套文件：
-//   · daily.json 每天一份快照（12 个指标 × 最多 400 天），适合 AI 做月度/事件分析；
+//   · daily.json 每天一份快照（20 个指标 × 最多 400 天），适合 AI 做月度/事件分析；
 //     画图需要的是**每个指标自己的时间轴**，日频和月频不能混在一个数组里。
 //   · 与 K 线同构：列表读 index.json（对应 quotes.json），点开读 <key>.json（对应 kline/<key>.json）。
 //
 // 口径（前端标题/浮窗直接用）：
 //   · 两融余额、社融增量：亿元；国债/美债各档、CPI 同比：%；制造业 PMI：指数点。
 //   · 日频 t = YYYY-MM-DD；月频 t = YYYY-MM（所属期，不是采集日）。
-//   · topic 是给前端分组的：`cn`（中债/两融/社融/CPI/PMI）、`us`（美债各档）。
+//   · topic 是给前端分组的：`cn`（中债/两融/社融/CPI/PMI/PPI/失业率）、
+//     `us`（美债各档/美国 CPI/PPI/ISM/非农/失业率/ADP）。
 //
 // 纯函数在前（单测直接 import），文件 IO 在 syncMacroSeries()。
 
@@ -31,6 +32,15 @@ export const MACRO_SERIES = [
   { key: 'social_financing', name: '社融增量', unit: '亿元', freq: 'M', decimals: 0, source: '人民银行 / 商务部数据中心', topic: 'cn' },
   { key: 'cpi', name: 'CPI同比', unit: '%', freq: 'M', decimals: 2, source: '国家统计局（东方财富）', topic: 'cn' },
   { key: 'pmi', name: '制造业PMI', unit: '', freq: 'M', decimals: 1, source: '国家统计局（东方财富）', topic: 'cn' },
+  // 3.15.0：8 个中美关键月度指标（可行性见 docs/macro-key-indicators-feasibility.md）
+  { key: 'cn_ppi', name: '中国PPI同比', unit: '%', freq: 'M', decimals: 2, source: '国家统计局（东方财富）', topic: 'cn' },
+  { key: 'cn_unemployment', name: '城镇调查失业率', unit: '%', freq: 'M', decimals: 1, source: '国家统计局', topic: 'cn' },
+  { key: 'us_cpi', name: '美国CPI同比', unit: '%', freq: 'M', decimals: 1, source: '美国劳工部（东方财富）', topic: 'us' },
+  { key: 'us_ppi', name: '美国PPI同比', unit: '%', freq: 'M', decimals: 2, source: 'FRED（PPIFID）', topic: 'us' },
+  { key: 'us_ism', name: '美国ISM制造业PMI', unit: '', freq: 'M', decimals: 1, source: 'ISM（东方财富）', topic: 'us' },
+  { key: 'us_nfp', name: '美国新增非农', unit: '万', freq: 'M', decimals: 1, source: '美国劳工部（东方财富）', topic: 'us' },
+  { key: 'us_unemployment', name: '美国失业率', unit: '%', freq: 'M', decimals: 1, source: '美国劳工部（东方财富）', topic: 'us' },
+  { key: 'us_adp', name: '美国ADP就业', unit: '万', freq: 'M', decimals: 1, source: 'ADP National Employment Report', topic: 'us' },
 ];
 
 export const MACRO_SERIES_KEYS = MACRO_SERIES.map((m) => m.key);
@@ -86,6 +96,17 @@ const VALID_RANGE = {
   social_financing: [-100000, 200000],
   cpi: [-20, 50],
   pmi: [10, 90],
+  // 3.15.0：中美关键月度指标（同比/失业率是百分数，ISM 是指数点）
+  cn_ppi: [-30, 30],
+  cn_unemployment: [1, 30],
+  us_cpi: [-10, 30],
+  us_ppi: [-20, 50],
+  us_ism: [10, 90],
+  // 非农/ADP 是「万人」：2020-04 非农 -2046.9 万、2020-06 +463.1 万；
+  // ADP 差分 2020-05 -182.8 万、2021-12 +94.7 万 ⇒ 护栏必须放到 ±3000，不能按常态 ±200。
+  us_nfp: [-3000, 3000],
+  us_unemployment: [0.01, 30],
+  us_adp: [-500, 500],
 };
 
 export function validMacroValue(key, v) {

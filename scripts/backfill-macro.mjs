@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchMargin, fetchUs10y, fetchCgbCurve, fetchDailyMacroItems, CGB_TENORS } from '../src/portfolio.mjs';
-import { mergeLatestDaily, DAILY_MACRO_KEYS } from '../src/macro-refresh.mjs';
+import { mergeLatestDaily, DAILY_MACRO_KEYS, MONTHLY_MACRO_KEYS } from '../src/macro-refresh.mjs';
 import { syncMacroSeries } from '../src/macro-series.mjs';
 import { aggregateDaily } from '../src/aggregate.mjs';
 import { mergeBars } from '../src/kline-guard.mjs';
@@ -57,7 +57,9 @@ function writeJSON(file, obj) {
   fs.writeFileSync(file, JSON.stringify(obj, null, 2), 'utf8');
 }
 
-const MONTHLY_KEYS = new Set(['social_financing', 'cpi', 'pmi']);
+// 3.15.0：补历史日记录时，月度项取「离目标日最近的一条记录」。
+// 直接用 macro-refresh 的清单，避免和 MACRO_SERIES 的 freq=M 漂移。
+const MONTHLY_KEYS = new Set(MONTHLY_MACRO_KEYS);
 const hasDailyItems = (rec) =>
   Array.isArray(rec?.items) &&
   rec.items.some((it) => it.key === 'margin') &&

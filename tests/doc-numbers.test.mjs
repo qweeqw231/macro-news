@@ -52,11 +52,13 @@ test('宏观是两个数：日频序列 = data/macro/index.json 条目数，卡�
     'cn1y', 'cn5y', 'cn10y', 'cn30y',
     'us2y', 'us5y', 'us10y', 'us30y',
     'margin', 'social_financing', 'cpi', 'pmi',
+    'cn_ppi', 'cn_unemployment',
+    'us_cpi', 'us_ppi', 'us_ism', 'us_nfp', 'us_unemployment', 'us_adp',
   ]);
   // data/macro/daily.json 只是这几条序列的快照，不能拿它反推序列数。
-  // ⚠ daily.json 是**追加快照**：最后一条才是最新记录，[0] 是最老那条（还是 5 项）。
+  // ⚠ daily.json 按日期**倒序**：第一条才是最新记录，最后一条是最老那条（还是 5 项）。
   const daily = JSON.parse(read('data/macro/daily.json'));
-  const newest = daily[daily.length - 1];
+  const newest = daily[0];
   assert.ok(newest.items.length > 0, 'daily.json 最新记录没有 items');
   assert.ok(newest.items.length <= n.macroIndicators, 'daily.json 项数不该超过序列数');
   // 卡片数含「联邦基金利率」那张卡（data/fed/index.json 在就算 1 张）

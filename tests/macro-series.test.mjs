@@ -185,7 +185,7 @@ test('数据文件：us10y 没有 0 值占位根（休市日断点会让折线�
   );
 });
 
-test('数据文件：index.json 的 12 项与序列文件一致、时间升序', () => {
+test('数据文件：index.json 的 20 项与序列文件一致、时间升序', () => {
   const dir = path.join(ROOT, 'data', 'macro');
   if (!fs.existsSync(path.join(dir, 'index.json'))) return; // 未回补时跳过（CI 首跑）
   const idx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));

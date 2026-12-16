@@ -1,5 +1,53 @@
 # 更新日志
 
+## [3.15.0] - 2026-12-16
+
+### 新增：8 个中美关键月度指标接入宏观页（20 个指标 / 21 张卡）
+
+补齐中国 PPI、中国城镇调查失业率，以及美国 CPI / PPI / ISM / 非农 / 失业率 / ADP。
+`MACRO_SERIES` 12 → 20 项，`index.json` / `daily.json` schema 不变；前端按 key 自动出卡，`assets/` 无需改动。
+
+**取数与口径**：
+
+- 中国 PPI：东财 `RPT_ECONOMY_PPI` 的 `BASE_SAME`（同比），251 个月（2006-01 起）。
+- 中国城镇调查失业率：统计局新版 `esData`（全国 ID `3888eac6…`），2018-01 起 106 个有值月；空值跳过。
+- 美国 CPI / ISM / 非农 / 失业率：东财 `RPT_ECONOMICVALUE_USANEW` 一次分页请求（4 个 ID 共用）；
+  非农 `VALUE` 是**千人**，入库 `/10` 折万（-6 → -0.6 万，不是 -6 万）。
+- 美国 PPI：FRED `PPIFID`（final demand，非季调，指数）→ 同比，193 个月（2010-11 起）。
+  东财只有环比/核心同比，BLS 直连 403。
+- ADP：官网 `ner_production.json` → `line_national.json` → `line_national.csv`，水平值差分，
+  202 个月（2010-02 起）；按「无商业化计划、内部使用」接入。
+
+**落盘与回补**：
+
+- `data/macro/` 新增 8 个序列文件；实际回补长度：`cn_ppi` 251、`cn_unemployment` 106、`us_cpi` 225、
+  `us_ppi` 193、`us_ism` 226、`us_nfp` 227、`us_unemployment` 226、`us_adp` 202。
+- `scripts/backfill-macro-series.mjs` 增 8 个 loader；`scripts/backfill-macro.mjs` 的月度 key 改为复用
+  `MONTHLY_MACRO_KEYS`，历史日记录补月度项时不再只认社融 / CPI / PMI。
+
+**时序**：
+
+- `src/macro-refresh.mjs` 新增 `mergeLatestMonthly`：只允许所属期变新或同月修订，更旧不动。
+- 新增 `scripts/refresh-macro-late.mjs`：北京时间 23:30 ~ 次日 02:00 补采美国 6 项
+  （东财 4 项 + PPI + ADP），合并进 `daily.json` 最新记录并同步 series；
+  `snapshot.yml` 已接线（`macro_now` / `macro_dry_run` 可手动验证）。
+- 17:13 日常采集与次日兜底不变；`daily.json` 最新记录已补入 8 个 items。
+
+**测试与文档**：
+
+- 新增 `tests/macro-indicators.test.mjs`：月份解析、FRED 同比、ADP 连续月差分、NBS 空值、
+  非农单位、月度合并、loader/workflow 接线、数据文件护栏。
+- `tests/doc-numbers.test.mjs` 的宏观 key 清单 12 → 20，并修正 `daily.json` 最新记录取 `[0]`。
+- README 数字 13/12 → 21/20；可行性文档补 §0.2 实施状态与验收结果。
+- 回归：`node --test "tests/*.test.mjs"` **742 项全绿**；`node scripts/doc-numbers.mjs --check` 通过。
+
+**未验证 / 风险**：
+
+- FRED / NBS / ADP 的 GitHub Actions 出口未复测；本机 20/20 成功。FRED 在本机 Node 回补成功，
+  但 Code Mode/curl 曾超时。
+- NBS 2026-11 已发布 5.1%，12-16 16:37 `esData` 仍未落值，故 `cn_unemployment` 最新为 2026-10；不补 0。
+- ADP license 限制商业使用；本项目按无商业化计划使用，若对外商业化需重新评估。
+
 ## [3.14.0] - 2026-12-14
 
 ### 新增：收益率从「一条 10Y」扩成中债四档 + 美债四档（数据侧）

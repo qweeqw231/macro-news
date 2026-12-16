@@ -8,7 +8,7 @@
 |---|---|
 | 站点 | **https://qweeqw231.github.io/macro-news/** |
 | 形态 | 纯静态站（GitHub Pages）+ 定时采集写 JSON，**不需要服务器 / 数据库** |
-| 数据规模 | **<!--doc:quoteInstruments-->78<!--/doc:quoteInstruments--> 个行情标的**（<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> 指数 + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> 场内 ETF + <!--doc:quotePortfolio-->13<!--/doc:quotePortfolio--> 组合）、<!--doc:macroCards-->13<!--/doc:macroCards--> 张宏观卡片（<!--doc:macroIndicators-->12<!--/doc:macroIndicators--> 个指标 + 联邦基金利率）、<!--doc:newsSources-->8<!--/doc:newsSources--> 个新闻源 |
+| 数据规模 | **<!--doc:quoteInstruments-->78<!--/doc:quoteInstruments--> 个行情标的**（<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> 指数 + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> 场内 ETF + <!--doc:quotePortfolio-->13<!--/doc:quotePortfolio--> 组合）、<!--doc:macroCards-->21<!--/doc:macroCards--> 张宏观卡片（<!--doc:macroIndicators-->20<!--/doc:macroIndicators--> 个指标 + 联邦基金利率）、<!--doc:newsSources-->8<!--/doc:newsSources--> 个新闻源 |
 | 前端 | 原生 JS + Canvas 手绘 K 线，零依赖 |
 
 > **规模数字不手写**：上表与下文的标的 / 指数 / ETF / 组合 / 宏观指标 / 新闻源 / 页签数量，
@@ -30,7 +30,7 @@
 | 首页 | 第一次打开裸域名的说明页：定位、四个关键数字、今日早报摘要、行情与宏观速览、最新周期报告、栏目说明、口径与免责（纯静态，运行时零请求） |
 | 要闻流 | 搜索 + 频道筛选 + 最新快讯（无 hash 且已看过首页时的默认视图） |
 | 行情 | <!--doc:quoteInstruments-->78<!--/doc:quoteInstruments--> 个标的的行情卡，支持按名称 / 代码 / 英文缩写搜索；点卡片打开 K 线抽屉 |
-| 宏观 | <!--doc:macroCards-->13<!--/doc:macroCards--> 张宏观卡片：<!--doc:macroIndicators-->12<!--/doc:macroIndicators--> 个宏观指标的长历史曲线（点开才拉大文件），以及一张「联邦基金利率」卡（1954 年以来的三段长历史：年度贴现率 → 周均有效利率 → 日频 EFFR，含目标区间、FOMC 事件层与 SEP 点阵图） |
+| 宏观 | <!--doc:macroCards-->21<!--/doc:macroCards--> 张宏观卡片：<!--doc:macroIndicators-->20<!--/doc:macroIndicators--> 个宏观指标的长历史曲线（点开才拉大文件），以及一张「联邦基金利率」卡（1954 年以来的三段长历史：年度贴现率 → 周均有效利率 → 日频 EFFR，含目标区间、FOMC 事件层与 SEP 点阵图） |
 | 图谱 | 热点-传导图谱：13 个主题的热度与名次变化、每主题 3 条代表事件、16 个标的的当日涨跌、10 条传导假设的验证结论（上/背离/中性）与 14 对相关边；按新闻日归档在 `data/graph/day/`（write-once），页面只保留最近 180 个新闻日 |
 | 归档 | 按天列出条目数，点某天看当天全部；周报 / 月报 / 年报在同一页展开 |
 | 来源 | <!--doc:newsSources-->8<!--/doc:newsSources--> 个新闻源的状态 / 条数 / 耗时 / 错误 |
@@ -243,17 +243,24 @@ Cloudflare Worker ──> │ 17:00 后：collect-macro-if-due.mjs（幂等补�
 
 ### 2.4 链路 ④：宏观（17:00 后，云端）
 
-`node src/portfolio-collect.mjs` → <!--doc:macroIndicators-->12<!--/doc:macroIndicators--> 个宏观指标。
-（<!--doc:macroIndicators-->12<!--/doc:macroIndicators--> = 中债 1Y/5Y/10Y/30Y 四档 + 美债 2Y/5Y/10Y/30Y 四档 + 两融、社融、CPI、PMI 四条。
-中债四档来自**一次请求的整条曲线**，美债四档来自东财同一张表的相邻列 ⇒ 扩档不增加请求数。）
+`node src/portfolio-collect.mjs` → <!--doc:macroIndicators-->20<!--/doc:macroIndicators--> 个宏观指标。
+（<!--doc:macroIndicators-->20<!--/doc:macroIndicators--> = 中债 1Y/5Y/10Y/30Y 四档 + 美债 2Y/5Y/10Y/30Y 四档 + 两融
++ 社融、CPI、PMI、中国 PPI、城镇调查失业率 + 美国 CPI、PPI、ISM、非农、失业率、ADP。）
+中债四档来自**一次请求的整条曲线**，美债四档来自东财同一张表的相邻列 ⇒ 扩档不增加请求数。
+美国 CPI/ISM/非农/失业率也共用东财一次分页请求；美国 PPI 走 FRED，ADP 走官网 CSV，
+中国城镇调查失业率走统计局 esData。
 挂在 `snapshot.yml` 里：`scripts/collect-macro-if-due.mjs` 每 30 分钟检查一次，
 只有**北京工作日 17:00 后、且当天还没有记录**时才真正采集（17:13 / 17:43 天然重试）。
 17:00 是下限：中债曲线要 17:00 后才发布，16:30 采会把昨天的值当今天。
 每次门禁还会先跑 `scripts/backfill-macro.mjs --days 14`：补最近 14 天缺失的日记录
-（两融/美债各档按目标日期取，中债曲线一次补齐四档，社融/CPI/PMI 取最近一条月度值）；
+（两融/美债各档按目标日期取，中债曲线一次补齐四档，社融/CPI/PMI 等月度项取最近一条月度值）；
 没有缺口时只读一次文件，不发请求。
+美国月度指标 20:15~23:00 才发布，17:13 的采集拿不到 ⇒ `scripts/refresh-macro-late.mjs`
+在 23:30~02:00 之间补采美国 CPI/PPI/ISM/非农/失业率/ADP，只更新 `daily.json` 最新记录里
+所属期变新或同月修订的月度项；次日 17:13 仍兜底。
 **日频源**：两融 / 美债各档优先走东方财富数据中心（GitHub Actions 可达）；
-上交所+深交所 / FRED 仅作回退（Actions 实测不可达，FRED 只覆盖 10Y）。中债四档仍走中债官方曲线。
+上交所+深交所 / FRED 仅作收益率回退（Actions 实测不可达，FRED 只覆盖 10Y）；美国 PPI 另走 FRED `PPIFID`。
+中债四档仍走中债官方曲线。
 **不再读写 `quotes.json`**（行情已全部并入链路 ①，避免用旧值覆盖高频结果）。
 
 ### 2.5 链路 ⑤：本机回退与同步
@@ -593,7 +600,7 @@ K 线抽屉头部 `#kmMeta` 显示 `来源 · 日期 时间 · 陈旧度 · 三�
 | `data/kline/<key>.json` / `_1w` / `_1M` | <!--doc:klineFullInstruments-->44<!--/doc:klineFullInstruments--> 个标的 × 日/周/月 | 链路 ② |
 | `data/kline/<key>_full.json` | <!--doc:klineFullInstruments-->44<!--/doc:klineFullInstruments--> 个标的（<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> 指数 + <!--doc:klinePortfolio-->11<!--/doc:klinePortfolio--> 组合）的全量日 K（紧凑数组 `[t,o,c,h,l,v]`，仅收盘行多一位 `1`） | 链路 ② |
 | `data/kline/min/<key>_<period>.json` | 25 个标的 × 分钟周期（含比特币、伦敦金、费城半导体、美元指数、纳指期货；外汇源分工见 2.2） | 链路 ② |
-| `data/macro/daily.json` | <!--doc:macroIndicators-->12<!--/doc:macroIndicators--> 个宏观指标日频序列（每日快照，AI/月度分析用） | 链路 ④ |
+| `data/macro/daily.json` | <!--doc:macroIndicators-->20<!--/doc:macroIndicators--> 个宏观指标日频序列（每日快照，AI/月度分析用） | 链路 ④ |
 | `data/macro/index.json` | 宏观列表卡片（最新值/上期值/所属期/来源/根数） | 链路 ④ |
 | `data/macro/<key>.json` | 单指标历史序列（`bars:[{t,v}]`；日频 `YYYY-MM-DD`、月频 `YYYY-MM`）。3.14.0 起含 `cn1y/cn5y/cn10y/cn30y` 与 `us2y/us5y/us10y/us30y` 两族收益率，各自带 `topic:'cn'\|'us'` 供前端分组 | 链路 ④ |
 | `data/_last-run.json` | 各链路运行状态（字段并存，读改写） | 所有链路 |
@@ -1060,9 +1067,9 @@ macro-news/
 │   ├── kline.mjs      日 K / 5 分钟 K（东财 → 腾讯）
 │   ├── em.mjs         镜像 / 限速 / 退避 / 熔断 / 缓存
 │   ├── snapshot.mjs   时点快照（am/pm，含 §3.1 收盘时刻表）
-│   ├── portfolio.mjs  组合行情 + 12 个宏观指标（中债/美债各四档 + 两融/社融/CPI/PMI）
-│   └── portfolio-collect.mjs  宏观指标（中债/美债各四档 + 两融/社融/CPI/PMI；每工作日 17:00 后，云端）
-├── scripts/           serve · export-history · push-data.sh · update-kline-{full,minute,last} · 各 PowerShell 任务
+│   ├── portfolio.mjs  组合行情 + 20 个宏观指标（中债/美债各四档 + 两融/中美月度项）
+│   └── portfolio-collect.mjs  宏观指标（每工作日 17:00 后，云端；23:30 后补采美国月度）
+├── scripts/           serve · export-history · push-data.sh · update-kline-{full,minute,last} · refresh-macro-late · 各 PowerShell 任务
 ├── scripts/briefing/  prepare · publish · pipeline · generate · ensure · core · run-ensure.ps1（早报三段式与兜底）
 ├── docs/superpowers/specs/  设计文档（2.2.0 历史新闻 / 2.2.1 早报容错 / 2.3.0 三段式）
 └── worker/gh-cron/    Cloudflare 外部触发器（窄职责，仅 dispatch）

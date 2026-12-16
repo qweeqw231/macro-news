@@ -3,11 +3,11 @@
 //
 // 日常增量由 src/portfolio-collect.mjs 与 scripts/backfill-macro.mjs 负责；
 // 本脚本用于「首次建库」或换源/补历史，人工执行：
-//   node scripts/backfill-macro-series.mjs                 # 全量回补（12 个指标）
+//   node scripts/backfill-macro-series.mjs                 # 全量回补（20 个指标）
 //   node scripts/backfill-macro-series.mjs --only=margin,us10y
 //   node scripts/backfill-macro-series.mjs --dry-run       # 只抓不算写盘
 //
-// 源与口径（2026-12-14 实测）：
+// 源与口径（2026-12-14 实测；新增 8 项 2026-12-16 实测）：
 //   · 两融余额：东财 RPT_MARGIN_DATASTATISTICS，4041 条（2010-03 起），元 → 亿元
 //   · 美债 2Y/5Y/10Y/30Y：东财 RPTA_WEB_TREASURYYIELD（EMG00001306/1308/1310/1312），
 //     9408 条（1989 起）；30Y 在 2002~2006 停发，那段自然缺口
@@ -18,6 +18,11 @@
 //   · 制造业 PMI：东财 RPT_ECONOMY_PMI（MAKE_INDEX），226 个月
 //   · 社融增量：商务部数据中心 shrzgmQuery（2015-01 ~ 2025-12，已停更）
 //     + 人民银行当年增量表（2026-01 起，含修订）⇒ 重叠月份以央行表为准
+//   · 中国 PPI 同比：东财 RPT_ECONOMY_PPI（BASE_SAME），251 个月（2006-01 起）
+//   · 中国城镇调查失业率：统计局新版 esData，2018-01 起，106 个有值月
+//   · 美国 CPI/ISM/非农/失业率：东财 RPT_ECONOMICVALUE_USANEW（4 个 ID 共用分页请求）
+//   · 美国 PPI 同比：FRED PPIFID（指数 → 同比；2009-11 起，首年同比从 2010-11 开始）
+//   · ADP：官网 line_national.csv（水平值 → 月度差分，2010-02 起）
 //   ⚠ 东财数据中心（datacenter-web）与 push2his 行情主机是两套域名：
 //     后者在本机常被 socket 级拒绝，前者实测可用。
 
@@ -27,6 +32,9 @@ import { fileURLToPath } from 'node:url';
 import {
   MACRO_SERIES, seriesMeta, monthKey, upsertSeries, seriesDoc, buildMacroIndex,
 } from '../src/macro-series.mjs';
+import {
+  fetchUsMacroHistory, fetchUsPpiHistory, fetchUsAdpHistory, fetchCnUnemploymentPoints,
+} from '../src/portfolio.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = path.join(ROOT, 'data', 'macro');
@@ -233,6 +241,13 @@ async function loadSocial() {
   return out;
 }
 
+// 3.15.0：美国 4 项共用一次分页请求；只拉一次，4 个 loader 复用。
+let usMacroHistory = null;
+async function loadUsMacroKey(key) {
+  if (!usMacroHistory) usMacroHistory = await fetchUsMacroHistory();
+  return usMacroHistory[key] || [];
+}
+
 const LOADERS = {
   cn1y: loadCn1y,
   us2y: () => loadUs('EMG00001306'),
@@ -243,6 +258,15 @@ const LOADERS = {
   social_financing: loadSocial,
   cpi: () => loadMonthly('RPT_ECONOMY_CPI', 'NATIONAL_SAME'),
   pmi: () => loadMonthly('RPT_ECONOMY_PMI', 'MAKE_INDEX'),
+  // 3.15.0：8 个中美关键月度指标
+  cn_ppi: () => loadMonthly('RPT_ECONOMY_PPI', 'BASE_SAME'),
+  cn_unemployment: () => fetchCnUnemploymentPoints({ from: '2018-01' }),
+  us_cpi: () => loadUsMacroKey('us_cpi'),
+  us_ppi: fetchUsPpiHistory,
+  us_ism: () => loadUsMacroKey('us_ism'),
+  us_nfp: () => loadUsMacroKey('us_nfp'),
+  us_unemployment: () => loadUsMacroKey('us_unemployment'),
+  us_adp: fetchUsAdpHistory,
 };
 
 function readSeries(key) {

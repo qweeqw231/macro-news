@@ -3,7 +3,8 @@
 // 本机手动补跑用 scripts\portfolio-collect-and-push.ps1）
 //
 // 规格：docs/archive/采集规格-2026-10-28.md §2/§4/§5/§6（原文已归档，采集入口见 collect-macro-if-due.mjs）
-//   · 采集 12 个宏观指标（中债 1Y/5Y/10Y/30Y、美债 2Y/5Y/10Y/30Y、两融/社融/CPI/PMI）
+//   · 采集 20 个宏观指标（中债/美债各四档、两融、社融/CPI/PMI、中国 PPI/失业率、
+//     美国 CPI/PPI/ISM/非农/失业率/ADP）
 //   · 追加写入 data/macro/daily.json
 //   · 运行日志写入 data/_last-run.json
 //

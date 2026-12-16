@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T01:15:00.375Z",
+  "generatedAt": "2026-12-16T08:36:32.298Z",
   "items": [
     {
       "key": "cn1y",
@@ -252,6 +252,174 @@
       "last": "2026-11",
       "count": 227,
       "series": "pmi.json"
+    },
+    {
+      "key": "cn_ppi",
+      "name": "中国PPI同比",
+      "unit": "%",
+      "freq": "M",
+      "decimals": 2,
+      "source": "国家统计局（东方财富）",
+      "topic": "cn",
+      "latest": {
+        "t": "2026-11",
+        "v": 5.3
+      },
+      "prev": {
+        "t": "2026-10",
+        "v": 5.7
+      },
+      "first": "2006-01",
+      "last": "2026-11",
+      "count": 251,
+      "series": "cn_ppi.json"
+    },
+    {
+      "key": "cn_unemployment",
+      "name": "城镇调查失业率",
+      "unit": "%",
+      "freq": "M",
+      "decimals": 1,
+      "source": "国家统计局",
+      "topic": "cn",
+      "latest": {
+        "t": "2026-10",
+        "v": 5.1
+      },
+      "prev": {
+        "t": "2026-09",
+        "v": 5.2
+      },
+      "first": "2018-01",
+      "last": "2026-10",
+      "count": 106,
+      "series": "cn_unemployment.json"
+    },
+    {
+      "key": "us_cpi",
+      "name": "美国CPI同比",
+      "unit": "%",
+      "freq": "M",
+      "decimals": 1,
+      "source": "美国劳工部（东方财富）",
+      "topic": "us",
+      "latest": {
+        "t": "2026-11",
+        "v": 3.7
+      },
+      "prev": {
+        "t": "2026-09",
+        "v": 3.7
+      },
+      "first": "2008-01",
+      "last": "2026-11",
+      "count": 225,
+      "series": "us_cpi.json"
+    },
+    {
+      "key": "us_ppi",
+      "name": "美国PPI同比",
+      "unit": "%",
+      "freq": "M",
+      "decimals": 2,
+      "source": "FRED（PPIFID）",
+      "topic": "us",
+      "latest": {
+        "t": "2026-11",
+        "v": 5.71
+      },
+      "prev": {
+        "t": "2026-10",
+        "v": 6.3
+      },
+      "first": "2010-11",
+      "last": "2026-11",
+      "count": 193,
+      "series": "us_ppi.json"
+    },
+    {
+      "key": "us_ism",
+      "name": "美国ISM制造业PMI",
+      "unit": "",
+      "freq": "M",
+      "decimals": 1,
+      "source": "ISM（东方财富）",
+      "topic": "us",
+      "latest": {
+        "t": "2026-11",
+        "v": 55.4
+      },
+      "prev": {
+        "t": "2026-10",
+        "v": 55.5
+      },
+      "first": "2008-01",
+      "last": "2026-11",
+      "count": 226,
+      "series": "us_ism.json"
+    },
+    {
+      "key": "us_nfp",
+      "name": "美国新增非农",
+      "unit": "万",
+      "freq": "M",
+      "decimals": 1,
+      "source": "美国劳工部（东方财富）",
+      "topic": "us",
+      "latest": {
+        "t": "2026-11",
+        "v": -0.6
+      },
+      "prev": {
+        "t": "2026-10",
+        "v": 14.4
+      },
+      "first": "2008-01",
+      "last": "2026-11",
+      "count": 227,
+      "series": "us_nfp.json"
+    },
+    {
+      "key": "us_unemployment",
+      "name": "美国失业率",
+      "unit": "%",
+      "freq": "M",
+      "decimals": 1,
+      "source": "美国劳工部（东方财富）",
+      "topic": "us",
+      "latest": {
+        "t": "2026-11",
+        "v": 4
+      },
+      "prev": {
+        "t": "2026-10",
+        "v": 4.1
+      },
+      "first": "2008-01",
+      "last": "2026-11",
+      "count": 226,
+      "series": "us_unemployment.json"
+    },
+    {
+      "key": "us_adp",
+      "name": "美国ADP就业",
+      "unit": "万",
+      "freq": "M",
+      "decimals": 1,
+      "source": "ADP National Employment Report",
+      "topic": "us",
+      "latest": {
+        "t": "2026-11",
+        "v": 7.6
+      },
+      "prev": {
+        "t": "2026-10",
+        "v": 6.7
+      },
+      "first": "2010-02",
+      "last": "2026-11",
+      "count": 202,
+      "series": "us_adp.json"
     }
   ]
 }
