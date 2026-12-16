@@ -1,9 +1,10 @@
 # 宏观关键指标接入可行性调研
 
-> 调研时间：2026-12-16 16:00（北京时间）
+> 调研时间：2026-12-16 16:00 初稿，16:30 复核（北京时间）
 > 代码基线：macro-news **3.14.0**（本机 HEAD `5a5f3b8eb`）
 > 范围：只做数据源、历史长度、口径、发布时点、存储与时序的可行性调研；**本次没有修改任何代码或数据**。
-> 结论口径：所有“实测”均指 2026-12-16 在本机对源端发起的真实请求；未实测的格子明确写“待复测/未核实”，不臆造。
+> 结论口径：所有“实测”均指 2026-12-16 在本机或 OpenCode webfetch 对源端发起的真实请求；未实测的格子明确写“待复测/未核实”，不臆造。
+> 复核新增：东财美国序列的缺月、BLS 停摆对 CPI/失业率的影响、FRED `PPIFID`/`PPIFIS` 可达性、ADP CSV 路径变化与 license 限制。
 
 ---
 
@@ -15,8 +16,8 @@
 - 本次要补的 8 个指标中：
   - **6 个可直接复用东财数据中心现有通道**（中国 PPI、美国 CPI、美国 PPI 环比、美国 ISM、美国非农、美国失业率）；
   - **中国城镇调查失业率**走国家统计局新版 `esData` 接口；
-  - **ADP**走 ADP 官网 `ner_production.json` + `line_national.csv`（ZIP 可选，不必解压）。
-- **唯一需要单独决策的口径**：美国 PPI。东财的美国宏观表里只有 **PPI 环比** 和 **核心 PPI 同比**，没有 headline PPI 同比；若产品要“同比”，需要接 BLS/FRED，历史起点也会从 2008-01 变成 2009-11。
+  - **ADP**走 ADP 官网 `ner_production.json` → `line_national.json` → `data.csvURL`（ZIP 可选，不必解压）；但 license 限制商业复制/使用，**需先过法务**。
+- **需要单独决策的事项有两个**：① 美国 PPI 口径——东财的美国宏观表里只有 **PPI 环比** 和 **核心 PPI 同比**，没有 headline PPI 同比；若产品要“同比”，需要接 BLS/FRED，历史起点也会从 2008-01 变成 2009-11。② ADP 授权——license 禁止未经 ADP 书面同意的商业复制/使用，需法务确认后才能对外展示。
 - **主要成本不在 schema，而在 8 个 fetcher/backfill + 美国数据晚于 17:00 落库的时序处理。**
 - 存储影响很小：8 份新序列合计约 **85~90 KB**（未压缩文本），`index.json` 约 +3.6 KB；`daily.json` 最坏（400 天完整回补）约 +0.65 MB，gzip 后约 +20 KB 量级。
 - 时序影响很大：美国数据在北京时间 **20:15~23:00** 发布，晚于现有 17:00 后的宏观日更；不改造时，美国指标会滞后到**下一个交易日 17:13**（周五发布则等到周一），建议增加“当晚 23:30 后补采一次”的轻量方案。
@@ -25,14 +26,14 @@
 
 | 指标 | 主源 | 可行性 | 主要风险 |
 |---|---|---|---|
-| 中国 PPI 同比 | 东财 `RPT_ECONOMY_PPI` | ✅ 高 | 几乎没有；与 CPI/PMI 同一套通道 |
-| 中国城镇调查失业率 | 统计局新版 `esData` | ⚠️ 中 | 新版接口可用，但数据入库有滞后；接口 ID/字段可能变 |
-| 美国 CPI 同比 | 东财 `RPT_ECONOMICVALUE_USANEW` | ✅ 高 | 个别月份源端空值；发布晚于 17:00 |
-| 美国 PPI | 东财（环比）或 BLS/FRED（同比） | ⚠️ 中 | **东财没有 headline 同比**；BLS 本机 403、FRED 本机超时 |
-| 美国 ISM 制造业 PMI | 东财 `RPT_ECONOMICVALUE_USANEW` | ✅ 高 | 发布晚于 17:00 |
+| 中国 PPI 同比 | 东财 `RPT_ECONOMY_PPI` | ✅ 高 | 几乎没有；251 个月连续，与 CPI/PMI 同一套通道 |
+| 中国城镇调查失业率 | 统计局新版 `esData` | ⚠️ 中 | 新版接口可用，但发布后入库有滞后；接口 ID/字段可能变 |
+| 美国 CPI 同比 | 东财 `RPT_ECONOMICVALUE_USANEW` | ⚠️ 中 | 2025-10 缺月、2026-10 无同比（BLS 停摆后遗症）；发布晚于 17:00 |
+| 美国 PPI | 东财（环比）或 FRED/BLS（同比） | ⚠️ 中 | **东财没有 headline 同比**；2008-09 缺月；BLS 本机 403，FRED 已实测 |
+| 美国 ISM 制造业 PMI | 东财 `RPT_ECONOMICVALUE_USANEW` | ✅ 高 | 2026-06 源端空值；发布晚于 17:00 |
 | 美国非农 | 东财 `RPT_ECONOMICVALUE_USANEW` | ✅ 高 | **单位陷阱**（千人 → 万）；修订值覆盖初值 |
-| 美国失业率 | 东财 `RPT_ECONOMICVALUE_USANEW` | ✅ 高 | 与非农同一报告，建议一起接 |
-| ADP 小非农 | ADP 官网 JSON/CSV | ✅ 高 | 发布日不固定；历史修订；署名/条款需确认 |
+| 美国失业率 | 东财 `RPT_ECONOMICVALUE_USANEW` | ⚠️ 中 | 2025-10 缺月（家庭调查未采集）；与非农同一报告，建议一起接 |
+| ADP 小非农 | ADP 官网 JSON/CSV | ⚠️ 中（法务） | **license 禁止未经同意的商业使用**；JSON 字段结构会变 |
 
 ---
 
@@ -75,24 +76,41 @@
 
 ## 2. 指标总表（截至 2026-12-16 实测）
 
-> 说明：美国指标的“行数”是东财接口返回的行数；其中可能包含 2026-12 的待发布空行。历史起点与最新有值月份分列，避免把“有空行”误写成“有数据”。
+> 说明：美国指标的“行数”是东财接口返回的行数，“有值月”是去掉缺行和 null 后的实际点数；两者不能混写。本轮已逐条核对连续性，缺月单列在 §2.2。
 
 | 建议 key | 指标 | 主源 / 接口 | 历史（实测） | 频率 | 口径 / 单位 | 发布时点（北京时间） | 与 17:00 门禁 | 估算文件 |
 |---|---|---|---|---|---|---|---|---|
-| `cn_ppi` | 中国 PPI 同比 | 东财 `RPT_ECONOMY_PPI`，字段 `BASE_SAME` | 251 个月，2006-01 ~ 2026-11；最新 5.3% | 月 | 工业生产者出厂价格同比，% | 次月 9~10 日约 09:30（2026-11 数据 12-09 发布） | 之前 | ~13.0 KB |
-| `cn_unemployment` | 中国城镇调查失业率 | 统计局新版 `esData`，全国指标 ID `3888eac6...` | 2018-01 起；接口有值 106 个月（~2026-10）；2026-11 已发布 5.1% 但接口仍为空 | 月 | 全国城镇调查失业率，%（不是城镇登记失业率） | 次月 15 日前后 10:00（2026-11 数据 12-15 发布） | 之前，但接口可能滞后 | ~5.5 KB |
-| `us_cpi` | 美国 CPI 同比 | 东财 `RPT_ECONOMICVALUE_USANEW`，`EMG00000733` | 227 行，2008-01 起；最新有值 2026-11 = 3.7% | 月 | CPI-U 同比，非季调，% | BLS 08:30 ET = 21:30（冬）/ 20:30（夏） | 之后 | ~11.7 KB |
-| `us_ppi` | 美国 PPI | 东财 `EMG00177897`（环比）；或 BLS `WPUFD4`（同比） | 东财 227 行，2008-01 起；最新 2026-11 环比 -0.1%。BLS 2009-11 起（待复测） | 月 | 东财：PPI 环比，季调，%；BLS：final demand 同比，非季调，% | BLS 08:30 ET = 21:30/20:30（2026-11 数据 12-15） | 之后 | ~11.7 KB（BLS 约 10.6 KB） |
-| `us_ism` | 美国 ISM 制造业 PMI | 东财 `RPT_ECONOMICVALUE_USANEW`，`EMG00002790` | 228 行（含 2026-12 待发布），2008-01 起；最新有值 2026-11 = 55.4 | 月 | ISM 制造业 PMI，季调，指数点（50 为荣枯线） | 每月第一个工作日 10:00 ET = 23:00（冬）/ 22:00（夏）；1 月例外 | 之后 | ~11.7 KB |
-| `us_nfp` | 美国新增非农 | 东财 `RPT_ECONOMICVALUE_USANEW`，`EMG00152118` | 228 行（含 2026-12 待发布），2008-01 起；最新有值 2026-11 = -6（千人） | 月 | 非农就业人数月增，季调，**原始千人**；页面折“万” | 通常第一个周五 08:30 ET = 21:30/20:30（2026-11 数据 12-04） | 之后 | ~11.7 KB |
-| `us_unemployment` | 美国失业率 | 东财 `RPT_ECONOMICVALUE_USANEW`，`EMG00001039` | 227 行，2008-01 起；最新有值 2026-11 = 4.0% | 月 | U-3 失业率，季调，% | 与非农同一份 Employment Situation，08:30 ET | 之后 | ~11.7 KB |
-| `us_adp` | 美国 ADP 就业 | ADP `ner_production.json` + `line_national.csv` | 203 个月，2010-01 ~ 2026-11；最新 +76,000（+7.6 万） | 月 | 私营部门就业月增，季调；由 `NER_SA` 月度差分 | 08:15 ET = 21:15（冬）/ 20:15（夏）；日期不固定（2026-11 数据 12-02） | 之后 | ~10.5 KB |
+| `cn_ppi` | 中国 PPI 同比 | 东财 `RPT_ECONOMY_PPI`，字段 `BASE_SAME` | 251 个月，2006-01 ~ 2026-11，连续；最新 5.3% | 月 | 工业生产者出厂价格同比，% | 次月 9~10 日约 09:30（2026-11 数据 12-09 发布） | 之前 | ~13.0 KB |
+| `cn_unemployment` | 中国城镇调查失业率 | 统计局新版 `esData`，全国指标 ID `3888eac6...` | 2018-01 ~ 2026-12 共 108 行；106 个有值（2018-01 ~ 2026-10）；2026-11 已发布 5.1% 但接口仍为空 | 月 | 全国城镇调查失业率，%（不是城镇登记失业率） | 次月 15 日前后 10:00（2026-11 数据 12-15 发布） | 之前，但接口可能滞后 | ~5.5 KB |
+| `us_cpi` | 美国 CPI 同比 | 东财 `RPT_ECONOMICVALUE_USANEW`，`EMG00000733` | 227 行，2008-01 ~ 2026-12；缺 2025-10；2026-10=null；225 个有值；最新 2026-11 = 3.7% | 月 | CPI-U 同比，非季调，% | BLS 08:30 ET = 21:30（冬）/ 20:30（夏） | 之后 | ~11.6 KB |
+| `us_ppi` | 美国 PPI | 东财 `EMG00177897`（环比）；或 FRED `PPIFID`（同比） | 东财 227 行，2008-01 ~ 2026-12，缺 2008-09，226 个有值；FRED `PPIFID` 205 个月（2009-11 ~ 2026-11） | 月 | 东财：PPI 环比，季调，%；FRED：final demand 同比，非季调，% | BLS 08:30 ET = 21:30/20:30（2026-11 数据 12-15） | 之后 | ~11.7 KB（FRED ~10.6 KB） |
+| `us_ism` | 美国 ISM 制造业 PMI | 东财 `RPT_ECONOMICVALUE_USANEW`，`EMG00002790` | 228 行，2008-01 ~ 2026-12；2026-06=null、2026-12 待发布；226 个有值；最新 2026-11 = 55.4 | 月 | ISM 制造业 PMI，季调，指数点（50 为荣枯线） | 每月第一个工作日 10:00 ET = 23:00（冬）/ 22:00（夏）；1 月例外 | 之后 | ~11.7 KB |
+| `us_nfp` | 美国新增非农 | 东财 `RPT_ECONOMICVALUE_USANEW`，`EMG00152118` | 228 行，2008-01 ~ 2026-12，连续；2026-12 待发布；227 个有值；最新 2026-11 = -6（千人） | 月 | 非农就业人数月增，季调，**原始千人**；页面折“万” | 通常第一个周五 08:30 ET = 21:30/20:30（2026-11 数据 12-04） | 之后 | ~11.7 KB |
+| `us_unemployment` | 美国失业率 | 东财 `RPT_ECONOMICVALUE_USANEW`，`EMG00001039` | 227 行，2008-01 ~ 2026-12；缺 2025-10；2026-12 待发布；226 个有值；最新 2026-11 = 4.0% | 月 | U-3 失业率，季调，% | 与非农同一份 Employment Situation，08:30 ET | 之后 | ~11.7 KB |
+| `us_adp` | 美国 ADP 就业 | ADP `ner_production.json` → `line_national.json` → `data.csvURL` | 203 个月，2010-01 ~ 2026-11，连续；最新 +76,000（+7.6 万） | 月 | 私营部门就业月增，季调；由 `NER_SA` 月度差分 | 08:15 ET = 21:15（冬）/ 20:15（夏）；日期不固定（2026-11 数据 12-02） | 之后 | ~10.5 KB |
 
 ### 2.1 历史长度差异
 
-- 中国 PPI 比现有 CPI/PMI 多两年（2006-01 起），不是数据错误；图表默认“5 年”不受影响，切“全部”会看到更早的起点。
-- 美国 CPI/PPI/ISM/非农/失业率统一从 2008-01 起（东财口径）；ADP 从 2010-01 起；中国城镇调查失业率从 2018-01 起。
+- 中国 PPI 比现有 CPI/PMI 多两年（2006-01 起），251 个月连续，不是数据错误；图表默认“5 年”不受影响，切“全部”会看到更早的起点。
+- 美国 CPI/PPI/ISM/非农/失业率统一从 2008-01 起（东财口径），但**不是每个月都有值**：CPI/失业率缺 2025-10，PPI 缺 2008-09，ISM 缺 2026-06；详见 §2.2。
+- ADP 从 2010-01 起，203 个月连续；中国城镇调查失业率从 2018-01 起，106 个有值月。
 - 若要做跨国“同窗口”对比，共同起点是 **2018-01**（中国失业率）或 **2010-01**（ADP）；不需要在存储上对齐。
+
+### 2.2 源端缺口（已确认，不能靠插值解决）
+
+| 指标 | 缺口 | 证据 / 原因 | 处理建议 |
+|---|---|---|---|
+| `us_cpi` | 2025-10 缺行 | BLS 因 2025 年联邦政府停摆未采集 10 月价格数据，未发布该月 CPI | 跳过；不要补 |
+| `us_cpi` | 2026-10 `VALUE=null` | BLS 明确不发布 2026-10 的 12 个月同比（2025-10 基期缺失） | 跳过；不要用 `PRE_VALUE` 代替 |
+| `us_unemployment` | 2025-10 缺行 | 家庭调查（CPS）10 月未采集，BLS 没有失业率估计 | 跳过；不要补 |
+| `us_ppi` | 2008-09 缺行 | 东财该月没有返回；原因未核实 | 若必须连续，用 FRED/BLS 补 2008-09；否则接受 |
+| `us_ism` | 2026-06 `VALUE=null` | 东财该月为空；原因未核实 | 先跳过；如需连续，向 ISM 官方/另一源核对 |
+| `cn_unemployment` | 2026-11 空 | NBS 发布会已公布 5.1%，但 `esData` 未落值 | 等待后续轮次；不要写 0 |
+
+- 这些缺口在 `bars` 里表现为“少一个点”；现有折线会跨缺口直连，视觉上像连续。若不能接受，需要前端断点或标注，属于前端改动，不是 schema 改动。
+- **不要把 `PRE_VALUE` 当作缺月值**：它可能是更早一个月的值（例如 2026-10 CPI 的 `PRE_VALUE=3.7` 实际是 2026-09 的值）。BLS 已明确 2025-10/2026-10 不可得。
+- 非农是机构调查，2025-10 仍有值（-140 千人）；失业率是家庭调查，2025-10 没有值。两者不对称是正常的，不要互相补。
+- 参考：BLS 2025 停摆 CPI FAQ、Employment Situation 2025-11 新闻稿（见附录 B.5）。
 
 ---
 
@@ -159,10 +177,10 @@ Referer: https://data.stats.gov.cn/dg/website/page.html#/pc/national/monthData
 
 **实测**：
 
-- HTTP 200；`dts=201801MM-202612MM` 时响应约 **58,935 B**，`data` 108 个月，其中有值 **106 个月（2018-01 ~ 2026-10）**。
-- 2026-11、2026-12 的 `value` 是空字符串；2026-10 为 `5.1`。
-- 2026-11 数据已在 2026-12-15 10:00 的 NBS 发布会上公布为 **5.1%**，但 2026-12-16 16:00 查接口仍为空 → **接口入库滞后至少 1 天**。
-- 日常只需最近 12 个月：`dts=["202501MM-202612MM"]`，响应约 **6,591 B**，不要每次拉 2018 起的全量。
+- HTTP 200；`dts=201801MM-202612MM` 时响应 **64,123 B**，`data` 108 个月，其中有值 **106 个月（2018-01 ~ 2026-10）**。
+- 2026-11、2026-12 的 `value` 是空字符串；2026-10 为 `5.1`。2026-12-16 16:30 复核仍为空。
+- 2026-11 数据已在 2026-12-15 10:00 的 NBS 发布会上公布为 **5.1%**，但接口入库滞后至少 1 天 → **发布当天不能假设 17:13 一定拿得到**。
+- 日常建议拉最近 **24 个月**：`dts=["202501MM-202612MM"]`，响应 **14,290 B**，22 个有值月；只拉 12 个月（`202601MM-202612MM`）约 **7,171 B**。不要每次拉 2018 起的全量。
 
 **解析**：
 
@@ -191,7 +209,7 @@ Referer: https://data.stats.gov.cn/dg/website/page.html#/pc/national/monthData
 
 ---
 
-### 3.3 美国 CPI 同比（东财，低风险）
+### 3.3 美国 CPI 同比（东财，中风险：有结构性缺月）
 
 **接口**：
 
@@ -207,10 +225,11 @@ https://datacenter-web.eastmoney.com/api/data/v1/get
 
 **实测**：
 
-- `EMG00000733` = `美国:CPI:非季调:当月同比`；227 行，2008-01 起；最新有值 2026-11 = **3.7%**。
+- `EMG00000733` = `美国:CPI:非季调:当月同比`；227 行，2008-01 ~ 2026-12；**缺 2025-10**；2026-10 为 `null`；225 个有值月；最新有值 2026-11 = **3.7%**。
 - `PUBLISH_DATE=2026-12-10`（US 当地日期）；BLS 发布时间 08:30 ET。
-- 观察到 2026-10 的 `VALUE` 为 `null`（`PRE_VALUE=3.7`），2026-11 有值；**原因未核实**，采集必须跳过 `null`，不能写 0。
+- **缺口不是东财丢数**：BLS 因 2025 年联邦政府停摆未采集 2025-10 价格数据；又因 2025-10 基期缺失，BLS 明确不发布 2026-10 的 12 个月同比。因此 2025-10 缺行、2026-10 `null` 都是预期，**不能用 `PRE_VALUE=3.7` 或插值补**。
 - `VALUE` 是同比百分比，不是指数；`REPORT_DATE` 是月份首日，`slice(0,7)` 即可作为 `YYYY-MM`。
+- 来源：BLS 2025 停摆 CPI FAQ（附录 B.5）。
 
 **口径**：CPI-U 所有项目，同比，非季调。
 
@@ -222,11 +241,11 @@ https://datacenter-web.eastmoney.com/api/data/v1/get
 
 #### 方案 A：复用东财，接受“环比”
 
-- `EMG00177897` = `美国:PPI:季调:环比`；227 行，2008-01 起；最新 2026-11 = **-0.1%**；`PUBLISH_DATE=2026-12-15`。
+- `EMG00177897` = `美国:PPI:季调:环比`；227 行，2008-01 ~ 2026-12；**缺 2008-09**；226 个有值；最新 2026-11 = **-0.1%**；`PUBLISH_DATE=2026-12-15`。
 - `EMG00177799` = `美国:核心PPI:非季调:同比`；228 行；最新 2026-11 = **4.9%**。
-- **东财没有 headline PPI 同比**：我把 `RPT_ECONOMICVALUE_USANEW` / `RPT_ECONOMICVALUE_USA` 的 24 个指标全部枚举过，只有上述“PPI 环比”和“核心 PPI 同比”，没有“PPI 同比”。这不是取数失败，是源端没有该序列。
-- 优点：零新源、历史 2008-01 起、与现有东财通道一致。
-- 缺点：与现有中国 PPI（同比）口径不一致；卡片必须明确写“环比”，否则会误读。
+- **东财没有 headline PPI 同比**：本轮把 `RPT_ECONOMICVALUE_USANEW` / `RPT_ECONOMICVALUE_USA` 全量分页枚举，各 **24 个唯一指标**，PPI 只有“环比”（`EMG00177897`）、“核心同比”（`EMG00177799`）、“核心环比”（`EMG00177909`），没有 headline 同比。这不是取数失败，是源端没有该序列。
+- 优点：零新源、历史从 2008-01 起（比 FRED 多约 22 个月）、与现有东财通道一致。
+- 缺点：与现有中国 PPI（同比）口径不一致；卡片必须明确写“环比”，否则会误读；2008-09 缺一个月。
 
 #### 方案 B：接 BLS/FRED，做“同比”
 
@@ -234,14 +253,18 @@ https://datacenter-web.eastmoney.com/api/data/v1/get
   `yoy = (index[t] / index[t-12] - 1) * 100`。
 - BLS Public Data API：`POST https://api.bls.gov/publicAPI/v2/timeseries/data/`，body 形如：
   `{"seriesid":["WPUFD4"],"startyear":"2009","endyear":"2026"}`。
-- **本机实测 BLS API 返回 403**（HTML，不是 JSON）；**FRED CSV 本机超时**。所以这条路线目前只能标“待 Actions 复测”，不能在文档里假装已通。
-- 历史起点：BLS final demand 序列 **2009-11** 起（BLS/公开资料；本机未逐月实测），比东财的 2008-01 少约 22 个月。
+- **FRED 已实测可用（OpenCode webfetch）**：
+  - `PPIFID` = final demand，**非季调**，基期 2009-11=100；2009-11 ~ 2026-11，**205 个月**；2026-11=159.184，2025-11=150.580，同比 **5.71%**。
+  - `PPIFIS` = 同口径**季调**指数；2026-11=159.731，2025-11=151.054，同比 **5.74%**。
+  - 两者只差 0.03 个百分点；要贴近 BLS headline，用 `PPIFID`（NSA），不要用季调版。
+- **BLS 直连仍 403**：`api.bls.gov`、`download.bls.gov` 在本机与 OpenCode webfetch 都返回 403；FRED 本机 Node 直连超时，但 webfetch 可达。GitHub Actions 出口仍未复测，不能把“本机 webfetch 可达”当成“Actions 一定可达”。
+- 历史起点：FRED `PPIFID`/`PPIFIS` 均 **2009-11** 起（205 个月），比东财的 2008-01 少约 22 个月。
 - 若必须覆盖 2008-01，只能用更老的全商品 PPI（如 FRED `PPIACO`，1913 起），但口径不是 final demand，不建议混用。
-- FRED `PPIFIS` 是 final demand 的季调指数，2009-11 起；从季调指数算同比会与 BLS 非季调 headline 有细微差异。要严格对齐 headline，用 `WPUFD4`。
+- FRED 更新时间：`PPIFID` 页面显示 2026-12-15 9:10 AM CST = 北京时间 23:10；23:30 的 P1 补采可以拿到，但仍要允许 FRED 延迟时次日兜底。
 
 **建议**：
 
-- 如果产品目标是“中美通胀对比”，默认选 **BLS `WPUFD4` 同比**，并在实现前用 GitHub Actions 复测 BLS 可达性；
+- 如果产品目标是“中美通胀对比”，默认选 **FRED `PPIFID` 同比**（BLS 直连 403，FRED 已实测可达），并在实现前用 GitHub Actions 复测出口；
 - 如果目标是“最低成本补齐”，选 **东财环比**，但卡片名/单位必须写清“环比”，且不要把它和中国 PPI 同比放在同一张“同比”图里。
 - **不要把东财环比按月复利滚动成同比**：源值只保留 0.1%，滚动 12 个月会累积明显误差。
 
@@ -249,11 +272,11 @@ https://datacenter-web.eastmoney.com/api/data/v1/get
 
 ### 3.5 美国 ISM 制造业 PMI（东财，低风险）
 
-- `EMG00002790` = `美国:供应管理协会(ISM):PMI:季调`；228 行（含 2026-12 待发布），2008-01 起；最新有值 2026-11 = **55.4**。
+- `EMG00002790` = `美国:供应管理协会(ISM):PMI:季调`；228 行，2008-01 ~ 2026-12；**2026-06=null**、2026-12 待发布；226 个有值；最新 2026-11 = **55.4**。
 - `PUBLISH_DATE=2026-12-01`；ISM 官方：每月第一个工作日 10:00 ET 发布，1 月例外（第二个工作日）。
 - 口径：ISM 制造业 PMI，季调，扩散指数；50 为荣枯线。
 - 发布时点 = 北京时间 23:00（冬令时）/ 22:00（夏令时），晚于 17:00。
-- 风险：这是 ISM 调查指数，不是官方 PMI；源端通常不修订，但仍按“同月覆盖”处理。
+- 风险：这是 ISM 调查指数，不是官方 PMI；源端通常不修订，但仍按“同月覆盖”处理。2026-06 空值原因未核实，**不要用相邻 `PRE_VALUE` 补**；若必须连续，向 ISM 官方核对。
 
 ---
 
@@ -261,7 +284,7 @@ https://datacenter-web.eastmoney.com/api/data/v1/get
 
 **非农**：
 
-- `EMG00152118` = `美国:新增非农就业人数:当月值:季调`；228 行（含 2026-12 待发布），2008-01 起；最新有值 2026-11 = **-6**。
+- `EMG00152118` = `美国:新增非农就业人数:当月值:季调`；228 行，2008-01 ~ 2026-12，连续；2026-12 待发布；227 个有值；最新 2026-11 = **-6**。
 - **单位陷阱**：东财 `VALUE` 原始值是**千人**；页面配置是 `zoom:-1` + `fix:"万"`，即显示时除以 10。`VALUE=144` 对应页面 **14.4 万**，不是 144 万。
   - 若入库单位定为“万人”：`value = VALUE / 10`；
   - 若入库单位定为“千人”：保留 `VALUE`，但卡片单位必须写“千人”。
@@ -270,12 +293,13 @@ https://datacenter-web.eastmoney.com/api/data/v1/get
 
 **失业率**：
 
-- `EMG00001039` = `美国:失业率:季调`；227 行，2008-01 起；最新有值 2026-11 = **4.0%**。
-- 与非农同一份 BLS 报告、同一发布时间；建议在同一个 fetcher 里用一次 `INDICATOR_ID in (...)` 请求取回，或至少共用缓存/重试。
+- `EMG00001039` = `美国:失业率:季调`；227 行，2008-01 ~ 2026-12；**缺 2025-10**；2026-12 待发布；226 个有值；最新 2026-11 = **4.0%**。
+- 与非农同一份 BLS 报告、同一发布时间；但 2025-10 家庭调查未采集，所以当月只有非农、没有失业率。建议在同一个 fetcher 里用一次 `INDICATOR_ID in (...)` 请求取回，或至少共用缓存/重试。
 
 **口径与修订**：
 
 - 非农 = 机构调查（Establishment Survey）的 total nonfarm payrolls 月增，季调；失业率 = 家庭调查（Household Survey）的 U-3，季调。两者口径不同，不能互相推导。
+- 2025-10 失业率缺失是 BLS 家庭调查（CPS）未采集，不是东财问题；不要用非农或相邻月推算。
 - 非农每月有修订，2 月还有年度基准修订；东财返回的是**当前修订后的值**，不是初值。现有 schema 没有 vintage 字段；如果产品要“初值 vs 修订”，需要另存，属于 schema 变更，不在本次范围。
 - `upsertSeries` 同月覆盖，适合“展示最新修订值”；历史图会随修订变化，这是预期行为。
 
@@ -283,7 +307,7 @@ https://datacenter-web.eastmoney.com/api/data/v1/get
 
 ---
 
-### 3.7 ADP 小非农（ADP 官网，低风险）
+### 3.7 ADP 小非农（ADP 官网，技术上可行；授权待确认）
 
 **入口**：
 
@@ -293,18 +317,26 @@ GET https://adpemploymentreport.com/ner_production.json
 
 实测返回 200，约 7.7 KB；关键字段：
 
-- `reportMonth` / `reportYear`：当前报告月份；
-- `reportDownloadLink`：当前历史 ZIP（如 `.../20261202/ADP_NER_history.zip`，251,190 B）；
-- `chartSections[0].chartSubsections[0].csvURL`：当前全国序列 CSV（如 `.../20261202/line_national.csv`，4,693 B）；
+- `reportMonth` / `reportYear`：当前报告月份（本次为 `November` / `2026`，是两个字段，不是一个字符串）；
+- `reportDownloadLink`：当前历史 ZIP（`.../20261202/ADP_NER_history.zip`，251,190 B）；
+- `chartSections[0].chartSubsections[0].jsonFile`：当前全国序列的图表 JSON（`.../line_national.json`，1,235 B）；
+- `chartSections[0].chartSubsections[0].downloadLink`：ZIP（同上）；
 - `futureReports`：未来发布日列表（不固定为第一个周三）。
 
-**推荐取数**：
+**推荐取数（2026-12-16 复核后的路径）**：
 
 1. 先取 `ner_production.json`；
-2. 从 `chartSections[0].chartSubsections[0].csvURL` 取 `line_national.csv`（**不必解压 ZIP**）；
-3. CSV 表头 `date,Private Employment`，203 行，2010-01 ~ 2026-11；
-4. 过滤 `timestep=M`、`agg_RIS=National`、`category=U.S.`（ZIP 全量 CSV 才有这些列；`line_national.csv` 已经是全国月度序列，直接读两列即可）；
-5. 用 `NER_SA` 的月环比差分算新增就业：`jobs_t = NER_SA_t - NER_SA_{t-1}`；2026-11 = **76,000**，与 ADP 新闻稿“+76,000”一致。
+2. 取 `chartSections[0].chartSubsections[0].jsonFile`（`line_national.json`）；
+3. 从该 JSON 的 `data.csvURL` 取 `line_national.csv`（**不必解压 ZIP**）；
+4. CSV 表头 `date,Private Employment`，203 行，2010-01 ~ 2026-11；
+5. 用 `Private Employment` 的月环比差分算新增就业：`jobs_t = level_t - level_{t-1}`；2026-11 = **76,000**，与 ADP 新闻稿“+76,000”一致；
+6. 已用 ZIP 全量 CSV 核对：`line_national.csv` 的 `Private Employment` 等于 `timestep=M, agg_RIS=National, category=U.S.` 的 `NER_SA`（2026-11 = 133,028,000）。
+
+**注意字段结构会变**：本次 `ner_production.json` 的 `chartSubsections[]` 已经没有 `csvURL`，只有 `jsonFile`/`downloadLink`；旧写法 `chartSubsections[0].csvURL` 会拿到 `undefined`。建议按顺序 fallback：
+
+1. `jsonFile` → `data.csvURL`；
+2. 若 `jsonFile` 缺失，从 `reportDownloadLink` 的目录拼 `line_national.csv`（当前为 `.../20261202/line_national.csv`）；
+3. 最后才用 ZIP（需要解压；不建议作为主路径）。
 
 **ZIP 备选**：
 
@@ -315,18 +347,25 @@ GET https://adpemploymentreport.com/ner_production.json
 
 - ADP National Employment Report：私营部门就业月增，季调；不是 BLS 非农，覆盖范围不含政府。
 - 历史 CSV 会修订；`upsertSeries` 同月覆盖，展示最新修订值。
-- 2025-10 起 ADP 还有周度 NER Pulse；本需求只取月度（`timestep=M`），不要误用周度数据。
+- 2025-10 起 ADP 还有周度 NER Pulse；本需求只取月度，不要误用周度数据。
 
 **发布时点**：
 
 - 08:15 ET = 北京时间 21:15（冬令时）/ 20:15（夏令时）；晚于 17:00。
-- 日期不固定：2026-11 数据 2026-12-02；`futureReports` 里 2027 年有 01-06、02-03、03-03、03-31、05-05……所以**不要硬编码“第一个周三”**，轮询 JSON 或读 `futureReports` 更稳。
-- 2026-12-16 查到的 `reportMonth=November 2026`，最新值 +76k；下一次报告日 2027-01-06。
+- 日期不固定：2026-11 数据 2026-12-02；`futureReports` 给出 2027-01-06、02-03、03-03、03-31、05-05……所以**不要硬编码“第一个周三”**，轮询 JSON 或读 `futureReports` 更稳。
+- 注意 `futureReports` 数组后半段混有**周度 NER Pulse** 日期（中间用 `Upcoming reports (weekly NER pulse):` 分隔），不能把整个数组都当作月度发布日历。
+- 2026-12-16 查到的 `reportMonth=November`、`reportYear=2026`，最新值 +76k；下一次报告日 2027-01-06。
+
+**授权（重要）**：
+
+- ZIP 内 `license.txt` 原文：数据是 ADP, Inc. 的财产/版权，仅供一般信息参考；**“No commercial reproduction, use or re-use of any kind may be made of the Information without the prior written consent of ADP”**（未经 ADP 事先书面同意，不得对信息做任何商业复制、使用或再利用）。
+- 这不是“署名即可”的许可；如果站点对外公开、尤其有商业化计划，应先让法务确认或取得 ADP 书面同意。技术上能取数，不等于可以公开再分发。
+- 若无法取得授权，ADP 这项应降级为“不接”或“仅内部研究、不对外展示”。
 
 **风险**：
 
 - 发布日/方法可能调整；轮询比日历可靠。
-- 需确认 ADP 使用条款/署名要求；技术接入不受影响，但对外展示建议标注“ADP National Employment Report”。
+- JSON 字段结构可能变（本次已从 `csvURL` 变成 `jsonFile` → `data.csvURL`）；需要 fallback 和单测。
 
 ---
 
@@ -414,7 +453,7 @@ GET https://adpemploymentreport.com/ner_production.json
 | `cn_ppi` | 251 | ~13.0 KB |
 | `cn_unemployment` | 106 | ~5.5 KB |
 | `us_cpi` | 227 | ~11.7 KB |
-| `us_ppi` | 227（BLS 约 205） | ~11.7 KB（BLS ~10.6 KB） |
+| `us_ppi` | 227（FRED 约 205） | ~11.7 KB（FRED ~10.6 KB） |
 | `us_ism` | 227 | ~11.7 KB |
 | `us_nfp` | 227 | ~11.7 KB |
 | `us_unemployment` | 227 | ~11.7 KB |
@@ -443,7 +482,7 @@ GET https://adpemploymentreport.com/ner_production.json
 | P1 当晚补采 | — | 只取美国 5 指标 + ADP，约 4~5 个/轮 | 2 轮/晚约 10 个 |
 
 - 东财美国 5 指标可用一个 `filter=(INDICATOR_ID in ("...","..."))` 请求取回，实测 `count=1137`；不要按 5 个指标各打一次。
-- NBS 不要拉 9 个指标 × 1990~2036（实测 2,556,596 B）；只取全国 1 个 ID + 最近 12 个月（约 6.6 KB）。
+- NBS 不要拉 9 个指标 × 1990~2036（实测 2,556,596 B）；只取全国 1 个 ID + 最近 24 个月（约 14.3 KB），只拉 12 个月约 7.2 KB。
 - ADP 用 `line_national.csv` 约 4.7 KB，不用 251 KB ZIP。
 - 这些请求量相对现有 15 分钟新闻/行情链路可以忽略；主要成本是代码和时序，不是带宽。
 
@@ -503,16 +542,16 @@ GET https://adpemploymentreport.com/ner_production.json
 
 | # | 风险/未决项 | 证据 | 影响 | 缓解 | 状态 |
 |---|---|---|---|---|---|
-| 1 | 美国 PPI 同比口径 | 东财 24 个美国指标里没有 headline PPI 同比；只有环比和核心同比 | 若产品要同比，需加 BLS/FRED | 方案 A 环比（零新源）或方案 B BLS `WPUFD4` | **待产品决策** |
-| 2 | BLS/FRED 可达性 | 本机 BLS API 403；FRED CSV 超时 | 方案 B 可能无法在云端落地 | 用 Actions `macro_dry_run` 复测；必要时换源/代理 | **待复测** |
-| 3 | NBS 接口滞后 | 2026-11 数据 12-15 发布，12-16 16:00 接口仍为空 | 发布当天 17:13 可能拿不到 | 后续 30 分钟轮次/次日补；不要写 0 | **已确认存在** |
+| 1 | 美国 PPI 同比口径 | 东财 24 个美国指标里没有 headline PPI 同比；只有环比和核心同比 | 若产品要同比，需加 FRED/BLS | 方案 A 环比（零新源）或方案 B FRED `PPIFID` 同比（BLS 403，仅备选） | **待产品决策** |
+| 2 | BLS/FRED 可达性 | BLS `api.bls.gov`/`download.bls.gov` 本机与 webfetch 均 403；FRED `PPIFID`/`PPIFIS` 已通过 webfetch 实测可达（205 个月） | 若用 BLS 直连，云端可能不可达；FRED 可用，但 Actions 出口未复测 | 优先 FRED `PPIFID`；用 Actions `macro_dry_run` 复测出口；BLS 仅作备选 | **FRED 已通；BLS/Actions 待复测** |
+| 3 | NBS 接口滞后 | 2026-11 数据 12-15 发布，12-16 16:30 接口仍为空 | 发布当天 17:13 可能拿不到 | 后续 30 分钟轮次/次日补；不要写 0 | **已确认存在** |
 | 4 | NBS 接口稳定性 | 旧 `easyquery` 403；新 `esData` 200 | 接口改版/ID 变化会断 | fail-soft、日志、连续失败告警；保留人工兜底 | **需监控** |
 | 5 | 美国发布晚于 17:00 | 所有美国指标 20:15~23:00 北京 | 当天记录拿不到；默认滞后 1 天 | P1 23:30 补采 + 次日兜底 | **待实施** |
 | 6 | 非农单位 | 东财 `VALUE` 千人，页面 `zoom:-1` 折万 | 不做换算会放大 10 倍 | fetcher 显式 `/10`；单测 144→14.4 | **必须处理** |
 | 7 | 源端空值 | 东财美国 CPI 2026-10 `VALUE=null`；NBS 未来月 `value=""` | `Number('')`/`Number(null)` 会写 0，折线扎 0 | 跳过空值；`VALID_RANGE` 兜底；不写 0 | **必须处理** |
 | 8 | 修订/vintage | 非农/ADP 月度修订；CPI/PPI 季节因子修订 | 历史图会变；无初值 | 接受“最新修订值”；若要初值需另存 vintage（schema 变更） | **已知限制** |
 | 9 | 云端出口差异 | 本机东财/NBS/ADP 可达；Actions 未复测 | 可能像两融接口一样云端不可达 | `snapshot.yml` 的 `macro_now` + `macro_dry_run` 先验证 | **待复测** |
-| 10 | ADP 条款/署名 | 官网提供下载；未审阅条款 | 对外展示可能需署名 | 标注“ADP National Employment Report”；必要时读 license | **待确认** |
+| 10 | ADP 授权 | ZIP 内 `license.txt` 原文禁止未经 ADP 书面同意的商业复制、使用或再利用 | **不只是署名问题**；公开站点展示可能直接不合规 | 先法务确认/取得书面同意；否则不接或仅内部使用、不对外展示 | **待法务确认** |
 | 11 | `daily.json` 体积 | 8 个月度项 × 400 天 ≈ +656 KB 文本 | 仓库/传输略增 | 可只在新增记录起写入；或接受（gzip ~+20 KB） | **可接受** |
 
 ---
@@ -520,11 +559,12 @@ GET https://adpemploymentreport.com/ner_production.json
 ## 8. 验收清单
 
 - [ ] `data/macro/index.json` 有 20 个指标项；8 个新 key 都有 `latest`（或明确“暂无数据”）。
-- [ ] 序列长度/首尾符合总表：`cn_ppi` 251、`cn_unemployment` ≥106、`us_cpi` 227、`us_ppi` 227（或 BLS ~205）、`us_ism` 227、`us_nfp` 227、`us_unemployment` 227、`us_adp` 203。
+- [ ] 序列长度/首尾符合总表：`cn_ppi` 251、`cn_unemployment` 108 行（106 有值）、`us_cpi` 227 行（225 有值）、`us_ppi` 227 行（226 有值；若用 FRED 则 205）、`us_ism` 228 行（226 有值）、`us_nfp` 228 行（227 有值）、`us_unemployment` 227 行（226 有值）、`us_adp` 203。
 - [ ] 最新值抽查：
   - 中国 PPI 2026-11 = 5.3%；
-  - 中国城镇调查失业率 2026-10 = 5.1%（2026-11 接口未落值前不强行补）；
-  - 美国 CPI 2026-11 = 3.7%；
+  - 中国城镇调查失业率 2026-10 = 5.1%（2026-11 已发布 5.1% 但接口未落值，落值前不强行补）；
+  - 美国 CPI 2026-11 = 3.7%（2026-10 无值，不得补 0）；
+  - 美国 PPI 环比 2026-11 = -0.1%；若走 FRED 同比，2026-11 ≈ 5.71%；
   - 美国 ISM 2026-11 = 55.4；
   - 美国非农 2026-11 = -6 千人（若存万人则 -0.6 万，不能是 -6 万）；
   - 美国失业率 2026-11 = 4.0%；
@@ -540,25 +580,27 @@ GET https://adpemploymentreport.com/ner_production.json
 
 ## 9. 一句话总结
 
-**8 个指标都能接，schema 不用动；真正要花时间的是 8 个 fetcher/backfill 和美国数据“17:00 之后才发布”的时序。先按 P0 把数据接进来，再用 P1（23:30 后补采一次）把美国指标的可见延迟从“第二天”压到“当晚”。美国 PPI 同比是唯一需要产品先定口径的项：东财只有环比，要同比就得接 BLS/FRED。**
+**8 个指标技术上都能接，schema 不用动；真正要花时间的是 8 个 fetcher/backfill 和美国数据“17:00 之后才发布”的时序。先按 P0 把数据接进来，再用 P1（23:30 后补采一次）把美国指标的可见延迟从“第二天”压到“当晚”。落地前还有两件事要拍板：美国 PPI 同比口径（东财只有环比，要同比就得接 FRED/BLS），以及 ADP 的授权（license 明确限制商业使用）。**
 
 ---
 
-## 附录 A：本轮实测记录（2026-12-16 16:00 左右）
+## 附录 A：本轮实测记录（2026-12-16 16:00 初测，16:30 复核）
 
 | 探测 | 结果 |
 |---|---|
 | 东财 `RPT_ECONOMY_PPI` | 200；`count=251`；2006-01 ~ 2026-11；2026-11 `BASE_SAME=5.3` |
-| 东财 `RPT_ECONOMICVALUE_USANEW`（5 个美国 ID） | 200；`count=1137`；每个指标约 227 行；最新有值均为 2026-11 |
+| 东财 `RPT_ECONOMICVALUE_USANEW`（5 个美国 ID） | 200；`count=1137`；单指标 227~228 行；最新有值均为 2026-11；CPI/失业率缺 2025-10，PPI 缺 2008-09，ISM 2026-06 为空 |
 | 东财美国指标枚举 | `USANEW` / `USA` 各 24 个唯一指标；无 headline PPI 同比 |
 | NBS 旧 `easyquery.htm` | 403 WAF（`reason:UrlACL`），不可用 |
-| NBS 新 `esData`（全国失业率，2018~2026） | 200；58,935 B；106 个有值月（2018-01 ~ 2026-10）；2026-11 为空 |
-| NBS 新 `esData`（最近 12 个月） | 200；6,591 B；适合日常增量 |
-| ADP `ner_production.json` | 200；7.7 KB；`reportMonth=November 2026`；`reportDownloadLink` 指向 `20261202` |
-| ADP `line_national.csv` | 200；4,693 B；203 行；2010-01 ~ 2026-11；2026-11 `NER_SA` 差分 = 76,000 |
-| ADP ZIP | 251,190 B；内含 1,788,003 B CSV + 486 B license |
-| BLS API `WPUFD4` | **403**（HTML，非 JSON），本机不可用 |
-| FRED CSV `PPIFIS` | **超时**，本机不可用 |
+| NBS 新 `esData`（全国失业率，2018~2026） | 200；64,123 B；108 行；106 个有值月（2018-01 ~ 2026-10）；2026-11/12 为空 |
+| NBS 新 `esData`（最近 24 个月） | 200；14,290 B；22 个有值月；日常推荐 |
+| NBS 新 `esData`（最近 12 个月） | 200；7,171 B；10 个有值月 |
+| ADP `ner_production.json` | 200；7.7 KB；`reportMonth=November`、`reportYear=2026`；`chartSubsections[0]` 只有 `jsonFile`，无 `csvURL` |
+| ADP `line_national.json` | 200；1,235 B；`data.csvURL` 指向 `line_national.csv` |
+| ADP `line_national.csv` | 200；4,693 B；203 行；2010-01 ~ 2026-11；2026-11 `Private Employment` 差分 = 76,000 |
+| ADP ZIP | 251,190 B；内含 1,788,003 B CSV + 486 B `license.txt`（含禁止商业使用条款） |
+| BLS API `WPUFD4` | **403**（HTML，非 JSON），本机与 webfetch 均不可用 |
+| FRED `PPIFID` / `PPIFIS` | 200；各 205 个月（2009-11 ~ 2026-11）；`PPIFID` 2026-11 同比 ≈ 5.71% |
 | 现有 `cpi.json` / `pmi.json` | 227 行 / 11,732 B、11,738 B；2008-01 ~ 2026-11 |
 | 现有 `daily.json` | 42 条 / 225 items / 46,138 B；平均 205 B/item |
 
@@ -602,15 +644,18 @@ https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_ECONOMICVALU
 
 ```text
 GET https://adpemploymentreport.com/ner_production.json
-→ chartSections[0].chartSubsections[0].csvURL
-→ 当前约 https://adpemploymentreport.com/artifacts/us_ner/20261202/line_national.csv
+→ chartSections[0].chartSubsections[0].jsonFile   // 当前为 line_national.json
+→ data.csvURL                                      // 当前为 line_national.csv
 ```
 
+- 注意：`chartSubsections[0]` 当前**没有** `csvURL` 字段；直接读会得到 `undefined`。
 - CSV 两列：`date,Private Employment`；`Private Employment` 是 `NER_SA` 水平值（人）。
 - 新增就业 = 本月 `NER_SA` - 上月 `NER_SA`；当前最新 +76,000。
-- ZIP 备选：`reportDownloadLink`；当前 251,190 B，内含全量分组 CSV。
+- ZIP 备选：`reportDownloadLink`；当前 251,190 B，内含全量分组 CSV 与 `license.txt`。
 
-### B.5 BLS（仅方案 B，待复测）
+### B.5 BLS / FRED（仅方案 B）
+
+BLS 直连（本机与 webfetch 均 403，仅作备选）：
 
 ```text
 POST https://api.bls.gov/publicAPI/v2/timeseries/data/
@@ -620,4 +665,15 @@ Content-Type: application/json
 ```
 
 - `WPUFD4`：PPI final demand，非季调，指数；同比自行计算。
-- 本机 403；需在 GitHub Actions 复测，或改用其他可达源。
+- 本机与 webfetch 均返回 403；需在 GitHub Actions 复测，或改用其他可达源。
+
+FRED（已通过 webfetch 实测）：
+
+```text
+GET https://fred.stlouisfed.org/graph/fredgraph.csv?id=PPIFID
+GET https://fred.stlouisfed.org/graph/fredgraph.csv?id=PPIFIS
+```
+
+- `PPIFID`：final demand，非季调，指数，2009-11 起；`PPIFIS`：同口径季调。
+- 同比：`(index[t] / index[t-12] - 1) * 100`；`PPIFID` 2026-11 ≈ 5.71%。
+- 本机 Node/curl 直连 FRED 曾超时，webfetch 可达；GitHub Actions 出口仍需 `macro_dry_run` 复测。
