@@ -1,18 +1,27 @@
 {
   "schema": "macro-news/graph-index@1",
-  "generatedAt": "2026-12-16T04:17:50+08:00",
+  "generatedAt": "2026-12-16T20:20:16+08:00",
   "dayDefinition": "新闻日 = 北京 08:00 → 次日 08:00（src/news-day.mjs）",
   "calcVersion": "g1.0.0",
   "calcVersions": {
-    "g1.0.0": 71
+    "g1.0.0": 72
   },
   "granularities": {
     "day": {
       "enabled": true,
       "dir": "day",
       "retention": 180,
-      "latest": "2026-12-14",
+      "latest": "2026-12-15",
       "items": [
+        {
+          "day": "2026-12-15",
+          "status": "ok",
+          "file": "2026-12-15.json",
+          "bytes": 25881,
+          "archivedAt": "2026-12-16T20:20:16+08:00",
+          "calcVersion": "g1.0.0",
+          "backfill": true
+        },
         {
           "day": "2026-12-14",
           "status": "ok",
