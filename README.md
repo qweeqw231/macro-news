@@ -224,7 +224,10 @@ Cloudflare Worker ──> │ 17:00 后：collect-macro-if-due.mjs（幂等补�
   - `scripts/update-kline-last.mjs`：只 upsert **当前处于交易时段**品种的最后一根日 K。
     **盘中更新每天 4 轮**（北京 02/08/14/20，`inOpenRefreshWindow()`）；同一窗口的第二次
     触发由 5 小时节流挡住。**收盘定稿不受窗口限制**，仍在收盘后第一轮执行（最坏滞后约 1 小时），
-    所以收盘价不会晚 6 小时。末根最多滞后约 6 小时，页面上以「盘中值·未定稿」如实标注。
+    所以收盘价不会晚 6 小时。**在途 bar 不看窗口**（`isLiveLastBar()`，60 分钟最小间隔）：
+    上海金夜盘未来蜡烛，以及 2026-12-16 起的 CMDTY（伦敦金/银、布伦特）与 CRYPTO（BTC）——
+    24h 连续品种的日 K 末根随小时轮跟新（与分钟 K 同轮），不再在 14:00→20:00 之间冻住；
+    FX（14 个文件约 13.7 MB/轮）仍按 4 窗口 + 5 小时。仍在途的末根页面上以「盘中值·未定稿」如实标注。
   - **短覆盖守卫（2.4.10）**：所有写 `data/kline/` 的脚本统一走 `src/kline-guard.mjs`。
     新结果首根更晚且更短 → 拒绝并记录（`rejected: shorter`）；等长但末根更新 / 更长 → 接受；
     更长但中间有缺口 → 按时间键 union 合并。绝不静默用短序列覆盖长历史。
@@ -574,7 +577,8 @@ K 线抽屉头部 `#kmMeta` 显示 `来源 · 日期 时间 · 陈旧度 · 三�
 - 图表层：`isTrading` 含 SGE 时段（日盘 + 夜盘，周六凌晨仍算周五夜盘），
   打开 K 线时每 20 秒重绘最后一根；
 - 采集层：`update-kline-last.mjs` 盘中每天 4 轮（北京 02/08/14/20）upsert 当前交易时段
-  品种的最后一根日 K；收盘定稿仍在收盘后第一轮执行。
+  品种的最后一根日 K；在途 bar（上海金夜盘 / CMDTY / CRYPTO）改按 60 分钟间隔跟新；
+  收盘定稿仍在收盘后第一轮执行。
 
 ### 3.6 幂等与推送
 
@@ -738,7 +742,8 @@ GitHub 自带 `schedule` 实测只兑现约 3%，所以触发搬到仓库外：
 
 日K / 周K / 月K 的每日刷新由 `kline-minute.yml` 在 UTC 04 点执行（CF 04:47 / GH 04:02），
 `kline-full.yml` 只写 `<key>_full.json`。日 K **末根**的盘中更新另按北京 02/08/14/20 四轮执行
-（`update-kline-last.mjs` 内部窗口判断），收盘定稿仍逐轮执行。
+（`update-kline-last.mjs` 内部窗口判断；在途的 SGE 夜盘 / CMDTY / CRYPTO 条按 60 分钟间隔），
+收盘定稿仍逐轮执行。
 
 ```bash
 # 1) GitHub → Developer settings → Fine-grained tokens

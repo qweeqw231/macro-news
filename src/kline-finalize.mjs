@@ -100,21 +100,37 @@ export const OPEN_REFRESH_MIN_GAP_MS = 5 * 3600 * 1000;
  * 窗口，20:19 写完那根未来蜡烛后到次日 02:00 之间没有放行点 ⇒ 整段夜盘冻在 785，
  * 而同期实时价已经走到 799（2026-12-04 22:38 实测）。所以未来蜡烛不再看窗口，
  * 只保留 60 分钟最小间隔（一轮 kline-minute 的耗时上限，避免同一轮被连写两次）。
- * ⚠ 只对 isLiveLastBar() 命中的品种生效（有交易时段 + 末根晚于今天），FX/CMDTY/CRYPTO 不受影响。
+ * ⚠ 只对 isLiveLastBar() 命中的品种生效：
+ *   · 有交易时段 + 末根晚于今天（上海金夜盘未来蜡烛）；
+ *   · 2026-12-16 起：CMDTY（伦敦金/银、布伦特）与 CRYPTO（BTC）的 24h 在途日 K；
+ *   · FX 仍排除（14 个文件约 13.7 MB/轮，放开会把写盘量放大 6 倍）。
  */
 export const OPEN_REFRESH_LIVE_MIN_GAP_MS = 60 * 60 * 1000;
 
 /**
- * 末根是否「在途」：**有交易时段**的市场，且文件里的末根被排到了北京日历今天之后。
- *
- * 目前只有上海金这类「夜盘归属下一交易日」的品种会命中：20:00-02:30 的夜盘写在 12-07
- * 那根未来蜡烛上，20 点窗口写完到次日 02:00 之间没有任何窗口，等于整段夜盘冻在旧值。
- *
- * ⚠ 明确排除无交易时段的市场（FX / CMDTY / CRYPTO）：它们的末根常年都是「当天未走完」，
- *   一旦放开就会退化成每小时重写（这 14 个文件合计 13.6 MB/轮），所以仍按 4 窗口 + 5 小时。
- *   日盘正在走的那根（末根 == 今天）也不在这里：那个时段本来就有 14 点窗口 + 收盘定稿。
+ * 末根是否「在途」：
+ *   · 有交易时段的市场（MARKET_SESSIONS）：文件里的末根被排到了北京日历今天之后。
+ *     目前只有上海金这类「夜盘归属下一交易日」的品种会命中：20:00-02:30 的夜盘写在 12-07
+ *     那根未来蜡烛上，20 点窗口写完到次日 02:00 之间没有任何窗口，等于整段夜盘冻在旧值。
+ *     日盘正在走的那根（末根 == 今天）不在这里：那个时段本来就有 14 点窗口 + 收盘定稿。
+ *   · 无交易时段的市场（2026-12-16）：
+ *     - **CMDTY / CRYPTO 恢复在途放行**：24h 连续交易的日 K 末根整天都是「当天还没走完」那根。
+ *       只按 02/08/14/20 四窗口更新时，14 点到 20 点之间会冻住（12-16 19:00 实测伦敦金日 K
+ *       停在 14:18 的 3683.60，实时价 3651.26；布伦特同步冻在 14:18）。
+ *       判定：文件末根（lastBar）或源侧最新 bar（srcLast）晚于最近一次日线收盘
+ *       （CMDTY：D+1 05:00 定稿；CRYPTO：D+1 08:00 定稿）。
+ *       CMDTY 3 个文件约 1.6 MB/轮 + CRYPTO 1 个约 0.5 MB/轮，每小时跟新的体积可承受。
+ *     - **FX 仍排除**：14 个文件约 13.7 MB/轮，放开会退化成每小时重写，维持 4 窗口 + 5 小时。
+ *     - srcLast 必须参与：切日后的新 bar 往往先出现在源侧，此时文件末根还等于 closed，
+ *       只看 lastBar 会漏判，新 bar 要等到下一个 4 小时窗口才被创建。
  */
-export function isLiveLastBar(market, lastBar, nowMs = Date.now()) {
+export function isLiveLastBar(market, lastBar, nowMs = Date.now(), srcLast = '') {
+  if (NO_SESSION_CLOSE[market]) {
+    if (market !== 'CMDTY' && market !== 'CRYPTO') return false;
+    const closed = lastClosedNoSessionDate(market, nowMs);
+    if (!closed) return false;
+    return String(lastBar || '') > closed || String(srcLast || '') > closed;
+  }
   if (!QS.MARKET_SESSIONS[market]) return false;
   if (!lastBar) return false;
   return String(lastBar) > bjNow(nowMs).date;

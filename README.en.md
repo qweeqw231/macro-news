@@ -179,7 +179,11 @@ both return the name "上证50" (verified 2026-11-02; see CHANGELOG).
     - **Request budget**: Eastmoney measured at **34–35 requests/round** (including retries), right at the historical
       throttle threshold (~35/round). A throttle hit only cools down for 30 s, then continues with the remaining instruments
       instead of aborting the round (M4). Full coverage matrix and backoff rules: [`docs/minute-kline.md`](docs/minute-kline.md).
-  - `scripts/update-kline-last.mjs`: upserts only the last daily K of instruments **currently in session**
+  - `scripts/update-kline-last.mjs`: upserts only the last daily K of instruments **currently in session**;
+    regular intraday updates run **4 rounds/day** (02/08/14/20 Beijing, 5-hour throttle), close finalization runs
+    on the first round after the close. In-progress last bars bypass the windows with a 60-minute minimum gap:
+    SGE night-session future candles plus, since 2026-12-16, CMDTY (XAU/XAG/Brent) and CRYPTO (BTC) —
+    FX (14 files, ~13.7 MB per round) stays on the 4-window schedule.
   - **Short-sequence guard (2.4.10)**: every script writing `data/kline/` goes through `src/kline-guard.mjs`.
     New result starts later and is shorter → reject and record (`rejected: shorter`); same length but newer last bar / longer → accept;
     longer but with a hole in the middle → union-merge by time key. Never silently overwrite a long history with a short sequence.
@@ -502,7 +506,7 @@ and Eastmoney labels it `2026-11-02`. Viewed on Saturday it is a "future candle"
 What must hold is that it **updates with collection**:
 - Chart layer: `isTrading` includes SGE hours (day + night; early Saturday still counts as Friday night),
   and the last bar is redrawn every 20 seconds while the K-line is open;
-- Collection layer: `update-kline-last.mjs` upserts the last daily K of instruments currently in session every hour.
+- Collection layer: `update-kline-last.mjs` upserts the last daily K of instruments currently in session — 4 rounds/day for regular bars, 60-minute gap for in-progress bars (SGE night session, CMDTY, CRYPTO); close finalization runs on the first round after the close.
 
 ### 3.6 Idempotency and push
 
@@ -660,7 +664,9 @@ GitHub's built-in `schedule` only fires about 3% of the time in practice, so tri
 | `kline-full.yml` | `8 5 * * *` (05:08) | +51 minutes (a full run can take up to 30 minutes; avoid concurrent writes to `_full.json`) |
 
 Daily/weekly/monthly K are refreshed by `kline-minute.yml` at UTC 04:00 (CF 04:47 / GH 04:02);
-`kline-full.yml` writes only `<key>_full.json`.
+`kline-full.yml` writes only `<key>_full.json`. Daily K last-bar intraday updates run on the
+02/08/14/20 Beijing windows (in-progress SGE night-session, CMDTY and CRYPTO bars use a 60-minute gap);
+close finalization runs every round.
 
 ```bash
 # 1) GitHub → Developer settings → Fine-grained tokens

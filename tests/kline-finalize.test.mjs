@@ -60,11 +60,32 @@ test('2026-12-04：在途 bar 不看 4 窗口，只保留 60 分钟间隔（上�
   assert.equal(openRefreshAllowed(now, '', { live: true }), true);
   // 日盘正在走的那根（末根 == 今天）不算：那个时段本来就有 14 点窗口 + 收盘定稿
   assert.equal(isLiveLastBar('SGE', '2026-12-04', BJ('2026-12-04T14:00:00')), false);
-  // 无交易时段的市场一律排除（它们是 24h 连续，末根常年「在途」，放开会退化成每小时重写）
-  for (const m of ['FX', 'CMDTY', 'CRYPTO']) {
-    assert.equal(isLiveLastBar(m, '2026-12-04', now), false, `${m} 不参与在途放行，仍按 4 窗口 + 5 小时`);
-    assert.equal(openRefreshAllowed(now, '2026-12-04T20:19:36+08:00', { live: isLiveLastBar(m, '2026-12-04', now) }), false, `${m} 22 点仍然跳过`);
+  // 2026-12-16：CMDTY / CRYPTO 恢复在途放行（文件小）；FX 14 个文件约 13.7MB/轮，仍按 4 窗口 + 5 小时
+  for (const m of ['CMDTY', 'CRYPTO']) {
+    assert.equal(isLiveLastBar(m, '2026-12-04', now), true, `${m} 当天在途 bar → 走 60 分钟在途放行`);
+    assert.equal(openRefreshAllowed(now, '2026-12-04T20:19:36+08:00', { live: true }), true, `${m} 22:38 距上次 2h19 → 放行`);
+    assert.equal(openRefreshAllowed(BJ('2026-12-04T21:00:00'), '2026-12-04T20:19:36+08:00', { live: true }), false, `${m} 40 分钟仍节流`);
   }
+  assert.equal(isLiveLastBar('FX', '2026-12-04', now), false, 'FX 不参与在途放行，仍按 4 窗口 + 5 小时');
+  assert.equal(openRefreshAllowed(now, '2026-12-04T20:19:36+08:00', { live: isLiveLastBar('FX', '2026-12-04', now) }), false, 'FX 22 点仍然跳过');
+});
+
+test('2026-12-16：CMDTY / CRYPTO 在途判定的切日边界与源侧新 bar（srcLast）', () => {
+  // CMDTY 05:00 切日：12-17 04:30 时已收完的是 12-15（D+1 05:00 定稿），文件里 12-16 那根还在走
+  assert.equal(isLiveLastBar('CMDTY', '2026-12-16', BJ('2026-12-17T04:30:00')), true);
+  // 05:00 后：closed=12-16，文件末根 == closed → 不算在途（该走 finalize）
+  assert.equal(isLiveLastBar('CMDTY', '2026-12-16', BJ('2026-12-17T05:30:00')), false);
+  // 源侧已经吐出 12-17 新 bar（source-newer-bar）⇒ 又是在途，不必等到 08:00 窗口
+  assert.equal(isLiveLastBar('CMDTY', '2026-12-16', BJ('2026-12-17T06:30:00'), '2026-12-17'), true);
+  // 空文件 + 没有源侧信息 ⇒ 不算在途
+  assert.equal(isLiveLastBar('CMDTY', '', BJ('2026-12-17T06:30:00')), false);
+  // FX 即使源侧已有新 bar 也不走 60 分钟在途放行
+  assert.equal(isLiveLastBar('FX', '2026-12-16', BJ('2026-12-17T06:30:00'), '2026-12-17'), false);
+  // CRYPTO 08:00 切日（UTC 00:00）：07:59 前 closed=12-15 ⇒ 12-16 在途；08:01 后 closed=12-16，
+  //   文件末根 == closed 不算在途，但源侧出现 12-17 新 bar 时恢复在途
+  assert.equal(isLiveLastBar('CRYPTO', '2026-12-16', BJ('2026-12-17T07:59:00')), true);
+  assert.equal(isLiveLastBar('CRYPTO', '2026-12-16', BJ('2026-12-17T08:01:00')), false);
+  assert.equal(isLiveLastBar('CRYPTO', '2026-12-16', BJ('2026-12-17T08:01:00'), '2026-12-17'), true);
 });
 
 test('分钟K 1 轮/小时：距上轮不足 50 分钟时跳过', () => {

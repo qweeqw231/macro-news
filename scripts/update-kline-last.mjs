@@ -9,6 +9,8 @@
 //   不做全历史重写；收盘定稿仍在收盘后第一轮执行。
 //   ⚠ 2026-12-04：末根是在途 bar（夜盘未来蜡烛 / 正在走的当日 bar）时不再看这 4 个窗口，
 //   只保留 60 分钟最小间隔 —— 上海金夜盘 20:19 写完到次日 02:00 之间无放行点会冻 6 小时。
+//   ⚠ 2026-12-16：CMDTY（伦敦金/银、布伦特）与 CRYPTO（BTC）的 24h 在途日 K 同样按 60 分钟
+//   间隔跟新（与分钟 K 同轮）；FX 14 个文件太大，仍按 4 窗口 + 5 小时。
 //
 // 用法：node scripts/update-kline-last.mjs [--dry-run]
 // 只处理「当前处于交易时段」的品种（CN/HK/JP/KR/EU/UK/US/SGE），其余跳过。
@@ -90,10 +92,11 @@ async function main() {
     //   · 同一窗口内 :02 与 :17 两次触发，用 5 小时节流挡住第二次，避免当天写出 8 版。
     // 2026-12-04：末根在途（未来蜡烛 / 正在走的当日 bar）时不再看窗口，只保留 60 分钟间隔。
     //   上海金夜盘 20:19 写完那根未来蜡烛后，下一个窗口是次日 02:00 ⇒ 整段夜盘冻结。
+    // 2026-12-16：CMDTY / CRYPTO 的 24h 在途 bar 同样走这条；srcLast 用于切日后源侧先出新 bar 的情况。
     if (plan.action === 'open') {
       // 基线只认「上一次盘中轮」，不认收盘定稿：定稿发生在两窗之间（上海金 15:30 收盘 →
       // 16:18 写入），若拿它当基线，紧邻的 20 点窗口会被误判成「刚写过」。
-      const live = isLiveLastBar(market, state.lastBar, nowMs);
+      const live = isLiveLastBar(market, state.lastBar, nowMs, state.srcLast);
       if (!openRefreshAllowed(nowMs, openRefreshBaseline(state), { live })) {
         throttled++;
         console.log(
