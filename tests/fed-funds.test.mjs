@@ -368,9 +368,10 @@ test('图表脚本缺失时 renderFedList 必须给出可读错误，不能把�
 
 test('宏观页频次说明覆盖四类节奏，且不再沿用「每交易日 16:30」的旧句', () => {
   const html = read('index.html');
-  const m = html.match(/<p class="macro-sub">([^<]+)<\/p>/);
+  // 3.15.1：说明拆成两行 span（专题 + 频次），提取时去掉标签再断言关键词
+  const m = html.match(/<p class="macro-sub">([\s\S]*?)<\/p>/);
   assert.ok(m, '缺少宏观页频次说明');
-  const line = m[1];
+  const line = m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.ok(!line.includes('每交易日 16:30'), '旧句把联邦基金利率排除在外，必须按频次重写');
   for (const kw of ['两融余额', '社融', '联邦基金利率', 'EFFR', 'FOMC', '点阵图']) {
     assert.ok(line.includes(kw), `说明缺少「${kw}」`);

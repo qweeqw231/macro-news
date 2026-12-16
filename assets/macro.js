@@ -1,13 +1,13 @@
 // assets/macro.js
-// 宏观视图数据层（2.36.0）：读 data/macro/index.json（列表）与 data/macro/<key>.json（单指标历史）。
+// 宏观视图数据层（3.15.1）：读 data/macro/index.json（列表）与 data/macro/<key>.json（单指标历史）。
 //
 // 为什么列表和历史分开：与 K 线一致 —— 行情卡读 quotes.json，点开才读 kline/<key>.json。
-// 宏观 5 个序列合计约 780 KB，首屏没必要全下。
+// 宏观 20 个序列体量远大于列表，首屏只读 index.json，点开某张卡才读该指标历史。
 (function () {
   'use strict';
 
   const DIR = 'data/macro';
-  const CACHE_MS = 10 * 60 * 1000;   // 宏观每天 16:30 才更新，10 分钟内复用
+  const CACHE_MS = 10 * 60 * 1000;   // 宏观按采集节奏日更，10 分钟内复用列表缓存
   let indexDoc = null;
   let indexAt = 0;
   let indexPromise = null;
@@ -188,6 +188,17 @@
     }
     if (item.key === 'cpi') return 'CPI 同比：全国居民消费价格指数同比涨幅（%），所属期为统计月份。';
     if (item.key === 'pmi') return '制造业 PMI：国家统计局制造业采购经理指数，50 为荣枯线；所属期为统计月份。';
+    // 3.15.0：新增的 8 个中美月度指标
+    if (item.key === 'cn_ppi') return '中国 PPI 同比：工业生产者出厂价格指数同比涨幅（%），所属期为统计月份。';
+    if (item.key === 'cn_unemployment') return '城镇调查失业率：全国城镇调查失业率（%），所属期为统计月份。';
+    if (item.key === 'us_cpi') return '美国 CPI 同比：美国消费者价格指数同比涨幅（%），所属期为统计月份。';
+    if (item.key === 'us_ppi') return '美国 PPI 同比：最终需求生产者价格指数同比涨幅（%），源为 FRED PPIFID；所属期为统计月份。';
+    if (item.key === 'us_ism') return '美国 ISM 制造业 PMI：50 为荣枯线；所属期为统计月份。';
+    if (item.key === 'us_nfp') return '美国新增非农：非农就业人数月度增量（万人），由美国劳工部发布；所属期为统计月份。';
+    if (item.key === 'us_unemployment') return '美国失业率：美国劳工部 U-3 失业率（%），所属期为统计月份。';
+    if (item.key === 'us_adp') return '美国 ADP 就业：ADP 全国就业报告的月度新增（万人），与企业调查口径的非农不同；所属期为统计月份。';
+    // 兜底：以后新增的月度项至少不会在图下留空
+    if (item.freq === 'M') return `${item.name}：月度指标，所属期为统计月份。`;
     return '';
   }
 

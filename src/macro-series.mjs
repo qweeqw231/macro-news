@@ -12,6 +12,9 @@
 //   · 日频 t = YYYY-MM-DD；月频 t = YYYY-MM（所属期，不是采集日）。
 //   · topic 是给前端分组的：`cn`（中债/两融/社融/CPI/PMI/PPI/失业率）、
 //     `us`（美债各档/美国 CPI/PPI/ISM/非农/失业率/ADP）。
+//   · section 是宏观页的专题分组键（3.15.1）：prices/labour/business/credit/rates。
+//     前端先按 section 分段，rates 再按 topic 分成中国/美国两个国债专区；
+//     新增指标时只在这里补 section，不再让前端维护第二份 key 名单。
 //
 // 纯函数在前（单测直接 import），文件 IO 在 syncMacroSeries()。
 
@@ -20,27 +23,27 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 export const MACRO_SERIES = [
-  { key: 'cn1y', name: '1Y国债', unit: '%', freq: 'D', decimals: 4, source: '中债国债收益率曲线', topic: 'cn' },
-  { key: 'cn5y', name: '5Y国债', unit: '%', freq: 'D', decimals: 4, source: '中债国债收益率曲线', topic: 'cn' },
-  { key: 'cn10y', name: '10Y国债', unit: '%', freq: 'D', decimals: 4, source: '中债国债收益率曲线', topic: 'cn' },
-  { key: 'cn30y', name: '30Y国债', unit: '%', freq: 'D', decimals: 4, source: '中债国债收益率曲线', topic: 'cn' },
-  { key: 'us2y', name: '2Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）', topic: 'us' },
-  { key: 'us5y', name: '5Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）', topic: 'us' },
-  { key: 'us10y', name: '10Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）', topic: 'us' },
-  { key: 'us30y', name: '30Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）', topic: 'us' },
-  { key: 'margin', name: '两融余额', unit: '亿元', freq: 'D', decimals: 2, source: '东方财富（三市两融）', topic: 'cn' },
-  { key: 'social_financing', name: '社融增量', unit: '亿元', freq: 'M', decimals: 0, source: '人民银行 / 商务部数据中心', topic: 'cn' },
-  { key: 'cpi', name: 'CPI同比', unit: '%', freq: 'M', decimals: 2, source: '国家统计局（东方财富）', topic: 'cn' },
-  { key: 'pmi', name: '制造业PMI', unit: '', freq: 'M', decimals: 1, source: '国家统计局（东方财富）', topic: 'cn' },
+  { key: 'cn1y', name: '1Y国债', unit: '%', freq: 'D', decimals: 4, source: '中债国债收益率曲线', topic: 'cn', section: 'rates' },
+  { key: 'cn5y', name: '5Y国债', unit: '%', freq: 'D', decimals: 4, source: '中债国债收益率曲线', topic: 'cn', section: 'rates' },
+  { key: 'cn10y', name: '10Y国债', unit: '%', freq: 'D', decimals: 4, source: '中债国债收益率曲线', topic: 'cn', section: 'rates' },
+  { key: 'cn30y', name: '30Y国债', unit: '%', freq: 'D', decimals: 4, source: '中债国债收益率曲线', topic: 'cn', section: 'rates' },
+  { key: 'us2y', name: '2Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）', topic: 'us', section: 'rates' },
+  { key: 'us5y', name: '5Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）', topic: 'us', section: 'rates' },
+  { key: 'us10y', name: '10Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）', topic: 'us', section: 'rates' },
+  { key: 'us30y', name: '30Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）', topic: 'us', section: 'rates' },
+  { key: 'margin', name: '两融余额', unit: '亿元', freq: 'D', decimals: 2, source: '东方财富（三市两融）', topic: 'cn', section: 'credit' },
+  { key: 'social_financing', name: '社融增量', unit: '亿元', freq: 'M', decimals: 0, source: '人民银行 / 商务部数据中心', topic: 'cn', section: 'credit' },
+  { key: 'cpi', name: 'CPI同比', unit: '%', freq: 'M', decimals: 2, source: '国家统计局（东方财富）', topic: 'cn', section: 'prices' },
+  { key: 'pmi', name: '制造业PMI', unit: '', freq: 'M', decimals: 1, source: '国家统计局（东方财富）', topic: 'cn', section: 'business' },
   // 3.15.0：8 个中美关键月度指标（可行性见 docs/macro-key-indicators-feasibility.md）
-  { key: 'cn_ppi', name: '中国PPI同比', unit: '%', freq: 'M', decimals: 2, source: '国家统计局（东方财富）', topic: 'cn' },
-  { key: 'cn_unemployment', name: '城镇调查失业率', unit: '%', freq: 'M', decimals: 1, source: '国家统计局', topic: 'cn' },
-  { key: 'us_cpi', name: '美国CPI同比', unit: '%', freq: 'M', decimals: 1, source: '美国劳工部（东方财富）', topic: 'us' },
-  { key: 'us_ppi', name: '美国PPI同比', unit: '%', freq: 'M', decimals: 2, source: 'FRED（PPIFID）', topic: 'us' },
-  { key: 'us_ism', name: '美国ISM制造业PMI', unit: '', freq: 'M', decimals: 1, source: 'ISM（东方财富）', topic: 'us' },
-  { key: 'us_nfp', name: '美国新增非农', unit: '万', freq: 'M', decimals: 1, source: '美国劳工部（东方财富）', topic: 'us' },
-  { key: 'us_unemployment', name: '美国失业率', unit: '%', freq: 'M', decimals: 1, source: '美国劳工部（东方财富）', topic: 'us' },
-  { key: 'us_adp', name: '美国ADP就业', unit: '万', freq: 'M', decimals: 1, source: 'ADP National Employment Report', topic: 'us' },
+  { key: 'cn_ppi', name: '中国PPI同比', unit: '%', freq: 'M', decimals: 2, source: '国家统计局（东方财富）', topic: 'cn', section: 'prices' },
+  { key: 'cn_unemployment', name: '城镇调查失业率', unit: '%', freq: 'M', decimals: 1, source: '国家统计局', topic: 'cn', section: 'labour' },
+  { key: 'us_cpi', name: '美国CPI同比', unit: '%', freq: 'M', decimals: 1, source: '美国劳工部（东方财富）', topic: 'us', section: 'prices' },
+  { key: 'us_ppi', name: '美国PPI同比', unit: '%', freq: 'M', decimals: 2, source: 'FRED（PPIFID）', topic: 'us', section: 'prices' },
+  { key: 'us_ism', name: '美国ISM制造业PMI', unit: '', freq: 'M', decimals: 1, source: 'ISM（东方财富）', topic: 'us', section: 'business' },
+  { key: 'us_nfp', name: '美国新增非农', unit: '万', freq: 'M', decimals: 1, source: '美国劳工部（东方财富）', topic: 'us', section: 'labour' },
+  { key: 'us_unemployment', name: '美国失业率', unit: '%', freq: 'M', decimals: 1, source: '美国劳工部（东方财富）', topic: 'us', section: 'labour' },
+  { key: 'us_adp', name: '美国ADP就业', unit: '万', freq: 'M', decimals: 1, source: 'ADP National Employment Report', topic: 'us', section: 'labour' },
 ];
 
 export const MACRO_SERIES_KEYS = MACRO_SERIES.map((m) => m.key);
@@ -193,6 +196,9 @@ export function buildMacroIndex(docs, generatedAt) {
       decimals: meta.decimals,
       source: doc.source || meta.source,
       topic: meta.topic,
+      // 3.15.1：专题分组键（prices/labour/business/credit/rates），前端据此分段。
+      // 只写 index.json，不改 daily.json / 单序列文件的 item 契约。
+      section: meta.section,
       latest: last ? { t: last.t, v: last.v } : null,
       prev: prev ? { t: prev.t, v: prev.v } : null,
       first: bars.length ? bars[0].t : null,

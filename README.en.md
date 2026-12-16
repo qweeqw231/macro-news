@@ -25,7 +25,7 @@ The site has <!--doc:views-->7<!--/doc:views--> tabs (top on desktop/tablet, bot
 |---|---|
 | Headlines | Search + channel filters + latest news (default view) |
 | Markets | Quote cards for <!--doc:quoteInstruments-->78<!--/doc:quoteInstruments--> instruments, searchable by name / code / English abbreviation; click a card to open the K-line drawer |
-| Macro | <!--doc:macroCards-->21<!--/doc:macroCards--> macro cards: long-history curves for <!--doc:macroIndicators-->20<!--/doc:macroIndicators--> macro indicators (large files load only when opened), plus a **fed funds** card (three-segment history since 1954: annual discount rate → weekly effective rate → daily EFFR, with the target range, an FOMC event layer and SEP dot plots) |
+| Macro | <!--doc:macroCards-->21<!--/doc:macroCards--> macro cards: <!--doc:macroIndicators-->20<!--/doc:macroIndicators--> macro indicators grouped into **prices / employment / business / credit & liquidity / China & US government bonds**; long-history curves load only when a card is opened. A separate **fed funds** card (three-segment history since 1954: annual discount rate → weekly effective rate → daily EFFR, with the target range, an FOMC event layer and SEP dot plots) sits under the **policy rate** section |
 | Graph | Hot-topic transmission graph: heat and rank changes for 13 themes, 3 representative events per theme, daily moves for 16 instruments, verdicts for 10 transmission hypotheses (match / diverge / neutral) and 14 correlation pairs; archived per news day in `data/graph/day/` (write-once), only the last 180 news days are kept |
 | Archive | Lists item counts by day; click a day to see everything for that day |
 | Sources | Status / item count / elapsed time / errors for the <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
@@ -41,6 +41,7 @@ The collection summary (last collection time / new items / quote items / total i
 | >900px (desktop) | <!--doc:views-->7<!--/doc:views--> tabs at the top | Quote cards in 4–5 columns |
 
 - Verified on real pages at five widths — **320 / 390 / 430 / 768 / 1024** — with no horizontal overflow.
+- Macro view: ≤480px topic cards in one column and bonds 2 per row; 481–820px topics stacked with 2 cards per topic and bonds 2 per row; >820px two topic columns, 2 cards per topic, bonds 4 per row.
 - Notched screens / bottom gesture bars: `viewport-fit=cover` + `env(safe-area-inset-top/bottom)`.
 - The bottom navigation stays fixed on phones (no hamburger drawer); the K-line canvas height is `min(340px, 42vh)`, so small screens do not lose it to the buttons.
 - Phone K-line gestures: **one-finger drag to pan / two-finger pinch to zoom (anchor = midpoint of the two fingers) / double-tap to return to latest / single tap for details**; the canvas uses `touch-action:none`, so zooming does not scroll the page. Desktop still uses drag, ←→, wheel, and Ctrl+±.

@@ -88,6 +88,7 @@ test('buildMacroIndex：latest/prev/count/first/last 与序列一致，顺序固
   assert.equal(m.count, 2);
   assert.equal(m.first, '2026-11-18');
   assert.equal(m.last, '2026-11-19');
+  assert.equal(m.section, 'credit');
   // 没有序列的指标保留占位，前端显示「暂无数据」
   const pmi = idx.items.find((x) => x.key === 'pmi');
   assert.equal(pmi.latest, null);
@@ -174,6 +175,47 @@ test('每条序列都必须有 topic 与量级护栏（漏一项会被静默丢�
   }
 });
 
+test('3.15.1：每条序列必须有专题 section，四段主题 + 国债的计数固定', () => {
+  const counts = { prices: 0, labour: 0, business: 0, credit: 0, rates: 0 };
+  for (const m of MACRO_SERIES) {
+    assert.ok(Object.prototype.hasOwnProperty.call(counts, m.section), `${m.key} 缺 section`);
+    counts[m.section] += 1;
+  }
+  // 页面上是「物价 / 就业 / 景气 / 信用与流动性 / 中美国债」五段：
+  // 前四段来自 section，国债段再按 topic 拆成中国/美国两个专区。
+  assert.deepEqual(counts, { prices: 4, labour: 4, business: 2, credit: 2, rates: 8 });
+});
+
+test('3.15.1：index.json 透传 section，前端按 section 分段且保留国债专区', () => {
+  const app = read('assets/app.js');
+  assert.match(app, /const MACRO_SECTIONS = \[/);
+  assert.match(app, /id: 'prices', title: '物价'/);
+  assert.match(app, /id: 'labour', title: '就业'/);
+  assert.match(app, /id: 'business', title: '景气'/);
+  assert.match(app, /id: 'credit', title: '信用与流动性'/);
+  assert.match(app, /const wrap = el\('div', 'macro-sections'\)/);
+  assert.match(app, /macroSection\(s\.id, s\.title, list, \{ region: true \}\)/);
+  assert.match(app, /macroSection\(tp\.id, tp\.title, list, \{ tenors: true, multi: tp\.id \}\)/);
+  assert.match(app, /el\('span', 'mc-region ' \+ item\.topic/);
+
+  const css = read('assets/style.css');
+  assert.ok(css.includes('.macro-sections {'), '缺少主题段并排布局');
+  assert.ok(css.includes('.macro-topic[data-topic] .macro-grid { grid-template-columns: repeat(4'), '国债专区桌面应 4 档同屏');
+  assert.match(css, /@media \(max-width: 820px\)[\s\S]{0,300}\.macro-topic\[data-topic\] \.macro-grid \{ grid-template-columns: repeat\(2/);
+  assert.match(css, /@media \(max-width: 480px\)[\s\S]{0,300}\.macro-sections \.macro-grid \{ grid-template-columns: minmax\(0, 1fr\)/);
+
+  const html = read('index.html');
+  assert.match(html, /class="macro-topic macro-topic-fed"/);
+  assert.match(html, /20 项指标 · 物价 \/ 就业 \/ 景气 \/ 信用与流动性 \/ 中美国债/);
+
+  // 图下口径注记：新增 8 个指标逐个有文案，月度项还有兜底，不能留空白。
+  const mj = read('assets/macro.js');
+  for (const key of ['cn_ppi', 'cn_unemployment', 'us_cpi', 'us_ppi', 'us_ism', 'us_nfp', 'us_unemployment', 'us_adp']) {
+    assert.match(mj, new RegExp(`item\\.key === '${key}'`), `${key} 缺图下注记`);
+  }
+  assert.match(mj, /if \(item\.freq === 'M'\) return `\$\{item\.name\}：月度指标/);
+});
+
 test('数据文件：us10y 没有 0 值占位根（休市日断点会让折线扎到 0）', () => {
   const file = path.join(ROOT, 'data', 'macro', 'us10y.json');
   if (!fs.existsSync(file)) return; // 未回补时跳过
@@ -190,7 +232,9 @@ test('数据文件：index.json 的 20 项与序列文件一致、时间升序',
   if (!fs.existsSync(path.join(dir, 'index.json'))) return; // 未回补时跳过（CI 首跑）
   const idx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
   assert.equal(idx.items.length, MACRO_SERIES.length);
+  const metaByKey = new Map(MACRO_SERIES.map((m) => [m.key, m]));
   for (const it of idx.items) {
+    assert.equal(it.section, metaByKey.get(it.key).section, `${it.key} 的 section 与 MACRO_SERIES 不一致`);
     const file = path.join(dir, it.series || `${it.key}.json`);
     assert.ok(fs.existsSync(file), `缺少 ${file}`);
     const doc = JSON.parse(fs.readFileSync(file, 'utf8'));

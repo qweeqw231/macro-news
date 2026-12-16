@@ -3908,11 +3908,20 @@
   let macroItem = null;
   let macroTopicDocs = [];     // 多期限同屏：[{ item, bars }]，空 = 单序列模式
 
-  // 国债曲线专区的分组只看 key 形态（不用 topic：topic='cn' 也含两融/社融/CPI/PMI）
+  // 国债曲线专区只看 key 形态（topic 同时包含两融/社融/CPI/PMI，不能拿来分专区）
   const MACRO_CURVE_RE = /^(cn|us)\d+y$/;
   const MACRO_TOPICS = [
     { id: 'cn', title: '中国国债收益率' },
     { id: 'us', title: '美国国债收益率' },
+  ];
+  // 3.15.1：非国债指标的专题段，顺序即页面顺序。
+  // section 来自 index.json（源头是 src/macro-series.mjs 的 MACRO_SERIES），
+  // 这里只维护展示标题，不再维护第二份 key 名单；新增指标只需在 MACRO_SERIES 补 section。
+  const MACRO_SECTIONS = [
+    { id: 'prices', title: '物价' },
+    { id: 'labour', title: '就业' },
+    { id: 'business', title: '景气' },
+    { id: 'credit', title: '信用与流动性' },
   ];
   const MACRO_AGGS = { W: 'w', M: 'M', Y: 'y' };
   const MACRO_PERIODS = [
@@ -3941,8 +3950,9 @@
     return !!item && item.freq === 'D' && item.key !== 'social_financing';
   }
 
-  function macroCard(item) {
+  function macroCard(item, opts) {
     const MD = window.MacroData;
+    const showRegion = !!(opts && opts.region) && (item.topic === 'cn' || item.topic === 'us');
     const card = el('button', 'macro-card' + (item.latest ? '' : ' is-empty'));
     card.type = 'button';
     card.dataset.key = item.key;
@@ -3951,7 +3961,14 @@
       card.setAttribute('aria-disabled', 'true');
     }
     const hd = el('div', 'mc-hd');
-    hd.appendChild(el('span', 'mc-name', item.name));
+    const hdLeft = el('div', 'mc-hd-l');
+    // 3.15.1：主题段里中美混排，用「中/美」小标签补国家口径；
+    // 国债专区标题已经写了国家，不再重复（region=false）。
+    if (showRegion) {
+      hdLeft.appendChild(el('span', 'mc-region ' + item.topic, item.topic === 'cn' ? '中' : '美'));
+    }
+    hdLeft.appendChild(el('span', 'mc-name', item.name));
+    hd.appendChild(hdLeft);
     hd.appendChild(el('span', 'mc-freq ' + (item.freq === 'D' ? 'day' : 'month'),
       item.freq === 'D' ? '日' : '月'));
     card.appendChild(hd);
@@ -3966,6 +3983,38 @@
     card.appendChild(ft);
     card.appendChild(el('div', 'mc-src', item.source || ''));
     return card;
+  }
+
+  /**
+   * 3.15.1：一个专题段（主题段或国债专区）。
+   * opts.region=true 时卡片带「中/美」；opts.tenors=true 时计数写「档」并显示多期限入口。
+   * 国债专区保留原 id `macroTopic-cn|us`，深链 #view-macro/cn|us 仍可直接滚到这里。
+   */
+  function macroSection(id, title, list, opts) {
+    const o = opts || {};
+    const sec = el('section', 'macro-topic');
+    sec.setAttribute('aria-label', `${title}（${list.length} ${o.tenors ? '档' : '项'}）`);
+    if (o.tenors) {
+      sec.id = `macroTopic-${id}`;
+      sec.dataset.topic = id;
+    } else {
+      sec.id = `macroSection-${id}`;
+      sec.dataset.section = id;
+    }
+    const hd = el('div', 'mkt-hd');
+    hd.appendChild(el('span', 'mkt-name', title));
+    hd.appendChild(el('span', 'mkt-state', `${list.length} ${o.tenors ? '档' : '项'}`));
+    if (o.multi) {
+      const btn = el('button', 'macro-multi', '多期限同屏 ›');
+      btn.type = 'button';
+      btn.dataset.multi = o.multi;
+      hd.appendChild(btn);
+    }
+    sec.appendChild(hd);
+    const grid = el('div', 'macro-grid');
+    list.forEach((it) => grid.appendChild(macroCard(it, { region: !!o.region })));
+    sec.appendChild(grid);
+    return sec;
   }
 
   async function renderMacroList(force) {
@@ -3984,34 +4033,36 @@
         return;
       }
       // 3.14.0：按 key 形态从 index.json 分出两个国债专区（不维护第二份名单）
+      // 3.15.1：其余指标按 index.json 的 section 分成物价/就业/景气/信用四段；
+      //         section 缺失（旧 index 缓存）统一落到末尾「其他」，不丢卡。
       const curves = { cn: [], us: [] };
-      const rest = [];
+      const bySection = new Map(MACRO_SECTIONS.map((s) => [s.id, []]));
+      const other = [];
       items.forEach((it) => {
         const m = MACRO_CURVE_RE.exec(String(it.key || ''));
-        if (m && curves[m[1]]) curves[m[1]].push(it);
-        else rest.push(it);
+        if (m && curves[m[1]]) { curves[m[1]].push(it); return; }
+        const id = String(it.section || '');
+        if (bySection.has(id)) bySection.get(id).push(it);
+        else other.push(it);
       });
-      const grid = el('div', 'macro-grid');
-      rest.forEach((it) => grid.appendChild(macroCard(it)));
-      box.appendChild(grid);
+      // 3.15.1：主题段两两并排（桌面），国债专区在下方整行铺开。
+      const topics = [];
+      MACRO_SECTIONS.forEach((s) => {
+        const list = bySection.get(s.id);
+        if (list.length) topics.push(macroSection(s.id, s.title, list, { region: true }));
+      });
+      if (other.length) {
+        topics.push(macroSection('other', '其他', other, { region: true }));
+      }
+      if (topics.length) {
+        const wrap = el('div', 'macro-sections');
+        topics.forEach((sec) => wrap.appendChild(sec));
+        box.appendChild(wrap);
+      }
       MACRO_TOPICS.forEach((tp) => {
         const list = curves[tp.id];
         if (!list.length) return;
-        const sec = el('section', 'macro-topic');
-        sec.id = `macroTopic-${tp.id}`;
-        sec.dataset.topic = tp.id;
-        const hd = el('div', 'mkt-hd');
-        hd.appendChild(el('span', 'mkt-name', tp.title));
-        hd.appendChild(el('span', 'mkt-state', `${list.length} 档`));
-        const btn = el('button', 'macro-multi', '多期限同屏 ›');
-        btn.type = 'button';
-        btn.dataset.multi = tp.id;
-        hd.appendChild(btn);
-        sec.appendChild(hd);
-        const g = el('div', 'macro-grid');
-        list.forEach((it) => g.appendChild(macroCard(it)));
-        sec.appendChild(g);
-        box.appendChild(sec);
+        box.appendChild(macroSection(tp.id, tp.title, list, { tenors: true, multi: tp.id }));
       });
       const t = $('#macroTime');
       if (t) t.textContent = doc.generatedAt ? `数据更新于 ${fmtTime(doc.generatedAt)}` : '';
