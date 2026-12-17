@@ -3915,11 +3915,16 @@
     const n = evNum(v);
     return n === null ? '—' : `${n.toFixed(dec)}${unit || ''}`;
   };
-  const fmtEvSigned = (v, dec) => {
+  // 3.16.3：预期差是「差值」，单位与预期值不同：% → 百分点 pp，万人/亿元 → 原单位，
+  // 无单位（PMI 指数点）→ 不带后缀。百分点与正文行一致：至少两位小数。
+  const evDiffUnit = (unit) => (unit === '%' ? 'pp' : (unit || ''));
+  const fmtEvSigned = (v, dec, unit) => {
     const n = evNum(v);
     if (n === null) return '—';
     const x = Math.abs(n) < 1e-9 ? 0 : n;
-    return `${x > 0 ? '+' : ''}${x.toFixed(dec)}`;
+    const sign = x > 0 ? '+' : '';
+    if (unit === 'pp') return `${sign}${x.toFixed(Math.max(2, dec))}pp`;
+    return `${sign}${x.toFixed(dec)}${unit || ''}`;
   };
   const evDiffers = (a, b, dec) => {
     const na = evNum(a);
@@ -4024,18 +4029,27 @@
     card.appendChild(el('div', 'mc-value',
       item.latest ? MD.fmtValue(item.latest.v, item) : '暂无数据'));
     const chg = MD.fmtChange(item);
+    // 3.16.3：事件槽是否预留要在变动行之前决定 —— 变动行要不要按两列排，
+    // 取决于这张卡下面有没有预期带可对齐。
+    const reserveEventSlot = !!(opts && opts.reserveEventSlot);
     if (chg) {
-      const chgEl = el('div', 'mc-chg ' + chg.dir);
+      // 3.16.3：环比行与预期带同构（标签在左、数值右对齐到同一列）。
+      // 有预期带的卡：环比值与预期值右缘重合，小数点因此对齐；
+      // 没有预期带的卡（国债收益率 / 两融）：数值顶到卡片右缘，不悬在中线。
+      const chgEl = el('div', 'mc-chg ' + chg.dir + (reserveEventSlot ? '' : ' no-slot'));
+      const cell = el('span', 'mc-chg-cell');
       // 3.16.2（审查 L-02）：变动行加口径标签，日频用「较前日」、月频用「环比」
-      chgEl.appendChild(el('span', 'mc-chg-k', item.freq === 'D' ? '较前日' : '环比'));
-      chgEl.appendChild(el('span', 'mc-chg-v', chg.text));
+      cell.appendChild(el('span', 'mc-chg-k', item.freq === 'D' ? '较前日' : '环比'));
+      cell.appendChild(el('span', 'mc-chg-v', chg.text));
+      chgEl.appendChild(cell);
+      // 3.16.3：相对百分比不再挤正文行，改挂 title（悬停可见）
+      if (chg.rel) chgEl.title = `${item.freq === 'D' ? '较前日' : '环比'} ${chg.text}${chg.rel}`;
       card.appendChild(chgEl);
     }
     // 3.16.0：美国 6 项的发布事件（预期 / 预期差 / 前值修正）。
     // 3.16.1：固定两行事件槽位（第 1 行「预期 | 预期差」两列，第 2 行前值修正）；
     // 同一专题内中国卡也保留同高空槽，避免 CN/US 混排时卡片高度与底部基线错位。
     const ev = opts && opts.event;
-    const reserveEventSlot = !!(opts && opts.reserveEventSlot);
     if (reserveEventSlot) {
       const slot = el('div', 'mc-event-slot');
       if (ev && ev.latest) {
@@ -4052,7 +4066,7 @@
         // 3.16.2（审查 L-01）：预期差按指标经济含义定色，不再只看正负号
         const dir = s === null ? '' : MD.changeDir(s, MD.betterWhenOf(item));
         surCell.appendChild(el('span', 'mc-ev-v mc-surprise ' + dir,
-          s === null ? '—' : fmtEvSigned(s, dec)));
+          s === null ? '—' : fmtEvSigned(s, dec, evDiffUnit(unit))));
         row.appendChild(expCell);
         row.appendChild(surCell);
         slot.appendChild(row);
@@ -4368,7 +4382,8 @@
 
       const s = evNum(ev.surprise);
       const dir = s === null ? '' : MD.changeDir(s, bw);
-      tr.appendChild(el('td', 'me-num me-surprise ' + dir, s === null ? '—' : fmtEvSigned(s, dec)));
+      tr.appendChild(el('td', 'me-num me-surprise ' + dir,
+        s === null ? '—' : fmtEvSigned(s, dec, evDiffUnit(unit))));
 
       const tdP = el('td', 'me-num');
       tdP.appendChild(el('span', '', fmtEvNum(ev.prior, dec, unit)));
@@ -4654,7 +4669,8 @@
     card.appendChild(hd);
     card.appendChild(el('div', 'mc-value', idx && idx.latest ? pct2(idx.latest.v) : '暂无数据'));
     if (idx && idx.latest) {
-      card.appendChild(el('div', 'mc-chg flat', `目标 ${fedBand(idx.latest.targetFrom, idx.latest.targetTo)}`));
+      // no-slot：政策利率卡没有预期带，变动行按单列排（数值不会悬在中线）
+      card.appendChild(el('div', 'mc-chg flat no-slot', `目标 ${fedBand(idx.latest.targetFrom, idx.latest.targetTo)}`));
     }
     const ft = el('div', 'mc-ft');
     ft.appendChild(el('span', 'mc-period',

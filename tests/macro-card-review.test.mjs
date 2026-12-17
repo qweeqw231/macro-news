@@ -43,7 +43,7 @@ test('L-01：betterWhen 数据字段与兜底映射覆盖 11 个方向性指标'
   }
 });
 
-test('L-01：fmtChange / changeDir 按经济含义着色，无方向指标保持符号色', () => {
+test('L-01：fmtChange / changeDir 按经济含义着色，无方向指标走中性灰（3.16.3）', () => {
   // CPI 回落 = 有利 → good（绿）；PMI 上行 = 有利 → good；非农暴跌 = 不利 → bad（红）
   const cpi = MD.fmtChange({ key: 'cpi', unit: '%', decimals: 2, latest: { v: 0.6 }, prev: { v: 0.7 } });
   assert.equal(cpi.dir, 'good');
@@ -53,15 +53,16 @@ test('L-01：fmtChange / changeDir 按经济含义着色，无方向指标保持
   assert.equal(nfp.dir, 'bad');
   const urch = MD.fmtChange({ key: 'us_unemployment', unit: '%', decimals: 1, latest: { v: 4.0 }, prev: { v: 4.1 } });
   assert.equal(urch.dir, 'good');
-  // 两融余额不判好坏：沿用 up/down
+  // 两融余额不判好坏：3.16.3 起走中性灰 neu（红绿只表达好/坏，涨跌由 +/- 自带）
   const margin = MD.fmtChange({ key: 'margin', unit: '亿元', decimals: 2, latest: { v: 22290.1 }, prev: { v: 22300 } });
-  assert.equal(margin.dir, 'down');
+  assert.equal(margin.dir, 'neu');
   // 预期差语义与涨跌一致
   assert.equal(MD.changeDir(-0.2, 'down'), 'good');   // PPI 低于预期（通胀回落）
   assert.equal(MD.changeDir(-9.6, 'up'), 'bad');      // 非农低于预期
   assert.equal(MD.changeDir(0.4, 'up'), 'good');      // ISM 高于预期
   assert.equal(MD.changeDir(0, 'up'), 'flat');
-  assert.equal(MD.changeDir(0.01, null), 'up');
+  assert.equal(MD.changeDir(0.01, null), 'neu');   // 无方向：中性灰，不再是符号色
+  assert.equal(MD.changeDir(-0.01, null), 'neu');
 });
 
 test('L-02/L-03：变动口径标签、精度共用 decimals、万→万人、去掉相对百分比后缀', () => {
@@ -77,13 +78,13 @@ test('L-02/L-03：变动口径标签、精度共用 decimals、万→万人、�
 
   // 精度与数值共用 decimals：US CPI 1 位、CN PPI 2 位、债券 4 位
   const usCpi = MD.fmtChange({ key: 'us_cpi', unit: '%', decimals: 1, latest: { v: 3.7 }, prev: { v: 3.8 } });
-  assert.equal(usCpi.text, '-0.1pp');
+  assert.equal(usCpi.text, '-0.10pp');   // 3.16.3：百分点至少两位，不再 1 位/2 位混排
   const cnPpi = MD.fmtChange({ key: 'cn_ppi', unit: '%', decimals: 2, latest: { v: 5.3 }, prev: { v: 5.7 } });
   assert.equal(cnPpi.text, '-0.40pp');
   const bond = MD.fmtChange({ key: 'cn1y', unit: '%', decimals: 4, latest: { v: 1.0444 }, prev: { v: 1.0604 } });
   assert.equal(bond.text, '-0.0160pp');
   const flat = MD.fmtChange({ key: 'us_cpi', unit: '%', decimals: 1, latest: { v: 3.7 }, prev: { v: 3.7 } });
-  assert.equal(flat.text, '±0.0pp');
+  assert.equal(flat.text, '持平');        // 3.16.3：不再出现「±0.0pp」
   assert.equal(flat.dir, 'flat');
 
   // 非 % 变动不再拼「（±%）」相对百分比后缀；单位统一为 万人
@@ -93,6 +94,10 @@ test('L-02/L-03：变动口径标签、精度共用 decimals、万→万人、�
   const sf = MD.fmtChange({ key: 'social_financing', unit: '亿元', decimals: 0, latest: { v: 15998 }, prev: { v: 11429 } });
   assert.equal(sf.text, '+4,569亿元');
   assert.doesNotMatch(sf.text, /[（%]/);
+  // 3.16.3：相对百分比从正文行移到 rel（由卡片挂 title），量级参考不丢
+  assert.equal(nfp.rel, '（-104.17%）');
+  assert.equal(sf.rel, '（+39.98%）');
+  assert.equal(MD.fmtChange({ key: 'cpi', unit: '%', decimals: 2, latest: { v: 0.6 }, prev: { v: 0.7 } }).rel, '');
 });
 
 test('L-04/L-05：空槽淡占位、前值修正写上修/下修且用中性灰', () => {
@@ -126,5 +131,41 @@ test('L-06/L-07/L-08：频率徽章中性灰、政策利率 1/4 栅格、图表�
   assert.doesNotMatch(app, /图表 ›/);
   assert.match(app, /mc-more/);
   assert.match(app, /aria-hidden', 'true'/);
-  assert.match(css, /\.mc-more \{[^}]*color:\s*var\(--ink-faint\)/);
+  // 3.16.3：箭头提一档对比度，hover 时用主色
+  assert.match(css, /\.mc-more \{[^}]*color:\s*var\(--ink-mute\)/);
+  assert.match(css, /\.macro-card:hover \.mc-more \{ color: var\(--accent\); \}/);
+});
+
+test('3.16.3：环比行与预期带同列 —— 数值右对齐到同一列，小数点上下对齐', () => {
+  const app = read('assets/app.js');
+  const css = read('assets/style.css');
+  // 变动行改两列栅格；数值装在 .mc-chg-cell 里，用 space-between 与 .mc-ev-cell 同构
+  assert.match(css, /\.mc-chg \{[\s\S]{0,200}display: grid;[\s\S]{0,200}grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\)/);
+  assert.match(css, /\.mc-chg\.no-slot \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  assert.match(css, /\.mc-chg-cell \{[\s\S]{0,200}grid-area: 1 \/ 1;[\s\S]{0,200}justify-content: space-between/);
+  assert.match(app, /mc-chg-cell/);
+  assert.match(app, /no-slot/);
+  // 事件槽是否预留必须在变动行之前决定：变动行按几列排取决于下面有没有预期带
+  assert.ok(app.indexOf('const reserveEventSlot') < app.indexOf('const chgEl'));
+});
+
+test('3.16.3：语义色令牌与方向中立指标中性灰', () => {
+  const css = read('assets/style.css');
+  assert.match(css, /--good: #1a6b3c;/);
+  assert.match(css, /--bad: #b3261e;/);
+  assert.match(css, /\.mc-chg\.good \{ color: var\(--good\); \}/);
+  assert.match(css, /\.mc-chg\.bad \{ color: var\(--bad\); \}/);
+  assert.match(css, /\.mc-chg\.neu \{ color: var\(--ink-mute\); \}/);
+  assert.match(css, /\.mc-surprise\.neu \{ color: var\(--ink-mute\); \}/);
+  assert.match(css, /\.me-surprise\.neu \{ color: var\(--ink-mute\); \}/);
+  // 3.16.2 的 up/down 符号色在宏观页不再出现（红绿只剩好/坏一种含义）
+  assert.doesNotMatch(css, /\.mc-chg\.up \{/);
+  assert.doesNotMatch(css, /\.mc-surprise\.up \{/);
+});
+
+test('3.16.3：预期差补单位（% → 百分点 pp，万人/亿元 → 原单位）', () => {
+  const app = read('assets/app.js');
+  assert.match(app, /const evDiffUnit = \(unit\) => \(unit === '%' \? 'pp'/);
+  assert.match(app, /fmtEvSigned\(s, dec, evDiffUnit\(unit\)\)/);
+  assert.match(app, /x\.toFixed\(Math\.max\(2, dec\)\)\}pp/);
 });

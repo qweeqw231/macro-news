@@ -194,14 +194,18 @@
   }
 
   /**
-   * 涨跌色语义（L-01）：有 betterWhen 时输出 good（绿，有利）/ bad（红，不利）；
-   * 不判好坏的指标（国债收益率、两融余额）返回 up / down，沿用红涨绿跌符号色。
+   * 涨跌色语义（L-01；3.16.3 调整）：有 betterWhen 时输出 good（绿，有利）/ bad（红，不利）；
+   * 不判好坏的指标（国债收益率、两融余额）输出 neu（中性灰）。
+   *
+   * 3.16.2 让它们沿用红涨绿跌符号色，结果同一屏里「绿」有两种相反含义
+   * （跌了所以绿 / 变好了所以绿），读者无从分辨。现在红绿只表达好/坏一种含义，
+   * 方向中立指标一律中性灰，涨跌方向由文案里的 + / - 自带。
    */
   function changeDir(diff, betterWhen) {
     if (!Number.isFinite(diff) || Math.abs(diff) < 1e-9) return 'flat';
     if (betterWhen === 'up') return diff > 0 ? 'good' : 'bad';
     if (betterWhen === 'down') return diff > 0 ? 'bad' : 'good';
-    return diff > 0 ? 'up' : 'down';
+    return 'neu';
   }
 
   /** 3.16.2（L-03）：展示单位统一：万 → 万人；底层数据仍保留「万」，不改数据契约 */
@@ -223,7 +227,14 @@
     return fmtNum(Number(v), item && item.decimals) + unit;
   }
 
-  /** 环比文案（L-02/L-03）：精度与数值共用 decimals；% 类用 pp；不再混拼相对百分比后缀 */
+  /**
+   * 环比文案（L-02/L-03；3.16.3 调整）：
+   * - pp（百分点）至少两位小数，且不高于该指标自身精度：失业率（1 位）写 -0.10pp，
+   *   收益率（4 位）仍写 -0.0160pp，不再出现同屏 1 位 / 2 位混排；
+   * - 差值为 0 写「持平」，不再出现「±0.0pp」这种既非正也非负的写法；
+   * - 相对百分比不再塞进正文行（3.16.2 的密度取舍保留），改由 fmtChange 单独返回 rel，
+   *   交给卡片挂 title —— 两融 22,300 亿上 -9.90 亿，没有相对量级读者读不出变化大小。
+   */
   function fmtChange(item) {
     const a = item && item.latest && Number(item.latest.v);
     const b = item && item.prev && Number(item.prev.v);
@@ -232,16 +243,21 @@
     const unit = (item && item.unit) || '';
     const shownUnit = fmtUnit(unit);
     const dec = Number.isFinite(item.decimals) ? item.decimals : 2;
-    const sign = diff > 0 ? '+' : (diff < 0 ? '' : '±');
+    if (Math.abs(diff) < 1e-9) return { text: '持平', dir: 'flat', diff, rel: '' };
+    const sign = diff > 0 ? '+' : '';
     let text;
     if (unit === '%') {
-      text = `${sign}${diff.toFixed(dec)}pp`;
+      text = `${sign}${diff.toFixed(Math.max(2, dec))}pp`;
     } else if (unit === '') {
       text = `${sign}${diff.toFixed(dec)}`;
     } else {
       text = `${sign}${fmtNum(diff, dec)}${shownUnit}`;
     }
-    return { text, dir: changeDir(diff, betterWhenOf(item)), diff };
+    let rel = '';
+    if (unit !== '%' && unit !== '' && b) {
+      rel = `（${diff >= 0 ? '+' : ''}${((diff / b) * 100).toFixed(2)}%）`;
+    }
+    return { text, dir: changeDir(diff, betterWhenOf(item)), diff, rel };
   }
 
   /** 所属期文案：日频原样，月频 `2026-10` → `2026年10月` */

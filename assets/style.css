@@ -24,6 +24,11 @@
   --warm: #8b5a2b;
   --up: #b3261e;
   --down: #1a6b3c;
+  /* 3.16.3：语义色单独起名。红涨绿跌的配色不变，但宏观页的红绿只表达
+     「好 / 坏」一种含义；方向中立指标（国债收益率、两融余额）用中性灰，
+     涨跌方向由文案里的 + / - 自带。改配色时这两个令牌要一起改。 */
+  --good: #1a6b3c;
+  --bad: #b3261e;
   --code-bg: #f5f3ec;
   --serif: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
   --sans: "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -295,17 +300,34 @@ body { overflow-wrap: break-word; }
   font-size: 1.28rem; font-weight: 700; font-variant-numeric: tabular-nums;
   margin-top: .18rem;
 }
+/* 3.16.3：变动行改成两列栅格，与下方预期带（.mc-event）同构 ——
+   标签在左、数值右对齐到同一列。有预期带的卡里，环比值与预期值右缘重合，
+   tabular-nums 下小数点上下对齐；没有预期带的卡加 .no-slot，
+   数值直接顶到卡片右缘，不悬在半空。 */
 .mc-chg {
-  display: flex; align-items: baseline; gap: .25rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: .35rem;
   font-family: var(--sans); font-size: .74rem; margin-top: .1rem;
   font-variant-numeric: tabular-nums;
 }
+.mc-chg.no-slot { grid-template-columns: minmax(0, 1fr); }
+.mc-chg-cell {
+  grid-area: 1 / 1;
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: .25rem; min-width: 0; white-space: nowrap;
+}
 /* 3.16.2（审查 L-02）：变动行口径标签（环比 / 较前日） */
 .mc-chg-k { flex: none; color: var(--ink-faint); font-size: .62rem; font-weight: 400; }
-.mc-chg.up { color: var(--up); }
-.mc-chg.down { color: var(--down); }
-.mc-chg.good { color: var(--down); }
-.mc-chg.bad { color: var(--up); }
+.mc-chg-v {
+  min-width: 0; color: inherit; font-variant-numeric: tabular-nums;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* 3.16.3：语义色只用 good / bad；方向中立的指标走 neu（中性灰），
+   不再与「涨红跌绿」共用同一组颜色，避免同屏出现两种含义的绿。 */
+.mc-chg.good { color: var(--good); }
+.mc-chg.bad { color: var(--bad); }
+.mc-chg.neu { color: var(--ink-mute); }
 .mc-chg.flat { color: var(--ink-mute); }
 /* 3.16.0：美国六项的发布事件摘要（预期 / 预期差 / 前值修正）
    3.16.1：固定两行槽位（第 1 行两列不换行，第 2 行前值修正固定占位）；
@@ -345,10 +367,9 @@ body { overflow-wrap: break-word; }
   min-width: 0; color: var(--ink-soft); font-variant-numeric: tabular-nums;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.mc-surprise.up { color: var(--up); }
-.mc-surprise.down { color: var(--down); }
-.mc-surprise.good { color: var(--down); }
-.mc-surprise.bad { color: var(--up); }
+.mc-surprise.good { color: var(--good); }
+.mc-surprise.bad { color: var(--bad); }
+.mc-surprise.neu { color: var(--ink-mute); }
 .mc-surprise.flat { color: var(--ink-mute); }
 .mc-rev {
   align-self: center;
@@ -364,7 +385,9 @@ body { overflow-wrap: break-word; }
   color: var(--ink-faint);
 }
 /* 3.16.2（审查 L-08）：只留纯视觉箭头，颜色降为弱提示 */
-.mc-more { color: var(--ink-faint); white-space: nowrap; }
+/* 3.16.3：箭头比 3.16.2 提一档对比度（仍弱于数值），hover 时用主色提示可点 */
+.mc-more { color: var(--ink-mute); white-space: nowrap; }
+.macro-card:hover .mc-more { color: var(--accent); }
 .mc-src {
   margin-top: .15rem; font-family: var(--sans); font-size: .62rem;
   color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -947,10 +970,9 @@ body.kline-open { overflow: hidden; }
 .me-table th:nth-child(2), .me-table td:nth-child(2) { text-align: left; }
 .me-table th { color: var(--ink-faint); font-weight: 600; }
 .me-sub { color: var(--ink-faint); font-size: .66rem; margin-left: .25rem; }
-.me-surprise.up { color: var(--up); }
-.me-surprise.down { color: var(--down); }
-.me-surprise.good { color: var(--down); }
-.me-surprise.bad { color: var(--up); }
+.me-surprise.good { color: var(--good); }
+.me-surprise.bad { color: var(--bad); }
+.me-surprise.neu { color: var(--ink-mute); }
 .me-surprise.flat { color: var(--ink-mute); }
 .me-more { margin-top: .25rem; font-size: .66rem; color: var(--ink-faint); }
 .me-revs { margin-top: .45rem; padding-top: .4rem; border-top: 1px dashed var(--rule); }
