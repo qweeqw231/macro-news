@@ -298,6 +298,19 @@ body { overflow-wrap: break-word; }
 .mc-chg.up { color: var(--up); }
 .mc-chg.down { color: var(--down); }
 .mc-chg.flat { color: var(--ink-mute); }
+/* 3.16.0：美国六项的发布事件摘要（预期 / 预期差 / 前值修正） */
+.mc-event {
+  display: flex; flex-wrap: wrap; gap: .1rem .4rem;
+  margin-top: .16rem; font-family: var(--sans); font-size: .68rem;
+  color: var(--ink-mute); font-variant-numeric: tabular-nums;
+}
+.mc-surprise.up { color: var(--up); }
+.mc-surprise.down { color: var(--down); }
+.mc-surprise.flat { color: var(--ink-mute); }
+.mc-rev {
+  margin-top: .08rem; font-family: var(--sans); font-size: .66rem;
+  color: #8b5a2b; font-variant-numeric: tabular-nums;
+}
 .mc-ft {
   display: flex; justify-content: space-between; gap: .4rem;
   margin-top: .32rem; font-family: var(--sans); font-size: .66rem;
@@ -872,6 +885,25 @@ body.kline-open { overflow: hidden; }
   margin-top: .6rem; font-size: .8rem; color: var(--ink-mute);
   font-family: var(--sans);
 }
+/* 3.16.0：宏观弹窗内的发布事件表与修订记录 */
+.macro-events { margin-top: .7rem; font-family: var(--sans); }
+.me-hd { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; margin-bottom: .35rem; }
+.me-title { font-size: .78rem; font-weight: 600; color: var(--ink-soft); }
+.me-src { font-size: .66rem; color: var(--ink-faint); }
+.me-wrap { overflow-x: auto; }
+.me-table { width: 100%; border-collapse: collapse; font-size: .72rem; font-variant-numeric: tabular-nums; }
+.me-table th, .me-table td { padding: .26rem .4rem; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+.me-table th:first-child, .me-table td:first-child,
+.me-table th:nth-child(2), .me-table td:nth-child(2) { text-align: left; }
+.me-table th { color: var(--ink-faint); font-weight: 600; }
+.me-sub { color: var(--ink-faint); font-size: .66rem; margin-left: .25rem; }
+.me-surprise.up { color: var(--up); }
+.me-surprise.down { color: var(--down); }
+.me-surprise.flat { color: var(--ink-mute); }
+.me-more { margin-top: .25rem; font-size: .66rem; color: var(--ink-faint); }
+.me-revs { margin-top: .45rem; padding-top: .4rem; border-top: 1px dashed var(--rule); }
+.me-revs-hd { font-size: .72rem; color: var(--ink-soft); margin-bottom: .2rem; }
+.me-rev-list { margin: 0; padding-left: 1.05rem; font-size: .68rem; color: var(--ink-mute); line-height: 1.55; }
 /* 3.9.3：弹窗自带的脚注（数据来源 + 反馈入口）。
    此前弹窗底部没有这一行，卡片内容一溢出，紧贴着的**页脚**「仓库提 issue」就被看成
    卡片的一部分：既没跟着卡片走，也没被遮罩压暗成一个整体。放进卡片里，

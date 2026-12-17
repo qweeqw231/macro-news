@@ -1,0 +1,143 @@
+{
+  "generatedAt": "2026-12-17T07:17:13.589Z",
+  "items": [
+    {
+      "key": "us_cpi",
+      "name": "美国CPI同比",
+      "unit": "%",
+      "decimals": 1,
+      "ticker": "US111017",
+      "count": 201,
+      "first": "2010-01",
+      "last": "2026-11",
+      "latest": {
+        "period": "2026-11",
+        "releaseAt": "2026-12-10T13:30:00.000Z",
+        "actual": 3.7,
+        "consensus": 3.7,
+        "surprise": 0,
+        "prior": null,
+        "priorRevised": null,
+        "priorLatest": null,
+        "actualLatest": 3.7,
+        "revised": false,
+        "revisionCount": 0
+      }
+    },
+    {
+      "key": "us_adp",
+      "name": "美国ADP就业",
+      "unit": "万",
+      "decimals": 1,
+      "ticker": "US121065",
+      "count": 162,
+      "first": "2010-01",
+      "last": "2026-11",
+      "latest": {
+        "period": "2026-11",
+        "releaseAt": "2026-12-02T13:15:00.000Z",
+        "actual": 7.6,
+        "consensus": 8,
+        "surprise": -0.4,
+        "prior": 8.6,
+        "priorRevised": null,
+        "priorLatest": 6.7,
+        "actualLatest": 7.6,
+        "revised": false,
+        "revisionCount": 0
+      }
+    },
+    {
+      "key": "us_nfp",
+      "name": "美国新增非农",
+      "unit": "万",
+      "decimals": 1,
+      "ticker": "US121058",
+      "count": 202,
+      "first": "2010-01",
+      "last": "2026-11",
+      "latest": {
+        "period": "2026-11",
+        "releaseAt": "2026-12-04T13:30:00.000Z",
+        "actual": -0.6,
+        "consensus": 9,
+        "surprise": -9.6,
+        "prior": 16.5,
+        "priorRevised": null,
+        "priorLatest": 14.4,
+        "actualLatest": -0.6,
+        "revised": false,
+        "revisionCount": 0
+      }
+    },
+    {
+      "key": "us_unemployment",
+      "name": "美国失业率",
+      "unit": "%",
+      "decimals": 1,
+      "ticker": "US121050",
+      "count": 202,
+      "first": "2010-01",
+      "last": "2026-11",
+      "latest": {
+        "period": "2026-11",
+        "releaseAt": "2026-12-04T13:30:00.000Z",
+        "actual": 4,
+        "consensus": 4.1,
+        "surprise": -0.1,
+        "prior": 4.1,
+        "priorRevised": null,
+        "priorLatest": 4.1,
+        "actualLatest": 4,
+        "revised": false,
+        "revisionCount": 0
+      }
+    },
+    {
+      "key": "us_ppi",
+      "name": "美国PPI同比",
+      "unit": "%",
+      "decimals": 1,
+      "ticker": "US111042",
+      "count": 153,
+      "first": "2014-01",
+      "last": "2026-11",
+      "latest": {
+        "period": "2026-11",
+        "releaseAt": "2026-12-15T13:30:00.000Z",
+        "actual": 5.7,
+        "consensus": 5.9,
+        "surprise": -0.2,
+        "prior": 6.5,
+        "priorRevised": null,
+        "priorLatest": 6.3,
+        "actualLatest": 5.71,
+        "revised": false,
+        "revisionCount": 0
+      }
+    },
+    {
+      "key": "us_ism",
+      "name": "美国ISM制造业PMI",
+      "unit": "",
+      "decimals": 1,
+      "ticker": "US151132",
+      "count": 203,
+      "first": "2010-01",
+      "last": "2026-11",
+      "latest": {
+        "period": "2026-11",
+        "releaseAt": "2026-12-01T15:00:00.000Z",
+        "actual": 55.4,
+        "consensus": 55,
+        "surprise": 0.4,
+        "prior": 55.5,
+        "priorRevised": null,
+        "priorLatest": 55.5,
+        "actualLatest": 55.4,
+        "revised": false,
+        "revisionCount": 0
+      }
+    }
+  ]
+}

@@ -1546,6 +1546,40 @@ async function fetchUsAdp() {
   };
 }
 
+// WSCN 财经日历：一致预期 / 实际 / 前值 / 修正的事件源（免费、无 key；非官方接口）。
+// 只做美国 6 项，ticker 映射与解析/质量门在 src/macro-events.mjs。
+// 窗口限制：一次最多约 8 天（2026-12-17 实测 7/8 天可用，整年返回“只能筛选一周内的财经日历数据”）。
+const WSCN_CALENDAR = 'https://api-one-wscn.awtmt.com/apiv1/finance/macrodatas';
+
+function wscnMidnightSec(day) {
+  const s = String(day || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error(`WSCN 日期非法：${day}`);
+  const ms = Date.parse(`${s}T00:00:00+08:00`);
+  if (!Number.isFinite(ms)) throw new Error(`WSCN 日期非法：${day}`);
+  return Math.floor(ms / 1000);
+}
+
+/**
+ * 拉取 WSCN 宏观日历原始 items（fromDay ~ toDay 含首尾，北京时间日期，最多 8 天）。
+ * 失败抛错；调用方决定是否继续（事件同步失败不能影响现有宏观采集）。
+ */
+export async function fetchWscnCalendarWindow(fromDay, toDay) {
+  const start = wscnMidnightSec(fromDay);
+  const end = wscnMidnightSec(toDay) + 86400;
+  const days = Math.round((end - start) / 86400);
+  if (!(days >= 1) || days > 8) throw new Error(`WSCN 窗口天数非法：${days}`);
+  const j = await get(`${WSCN_CALENDAR}?start=${start}&end=${end}`, {
+    json: true,
+    headers: { Referer: 'https://wallstreetcn.com/calendar' },
+    retries: 1,
+    timeout: 15000,
+  });
+  if (!j || j.code !== 20000) {
+    throw new Error(`WSCN 日历失败：${(j && j.message) || '无有效响应'}`);
+  }
+  return Array.isArray(j.data && j.data.items) ? j.data.items : [];
+}
+
 /**
  * P1 晚间补采：美国 4 项 + PPI + ADP。单源失败只跳过该条。
  * 返回 fail 供脚本打日志（权重：宁可漏一项，也不因为一项失败放弃整轮）。

@@ -3907,6 +3907,51 @@
   let macroBars = [];          // 单序列：当前指标原始 bars（切区间/周期都从这份重算）
   let macroItem = null;
   let macroTopicDocs = [];     // 多期限同屏：[{ item, bars }]，空 = 单序列模式
+  let macroEventsIndex = { items: [] };  // 3.16.0：发布事件摘要（预期/预期差/前值修正）
+
+  const evPad = (n) => String(n).padStart(2, '0');
+  const evNum = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
+  const fmtEvNum = (v, dec, unit) => {
+    const n = evNum(v);
+    return n === null ? '—' : `${n.toFixed(dec)}${unit || ''}`;
+  };
+  const fmtEvSigned = (v, dec) => {
+    const n = evNum(v);
+    if (n === null) return '—';
+    const x = Math.abs(n) < 1e-9 ? 0 : n;
+    return `${x > 0 ? '+' : ''}${x.toFixed(dec)}`;
+  };
+  const evDiffers = (a, b, dec) => {
+    const na = evNum(a);
+    const nb = evNum(b);
+    if (na === null || nb === null) return false;
+    const tol = 0.5 * Math.pow(10, -dec) + 1e-9;
+    return Math.abs(Number(na.toFixed(dec)) - Number(nb.toFixed(dec))) > tol;
+  };
+  const fmtEvTime = (iso) => {
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) return '—';
+    const d = new Date(ms + 8 * 3600 * 1000);
+    return `${d.getUTCFullYear()}-${evPad(d.getUTCMonth() + 1)}-${evPad(d.getUTCDate())} ` +
+      `${evPad(d.getUTCHours())}:${evPad(d.getUTCMinutes())}`;
+  };
+  function macroEventOf(key) {
+    const items = (macroEventsIndex && macroEventsIndex.items) || [];
+    return items.find((x) => x && x.key === key) || null;
+  }
+  function macroRevisionText(lt, dec, unit) {
+    if (!lt) return '';
+    if (lt.prior != null && lt.priorRevised != null && evDiffers(lt.prior, lt.priorRevised, dec)) {
+      return `前值修正 ${fmtEvNum(lt.prior, dec, '')}→${fmtEvNum(lt.priorRevised, dec, unit)}`;
+    }
+    if (lt.prior != null && lt.priorLatest != null && evDiffers(lt.prior, lt.priorLatest, dec)) {
+      return `前值 ${fmtEvNum(lt.prior, dec, '')}→${fmtEvNum(lt.priorLatest, dec, unit)}`;
+    }
+    if (lt.revised && evDiffers(lt.actual, lt.actualLatest, dec)) {
+      return `初值 ${fmtEvNum(lt.actual, dec, '')}→现值 ${fmtEvNum(lt.actualLatest, dec, unit)}`;
+    }
+    return '';
+  }
 
   // 国债曲线专区只看 key 形态（topic 同时包含两融/社融/CPI/PMI，不能拿来分专区）
   const MACRO_CURVE_RE = /^(cn|us)\d+y$/;
@@ -3976,6 +4021,21 @@
       item.latest ? MD.fmtValue(item.latest.v, item) : '暂无数据'));
     const chg = MD.fmtChange(item);
     if (chg) card.appendChild(el('div', 'mc-chg ' + chg.dir, chg.text));
+    // 3.16.0：美国 6 项的发布事件（预期 / 预期差 / 前值修正）
+    const ev = opts && opts.event;
+    if (ev && ev.latest) {
+      const dec = Number.isFinite(Number(ev.decimals)) ? Number(ev.decimals) : 1;
+      const unit = ev.unit || item.unit || '';
+      const lt = ev.latest;
+      const row = el('div', 'mc-event');
+      row.appendChild(el('span', '', `预期 ${fmtEvNum(lt.consensus, dec, unit)}`));
+      const s = evNum(lt.surprise);
+      const dir = s === null ? '' : (s > 0 ? 'up' : (s < 0 ? 'down' : 'flat'));
+      row.appendChild(el('span', 'mc-surprise ' + dir, `预期差 ${s === null ? '—' : fmtEvSigned(s, dec)}`));
+      card.appendChild(row);
+      const rev = macroRevisionText(lt, dec, unit);
+      if (rev) card.appendChild(el('div', 'mc-rev', rev));
+    }
     const ft = el('div', 'mc-ft');
     ft.appendChild(el('span', 'mc-period',
       item.latest ? `所属期 ${MD.fmtPeriod(item.latest.t, item.freq)}` : ''));
@@ -4012,7 +4072,10 @@
     }
     sec.appendChild(hd);
     const grid = el('div', 'macro-grid');
-    list.forEach((it) => grid.appendChild(macroCard(it, { region: !!o.region })));
+    list.forEach((it) => grid.appendChild(macroCard(it, {
+      region: !!o.region,
+      event: macroEventOf(it.key),
+    })));
     sec.appendChild(grid);
     return sec;
   }
@@ -4024,8 +4087,12 @@
       return;
     }
     try {
-      const doc = await window.MacroData.loadIndex(force);
+      const [doc, evDoc] = await Promise.all([
+        window.MacroData.loadIndex(force),
+        window.MacroData.loadEventsIndex ? window.MacroData.loadEventsIndex(force) : Promise.resolve({ items: [] }),
+      ]);
       macroIndex = doc;
+      macroEventsIndex = evDoc && Array.isArray(evDoc.items) ? evDoc : { items: [] };
       const items = Array.isArray(doc.items) ? doc.items : [];
       box.innerHTML = '';
       if (!items.length) {
@@ -4215,12 +4282,124 @@
     else drawMacroSingle(resetZoom);
   }
 
+  /** 3.16.0：宏观图弹窗里的发布事件表（预期 / 预期差 / 前值修正 / 修订记录） */
+  function renderMacroEventsModal(doc) {
+    const box = $('#mmEvents');
+    if (!box) return;
+    box.innerHTML = '';
+    const events = Array.isArray(doc && doc.events) ? doc.events : [];
+    if (!events.length) {
+      box.hidden = true;
+      return;
+    }
+    const MD = window.MacroData;
+    const dec = Number.isFinite(Number(doc.decimals)) ? Number(doc.decimals) : 1;
+    const unit = doc.unit || '';
+    box.hidden = false;
+
+    const hd = el('div', 'me-hd');
+    hd.appendChild(el('span', 'me-title', `发布事件 · 预期差 · 前值修正（共 ${events.length} 期）`));
+    hd.appendChild(el('span', 'me-src', doc.source || '华尔街见闻财经日历（WSCN）'));
+    box.appendChild(hd);
+
+    const wrap = el('div', 'me-wrap');
+    const table = el('table', 'me-table');
+    const thead = el('thead');
+    const htr = el('tr');
+    ['所属期', '发布（北京）', '公布', '预期', '预期差', '前值'].forEach((h) => {
+      htr.appendChild(el('th', '', h));
+    });
+    thead.appendChild(htr);
+    table.appendChild(thead);
+    const tbody = el('tbody');
+    const rows = events.slice(-12).reverse();
+    rows.forEach((ev) => {
+      const tr = el('tr');
+      tr.appendChild(el('td', 'me-period', MD.fmtPeriod(ev.period, 'M')));
+      tr.appendChild(el('td', 'me-time', fmtEvTime(ev.releaseAt)));
+
+      const tdA = el('td', 'me-num');
+      tdA.appendChild(el('span', '', fmtEvNum(ev.actual, dec, unit)));
+      if (ev.revised && evDiffers(ev.actual, ev.actualLatest, dec)) {
+        tdA.appendChild(el('span', 'me-sub', ` → ${fmtEvNum(ev.actualLatest, dec, unit)}`));
+      }
+      tr.appendChild(tdA);
+
+      tr.appendChild(el('td', 'me-num', fmtEvNum(ev.consensus, dec, unit)));
+
+      const s = evNum(ev.surprise);
+      const dir = s === null ? '' : (s > 0 ? 'up' : (s < 0 ? 'down' : 'flat'));
+      tr.appendChild(el('td', 'me-num me-surprise ' + dir, s === null ? '—' : fmtEvSigned(s, dec)));
+
+      const tdP = el('td', 'me-num');
+      tdP.appendChild(el('span', '', fmtEvNum(ev.prior, dec, unit)));
+      let pr = null;
+      if (ev.prior != null && ev.priorRevised != null && evDiffers(ev.prior, ev.priorRevised, dec)) {
+        pr = ev.priorRevised;
+      } else if (ev.prior != null && ev.priorLatest != null && evDiffers(ev.prior, ev.priorLatest, dec)) {
+        pr = ev.priorLatest;
+      }
+      if (pr !== null) tdP.appendChild(el('span', 'me-sub', ` → ${fmtEvNum(pr, dec, unit)}`));
+      tr.appendChild(tdP);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    if (events.length > rows.length) {
+      wrap.appendChild(el('div', 'me-more', `仅显示最近 ${rows.length} 期；历史回补自 2010-01。`));
+    }
+    box.appendChild(wrap);
+
+    const revRows = [];
+    for (const ev of events) {
+      for (const r of Array.isArray(ev.revisions) ? ev.revisions : []) {
+        revRows.push({ period: ev.period, ...r });
+      }
+    }
+    revRows.sort((a, b) => {
+      const aa = a.at || '';
+      const bb = b.at || '';
+      if (!aa && !bb) return 0;
+      if (!aa) return 1;
+      if (!bb) return -1;
+      return bb.localeCompare(aa);
+    });
+    if (revRows.length) {
+      const rbox = el('div', 'me-revs');
+      rbox.appendChild(el('div', 'me-revs-hd', `修订记录（${revRows.length}）`));
+      const ul = el('ul', 'me-rev-list');
+      revRows.slice(0, 20).forEach((r) => {
+        const when = r.at ? fmtEvTime(r.at) : '后续修订';
+        const src = r.source === 'wscn' ? '发布时修正' : (r.source === 'series' ? '序列修订' : r.source || '');
+        ul.appendChild(el('li', '',
+          `${MD.fmtPeriod(r.period, 'M')}：${fmtEvNum(r.from, dec, unit)} → ${fmtEvNum(r.to, dec, unit)}` +
+          `（${when}${src ? ' · ' + src : ''}）`));
+      });
+      rbox.appendChild(ul);
+      box.appendChild(rbox);
+    }
+  }
+
+  async function loadMacroEventsForModal(key, myId) {
+    const box = $('#mmEvents');
+    if (!box) return;
+    box.innerHTML = '';
+    box.hidden = true;
+    if (!window.MacroData || !window.MacroData.loadEvents) return;
+    try {
+      const doc = await window.MacroData.loadEvents(key);
+      if (myId !== macroReqId) return;
+      renderMacroEventsModal(doc);
+    } catch (e) { /* 该指标无事件文件（旧部署/非美国六项）：保持隐藏 */ }
+  }
+
   async function loadMacroSeries(key, range) {
     const MD = window.MacroData;
     const myId = ++macroReqId;
     const idxItem = (macroIndex && macroIndex.items || []).find((x) => x.key === key) || null;
     const note = $('#mmNote');
     if (note) note.textContent = '';
+    loadMacroEventsForModal(key, myId);
     if (mmChart) {
       mmChart.setEmptyText('加载中…');
       mmChart.setData({ bars: [], mode: key === 'social_financing' ? 'bar' : 'line' });
@@ -4287,6 +4466,8 @@
     $('#mmRanges').innerHTML = '';
     $('#mmPeriods').innerHTML = '';
     $('#mmPeriods').hidden = true;
+    const meBox = $('#mmEvents');
+    if (meBox) { meBox.innerHTML = ''; meBox.hidden = true; }
     const box = $('#mmCanvas');
     // 与 K 线换标的一致：换指标先复位视图，避免把上一个指标的缩放/回看带过来
     if (!mmChart) mmChart = new window.MacroChart(box);
@@ -4315,6 +4496,8 @@
     $('#mmNote').textContent = '';
     $('#mmRanges').innerHTML = '';
     $('#mmPeriods').innerHTML = '';
+    const meBox = $('#mmEvents');
+    if (meBox) { meBox.innerHTML = ''; meBox.hidden = true; }
     const ten = items.find((it) => /^(cn|us)10y$/.test(it.key)) || items[items.length - 1];
     if (ten && ten.latest) {
       $('#mmValue').textContent = window.MacroData.fmtValue(ten.latest.v, ten);

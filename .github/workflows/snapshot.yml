@@ -52,8 +52,10 @@ on:
       - 'src/aggregate.mjs'
       - 'src/macro-refresh.mjs'
       - 'src/macro-series.mjs'
+      - 'src/macro-events.mjs'
       - 'scripts/collect-macro-if-due.mjs'
       - 'scripts/backfill-macro.mjs'
+      - 'scripts/backfill-macro-events.mjs'
       - 'scripts/refresh-macro-late.mjs'
 
 permissions:
@@ -99,6 +101,7 @@ jobs:
 
       # 3.15.0：美国月度指标 20:15~23:00 才发布，17:13 的日常采集一定拿不到。
       # 23:30~02:00 之间每轮尝试补采（脚本自己判时间窗）；门外直接 no-op。
+      # 3.16.0：同一轮同时同步 WSCN 发布事件（预期/实际/前值修正）到 data/macro/events/。
       # macro_now=true 时加 --force，便于手动验证；macro_dry_run=true 时只采不写。
       - name: 宏观晚间补采（23:30 后，美国月度 + ADP）
         if: always()

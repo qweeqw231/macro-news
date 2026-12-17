@@ -9,6 +9,7 @@
 //
 // 本脚本只补美国 4 项 + PPI + ADP，合并进 daily.json 的**最新一条记录**，
 // 再同步 data/macro/<key>.json。中国月度项不在这里取（它们 17:00 前已发布）。
+// 3.16.0：同轮同步 WSCN 发布事件到 data/macro/events/（预期/实际/前值修正/修订记录）。
 //
 // 幂等：
 //   · 所属期没变、数值也没变 → 不写盘；
@@ -22,9 +23,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchLateMonthlyItems } from '../src/portfolio.mjs';
+import { fetchLateMonthlyItems, fetchWscnCalendarWindow } from '../src/portfolio.mjs';
 import { mergeLatestMonthly } from '../src/macro-refresh.mjs';
 import { syncMacroSeries } from '../src/macro-series.mjs';
+import { syncMacroEvents } from '../src/macro-events.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MACRO_FILE = path.join(ROOT, 'data', 'macro', 'daily.json');
@@ -65,34 +67,50 @@ if (!newest || !Array.isArray(newest.items)) {
 
 const { items, fail } = await fetchLateMonthlyItems();
 for (const [k, v] of Object.entries(fail)) say(`❌ ${k}：${v}`);
+
 if (!items.length) {
-  say('美国月度源全部失败/无值，不写盘（次日 17:13 兜底）');
-  process.exit(0);
+  say('美国月度源全部失败/无值（次日 17:13 兜底）；仍尝试同步事件');
+} else {
+  const merged = mergeLatestMonthly(newest.items, items);
+  if (!merged.changes.length) {
+    say(`${newest.date} 的月度项没有更新（源端未发布或值未变）`);
+  } else {
+    say(`${newest.date}：${merged.changes.join('、')}`);
+    if (DRY) {
+      say('dry-run，月度与序列不写盘');
+    } else {
+      newest.items = merged.items;
+      list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      fs.writeFileSync(MACRO_FILE, JSON.stringify(list.slice(0, 400), null, 2), 'utf8');
+      try {
+        const synced = await syncMacroSeries(path.join(ROOT, 'data', 'macro'), list, {
+          log: (m) => say(`macro/series ${m}`),
+        });
+        if (!synced.changed.length && !synced.indexChanged) {
+          say('macro/series 无变化');
+        }
+      } catch (e) {
+        say(`⚠ macro/series 更新失败（daily.json 已写）：${e.message}`);
+      }
+    }
+  }
 }
 
-const merged = mergeLatestMonthly(newest.items, items);
-if (!merged.changes.length) {
-  say(`${newest.date} 的月度项没有更新（源端未发布或值未变）`);
-  process.exit(0);
-}
-say(`${newest.date}：${merged.changes.join('、')}`);
-
-if (DRY) {
-  say('dry-run，不写盘');
-  process.exit(0);
-}
-
-newest.items = merged.items;
-list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-fs.writeFileSync(MACRO_FILE, JSON.stringify(list.slice(0, 400), null, 2), 'utf8');
-
+// 3.16.0：事件层（预期/实际/前值修正）挂晚间补采。
+// 与月度项解耦：即使月度源全失败/无更新，也要同步 WSCN 事件（实际值序列走上面的月度同步，
+// 事件 actualLatest 需要读刚同步过的序列）。窗口 7 天覆盖当天与漏采的最近几天，幂等。
 try {
-  const synced = await syncMacroSeries(path.join(ROOT, 'data', 'macro'), list, {
-    log: (m) => say(`macro/series ${m}`),
+  const today = bj.toISOString().slice(0, 10);
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - 6 * 86400000)
+    .toISOString().slice(0, 10);
+  const raw = await fetchWscnCalendarWindow(from, today);
+  const ev = await syncMacroEvents(path.join(ROOT, 'data', 'macro'), raw, {
+    dryRun: DRY,
+    log: (m) => say(`events ${m}`),
   });
-  if (!synced.changed.length && !synced.indexChanged) {
-    say('macro/series 无变化');
+  if (!ev.changed.length && !ev.indexChanged) {
+    say('macro/events 无变化');
   }
 } catch (e) {
-  say(`⚠ macro/series 更新失败（daily.json 已写）：${e.message}`);
+  say(`⚠ macro/events 更新失败（不影响月度/序列）：${e.message}`);
 }

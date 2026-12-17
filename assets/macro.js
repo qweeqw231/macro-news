@@ -12,6 +12,12 @@
   let indexAt = 0;
   let indexPromise = null;
   const seriesCache = new Map();     // key → { doc, at, promise }
+  // 3.16.0：发布事件层（预期/实际/前值修正）。小索引供列表卡，单指标事件表点开才读。
+  const EVENTS_DIR = `${DIR}/events`;
+  let eventsIndexDoc = null;
+  let eventsIndexAt = 0;
+  let eventsIndexPromise = null;
+  const eventsCache = new Map();     // key → { doc, at, promise }
 
   async function getJSON(url) {
     const r = await fetch(url, { cache: 'no-store' });
@@ -52,6 +58,48 @@
         throw e;
       });
     seriesCache.set(key, { doc: hit && hit.doc, at: hit && hit.at, promise: p });
+    return p;
+  }
+
+  /** 事件列表索引：没有事件文件（旧部署/回补前）时返回空列表，不影响宏观页其余渲染 */
+  function loadEventsIndex(force) {
+    if (!force && eventsIndexDoc && Date.now() - eventsIndexAt < CACHE_MS) {
+      return Promise.resolve(eventsIndexDoc);
+    }
+    if (eventsIndexPromise) return eventsIndexPromise;
+    eventsIndexPromise = getJSON(`${EVENTS_DIR}/index.json`)
+      .then((d) => {
+        eventsIndexDoc = d && Array.isArray(d.items) ? d : { items: [] };
+        eventsIndexAt = Date.now();
+        eventsIndexPromise = null;
+        return eventsIndexDoc;
+      })
+      .catch(() => {
+        eventsIndexPromise = null;
+        if (eventsIndexDoc) return eventsIndexDoc;
+        eventsIndexDoc = { items: [] };
+        eventsIndexAt = Date.now();
+        return eventsIndexDoc;
+      });
+    return eventsIndexPromise;
+  }
+
+  /** 单指标事件文档（与 loadSeries 同构的懒加载缓存） */
+  function loadEvents(key, force) {
+    const hit = eventsCache.get(key);
+    if (!force && hit && hit.doc && Date.now() - hit.at < CACHE_MS) return Promise.resolve(hit.doc);
+    if (!force && hit && hit.promise) return hit.promise;
+    const p = getJSON(`${EVENTS_DIR}/${key}.json`)
+      .then((d) => {
+        const doc = d && Array.isArray(d.events) ? d : { key, events: [] };
+        eventsCache.set(key, { doc, at: Date.now(), promise: null });
+        return doc;
+      })
+      .catch((e) => {
+        eventsCache.delete(key);
+        throw e;
+      });
+    eventsCache.set(key, { doc: hit && hit.doc, at: hit && hit.at, promise: p });
     return p;
   }
 
@@ -203,7 +251,8 @@
   }
 
   window.MacroData = {
-    RANGES, loadIndex, loadSeries, sliceRange, rangeUsable, aggregate,
+    RANGES, loadIndex, loadSeries, loadEventsIndex, loadEvents,
+    sliceRange, rangeUsable, aggregate,
     fmtValue, fmtChange, fmtPeriod, noteOf, tMs,
   };
 })();

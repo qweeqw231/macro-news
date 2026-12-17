@@ -1,0 +1,3679 @@
+{
+  "key": "us_adp",
+  "name": "美国ADP就业",
+  "unit": "万",
+  "decimals": 1,
+  "source": "华尔街见闻财经日历（WSCN）",
+  "ticker": "US121065",
+  "events": [
+    {
+      "period": "2010-01",
+      "releaseAt": "2010-02-03T13:15:00.000Z",
+      "actual": -2.2,
+      "consensus": -3,
+      "prior": -8.4,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 0.8,
+      "actualLatest": null,
+      "revisions": [],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": false
+    },
+    {
+      "period": "2010-02",
+      "releaseAt": "2010-03-03T13:15:00.000Z",
+      "actual": -2,
+      "consensus": -2,
+      "prior": -2.2,
+      "priorRevised": null,
+      "priorLatest": -2.2,
+      "surprise": 0,
+      "actualLatest": -3.8,
+      "revisions": [
+        {
+          "at": null,
+          "from": -2,
+          "to": -3.8,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2010-04",
+      "releaseAt": "2010-05-05T12:15:00.000Z",
+      "actual": 3.2,
+      "consensus": 3,
+      "prior": -2.3,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 0.2,
+      "actualLatest": 3.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 3.2,
+          "to": 3.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2010-05",
+      "releaseAt": "2010-06-03T12:15:00.000Z",
+      "actual": 5.5,
+      "consensus": 7,
+      "prior": 3.2,
+      "priorRevised": null,
+      "priorLatest": 3.3,
+      "surprise": -1.5,
+      "actualLatest": 7.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 5.5,
+          "to": 7.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2010-07",
+      "releaseAt": "2010-08-04T12:15:00.000Z",
+      "actual": 4.2,
+      "consensus": 3,
+      "prior": 1.3,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 1.2,
+      "actualLatest": 11.5,
+      "revisions": [
+        {
+          "at": null,
+          "from": 4.2,
+          "to": 11.5,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2010-08",
+      "releaseAt": "2010-09-01T12:15:00.000Z",
+      "actual": -1,
+      "consensus": 1.5,
+      "prior": 4.2,
+      "priorRevised": null,
+      "priorLatest": 11.5,
+      "surprise": -2.5,
+      "actualLatest": 9.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": -1,
+          "to": 9.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2010-09",
+      "releaseAt": "2010-10-06T12:15:00.000Z",
+      "actual": -3.9,
+      "consensus": 2,
+      "prior": -1,
+      "priorRevised": null,
+      "priorLatest": 9.4,
+      "surprise": -5.9,
+      "actualLatest": 15.8,
+      "revisions": [
+        {
+          "at": null,
+          "from": -3.9,
+          "to": 15.8,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2010-10",
+      "releaseAt": "2010-11-03T12:15:00.000Z",
+      "actual": 4.3,
+      "consensus": 2,
+      "prior": -3.9,
+      "priorRevised": null,
+      "priorLatest": 15.8,
+      "surprise": 2.3,
+      "actualLatest": 12.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 4.3,
+          "to": 12.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2010-11",
+      "releaseAt": "2010-12-01T13:15:00.000Z",
+      "actual": 9.3,
+      "consensus": 7,
+      "prior": 4.3,
+      "priorRevised": null,
+      "priorLatest": 12.4,
+      "surprise": 2.3,
+      "actualLatest": 12.6,
+      "revisions": [
+        {
+          "at": null,
+          "from": 9.3,
+          "to": 12.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2010-12",
+      "releaseAt": "2011-01-05T13:15:00.000Z",
+      "actual": 29.7,
+      "consensus": 10,
+      "prior": 9.3,
+      "priorRevised": null,
+      "priorLatest": 12.6,
+      "surprise": 19.7,
+      "actualLatest": 18.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 29.7,
+          "to": 18.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2011-01",
+      "releaseAt": "2011-02-02T13:15:00.000Z",
+      "actual": 18.7,
+      "consensus": 14,
+      "prior": 29.7,
+      "priorRevised": null,
+      "priorLatest": 18.3,
+      "surprise": 4.7,
+      "actualLatest": 18.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": 18.7,
+          "to": 18.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2011-02",
+      "releaseAt": "2011-03-02T13:15:00.000Z",
+      "actual": 21.7,
+      "consensus": 18,
+      "prior": 18.7,
+      "priorRevised": null,
+      "priorLatest": 18.1,
+      "surprise": 3.7,
+      "actualLatest": 18.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 21.7,
+          "to": 18.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2011-04",
+      "releaseAt": "2011-05-04T12:15:00.000Z",
+      "actual": 17.9,
+      "consensus": 19.8,
+      "prior": 20.1,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -1.9,
+      "actualLatest": 22.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 17.9,
+          "to": 22.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2011-05",
+      "releaseAt": "2011-06-01T12:15:00.000Z",
+      "actual": 3.8,
+      "consensus": 17.5,
+      "prior": 17.9,
+      "priorRevised": null,
+      "priorLatest": 22.4,
+      "surprise": -13.7,
+      "actualLatest": 18.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": 3.8,
+          "to": 18.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2011-06",
+      "releaseAt": "2011-07-07T12:15:00.000Z",
+      "actual": 15.7,
+      "consensus": 7,
+      "prior": 3.8,
+      "priorRevised": null,
+      "priorLatest": 18.1,
+      "surprise": 8.7,
+      "actualLatest": 25.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 15.7,
+          "to": 25.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2011-07",
+      "releaseAt": "2011-08-03T12:15:00.000Z",
+      "actual": 11.4,
+      "consensus": 10,
+      "prior": 15.7,
+      "priorRevised": null,
+      "priorLatest": 25.3,
+      "surprise": 1.4,
+      "actualLatest": 23.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 11.4,
+          "to": 23.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2011-09",
+      "releaseAt": "2011-10-05T12:15:00.000Z",
+      "actual": 9.1,
+      "consensus": 7.5,
+      "prior": 9.1,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 1.6,
+      "actualLatest": 24,
+      "revisions": [
+        {
+          "at": null,
+          "from": 9.1,
+          "to": 24,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2011-10",
+      "releaseAt": "2011-11-02T12:15:00.000Z",
+      "actual": 11,
+      "consensus": 10,
+      "prior": 9.1,
+      "priorRevised": null,
+      "priorLatest": 24,
+      "surprise": 1,
+      "actualLatest": 15.2,
+      "revisions": [
+        {
+          "at": null,
+          "from": 11,
+          "to": 15.2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2011-12",
+      "releaseAt": "2012-01-05T13:15:00.000Z",
+      "actual": 32.5,
+      "consensus": 17.8,
+      "prior": 20.6,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 14.7,
+      "actualLatest": 34.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 32.5,
+          "to": 34.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2012-01",
+      "releaseAt": "2012-02-01T13:15:00.000Z",
+      "actual": 17,
+      "consensus": 18.2,
+      "prior": 32.5,
+      "priorRevised": null,
+      "priorLatest": 34.9,
+      "surprise": -1.2,
+      "actualLatest": 24.5,
+      "revisions": [
+        {
+          "at": null,
+          "from": 17,
+          "to": 24.5,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2012-02",
+      "releaseAt": "2012-03-07T13:15:00.000Z",
+      "actual": 21.6,
+      "consensus": 21.5,
+      "prior": 17,
+      "priorRevised": null,
+      "priorLatest": 24.5,
+      "surprise": 0.1,
+      "actualLatest": 26.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": 21.6,
+          "to": 26.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2012-03",
+      "releaseAt": "2012-04-04T12:15:00.000Z",
+      "actual": 20.9,
+      "consensus": 20.6,
+      "prior": 21.6,
+      "priorRevised": null,
+      "priorLatest": 26.7,
+      "surprise": 0.3,
+      "actualLatest": 21.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 20.9,
+          "to": 21.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2012-04",
+      "releaseAt": "2012-05-02T12:15:00.000Z",
+      "actual": 11.9,
+      "consensus": 17,
+      "prior": 20.9,
+      "priorRevised": null,
+      "priorLatest": 21.9,
+      "surprise": -5.1,
+      "actualLatest": 19.8,
+      "revisions": [
+        {
+          "at": null,
+          "from": 11.9,
+          "to": 19.8,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2012-06",
+      "releaseAt": "2012-07-05T12:15:00.000Z",
+      "actual": 17.6,
+      "consensus": 10,
+      "prior": 13.3,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 7.6,
+      "actualLatest": 15.6,
+      "revisions": [
+        {
+          "at": null,
+          "from": 17.6,
+          "to": 15.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2012-07",
+      "releaseAt": "2012-08-01T12:15:00.000Z",
+      "actual": 16.3,
+      "consensus": 12,
+      "prior": 17.6,
+      "priorRevised": null,
+      "priorLatest": 15.6,
+      "surprise": 4.3,
+      "actualLatest": 11,
+      "revisions": [
+        {
+          "at": null,
+          "from": 16.3,
+          "to": 11,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2012-08",
+      "releaseAt": "2012-09-06T12:15:00.000Z",
+      "actual": 20.1,
+      "consensus": 14,
+      "prior": 16.3,
+      "priorRevised": null,
+      "priorLatest": 11,
+      "surprise": 6.1,
+      "actualLatest": 13.2,
+      "revisions": [
+        {
+          "at": null,
+          "from": 20.1,
+          "to": 13.2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2012-09",
+      "releaseAt": "2012-10-03T12:15:00.000Z",
+      "actual": 16.2,
+      "consensus": 14,
+      "prior": 20.1,
+      "priorRevised": null,
+      "priorLatest": 13.2,
+      "surprise": 2.2,
+      "actualLatest": 13,
+      "revisions": [
+        {
+          "at": null,
+          "from": 16.2,
+          "to": 13,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2012-10",
+      "releaseAt": "2012-11-01T12:15:00.000Z",
+      "actual": 15.8,
+      "consensus": 13.1,
+      "prior": 16.2,
+      "priorRevised": null,
+      "priorLatest": 13,
+      "surprise": 2.7,
+      "actualLatest": 19.8,
+      "revisions": [
+        {
+          "at": null,
+          "from": 15.8,
+          "to": 19.8,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2012-11",
+      "releaseAt": "2012-12-05T13:15:00.000Z",
+      "actual": 11.8,
+      "consensus": 12.5,
+      "prior": 15.8,
+      "priorRevised": null,
+      "priorLatest": 19.8,
+      "surprise": -0.7,
+      "actualLatest": 32.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": 11.8,
+          "to": 32.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2012-12",
+      "releaseAt": "2013-01-03T13:15:00.000Z",
+      "actual": 21.5,
+      "consensus": 14,
+      "prior": 11.8,
+      "priorRevised": null,
+      "priorLatest": 32.7,
+      "surprise": 7.5,
+      "actualLatest": 25.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 21.5,
+          "to": 25.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2013-02",
+      "releaseAt": "2013-03-06T13:15:00.000Z",
+      "actual": 19.8,
+      "consensus": 17,
+      "prior": 19.2,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 2.8,
+      "actualLatest": 19.6,
+      "revisions": [
+        {
+          "at": null,
+          "from": 19.8,
+          "to": 19.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2013-03",
+      "releaseAt": "2013-04-03T12:15:00.000Z",
+      "actual": 15.8,
+      "consensus": 20,
+      "prior": 19.8,
+      "priorRevised": null,
+      "priorLatest": 19.6,
+      "surprise": -4.2,
+      "actualLatest": 12.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 15.8,
+          "to": 12.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2013-04",
+      "releaseAt": "2013-05-01T12:15:00.000Z",
+      "actual": 11.9,
+      "consensus": 15,
+      "prior": 15.8,
+      "priorRevised": null,
+      "priorLatest": 12.9,
+      "surprise": -3.1,
+      "actualLatest": 16,
+      "revisions": [
+        {
+          "at": null,
+          "from": 11.9,
+          "to": 16,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2013-05",
+      "releaseAt": "2013-06-05T12:15:00.000Z",
+      "actual": 13.5,
+      "consensus": 16.5,
+      "prior": 11.9,
+      "priorRevised": null,
+      "priorLatest": 16,
+      "surprise": -3,
+      "actualLatest": 19.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 13.5,
+          "to": 19.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2013-06",
+      "releaseAt": "2013-07-03T12:15:00.000Z",
+      "actual": 18.8,
+      "consensus": 16,
+      "prior": 13.5,
+      "priorRevised": null,
+      "priorLatest": 19.4,
+      "surprise": 2.8,
+      "actualLatest": 17.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 18.8,
+          "to": 17.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2013-08",
+      "releaseAt": "2013-09-05T12:15:00.000Z",
+      "actual": 17.6,
+      "consensus": 18.4,
+      "prior": 20,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -0.8,
+      "actualLatest": 23.6,
+      "revisions": [
+        {
+          "at": null,
+          "from": 17.6,
+          "to": 23.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2013-09",
+      "releaseAt": "2013-10-02T12:15:00.000Z",
+      "actual": 16.6,
+      "consensus": 18,
+      "prior": 17.6,
+      "priorRevised": null,
+      "priorLatest": 23.6,
+      "surprise": -1.4,
+      "actualLatest": 15.2,
+      "revisions": [
+        {
+          "at": null,
+          "from": 16.6,
+          "to": 15.2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2013-11",
+      "releaseAt": "2013-12-04T13:15:00.000Z",
+      "actual": 21.5,
+      "consensus": 17,
+      "prior": 13,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 4.5,
+      "actualLatest": 23.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": 21.5,
+          "to": 23.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2013-12",
+      "releaseAt": "2014-01-08T13:15:00.000Z",
+      "actual": 23.8,
+      "consensus": 20,
+      "prior": 21.5,
+      "priorRevised": null,
+      "priorLatest": 23.1,
+      "surprise": 3.8,
+      "actualLatest": 27.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 23.8,
+          "to": 27.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2014-01",
+      "releaseAt": "2014-02-05T13:15:00.000Z",
+      "actual": 17.5,
+      "consensus": 18.5,
+      "prior": 23.8,
+      "priorRevised": null,
+      "priorLatest": 27.9,
+      "surprise": -1,
+      "actualLatest": 25,
+      "revisions": [
+        {
+          "at": null,
+          "from": 17.5,
+          "to": 25,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2014-02",
+      "releaseAt": "2014-03-05T13:15:00.000Z",
+      "actual": 13.9,
+      "consensus": 15.5,
+      "prior": 17.5,
+      "priorRevised": null,
+      "priorLatest": 25,
+      "surprise": -1.6,
+      "actualLatest": 11.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 13.9,
+          "to": 11.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2014-03",
+      "releaseAt": "2014-04-02T12:15:00.000Z",
+      "actual": 19.1,
+      "consensus": 19.5,
+      "prior": 13.9,
+      "priorRevised": null,
+      "priorLatest": 11.3,
+      "surprise": -0.4,
+      "actualLatest": 10.8,
+      "revisions": [
+        {
+          "at": null,
+          "from": 19.1,
+          "to": 10.8,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2014-05",
+      "releaseAt": "2014-06-04T12:15:00.000Z",
+      "actual": 17.9,
+      "consensus": 21,
+      "prior": 22,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -3.1,
+      "actualLatest": 21.5,
+      "revisions": [
+        {
+          "at": null,
+          "from": 17.9,
+          "to": 21.5,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2014-06",
+      "releaseAt": "2014-07-02T12:15:00.000Z",
+      "actual": 28.1,
+      "consensus": 20.5,
+      "prior": 17.9,
+      "priorRevised": null,
+      "priorLatest": 21.5,
+      "surprise": 7.6,
+      "actualLatest": 24.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": 28.1,
+          "to": 24.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2014-08",
+      "releaseAt": "2014-09-04T12:15:00.000Z",
+      "actual": 20.4,
+      "consensus": 22,
+      "prior": 21.8,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -1.6,
+      "actualLatest": 30.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": 20.4,
+          "to": 30.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2014-09",
+      "releaseAt": "2014-10-01T12:15:00.000Z",
+      "actual": 21.3,
+      "consensus": 20.5,
+      "prior": 20.4,
+      "priorRevised": null,
+      "priorLatest": 30.7,
+      "surprise": 0.8,
+      "actualLatest": 20.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 21.3,
+          "to": 20.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2014-10",
+      "releaseAt": "2014-11-05T13:15:00.000Z",
+      "actual": 23,
+      "consensus": 22,
+      "prior": 21.3,
+      "priorRevised": null,
+      "priorLatest": 20.3,
+      "surprise": 1,
+      "actualLatest": 25,
+      "revisions": [
+        {
+          "at": null,
+          "from": 23,
+          "to": 25,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2014-11",
+      "releaseAt": "2014-12-03T13:15:00.000Z",
+      "actual": 20.8,
+      "consensus": 22.2,
+      "prior": 23,
+      "priorRevised": null,
+      "priorLatest": 25,
+      "surprise": -1.4,
+      "actualLatest": 17.6,
+      "revisions": [
+        {
+          "at": null,
+          "from": 20.8,
+          "to": 17.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2014-12",
+      "releaseAt": "2015-01-07T13:15:00.000Z",
+      "actual": 24.1,
+      "consensus": 22.5,
+      "prior": 20.8,
+      "priorRevised": null,
+      "priorLatest": 17.6,
+      "surprise": 1.6,
+      "actualLatest": 18.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 24.1,
+          "to": 18.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2015-01",
+      "releaseAt": "2015-02-04T13:15:00.000Z",
+      "actual": 21.3,
+      "consensus": 22.3,
+      "prior": 24.1,
+      "priorRevised": null,
+      "priorLatest": 18.3,
+      "surprise": -1,
+      "actualLatest": 27.2,
+      "revisions": [
+        {
+          "at": null,
+          "from": 21.3,
+          "to": 27.2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2015-02",
+      "releaseAt": "2015-03-04T13:15:00.000Z",
+      "actual": 21.2,
+      "consensus": 21.9,
+      "prior": 21.3,
+      "priorRevised": null,
+      "priorLatest": 27.2,
+      "surprise": -0.7,
+      "actualLatest": 25.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 21.2,
+          "to": 25.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2015-03",
+      "releaseAt": "2015-04-01T12:15:00.000Z",
+      "actual": 18.9,
+      "consensus": 22.5,
+      "prior": 21.2,
+      "priorRevised": null,
+      "priorLatest": 25.3,
+      "surprise": -3.6,
+      "actualLatest": 20.6,
+      "revisions": [
+        {
+          "at": null,
+          "from": 18.9,
+          "to": 20.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2015-04",
+      "releaseAt": "2015-05-06T12:15:00.000Z",
+      "actual": 16.9,
+      "consensus": 20,
+      "prior": 18.9,
+      "priorRevised": null,
+      "priorLatest": 20.6,
+      "surprise": -3.1,
+      "actualLatest": 20,
+      "revisions": [
+        {
+          "at": null,
+          "from": 16.9,
+          "to": 20,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2015-05",
+      "releaseAt": "2015-06-03T12:15:00.000Z",
+      "actual": 20.1,
+      "consensus": 20,
+      "prior": 16.9,
+      "priorRevised": null,
+      "priorLatest": 20,
+      "surprise": 0.1,
+      "actualLatest": 16.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 20.1,
+          "to": 16.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2015-06",
+      "releaseAt": "2015-07-01T12:15:00.000Z",
+      "actual": 23.7,
+      "consensus": 21.8,
+      "prior": 20.1,
+      "priorRevised": null,
+      "priorLatest": 16.9,
+      "surprise": 1.9,
+      "actualLatest": 21.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": 23.7,
+          "to": 21.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2015-07",
+      "releaseAt": "2015-08-05T12:15:00.000Z",
+      "actual": 18.5,
+      "consensus": 21.5,
+      "prior": 23.7,
+      "priorRevised": null,
+      "priorLatest": 21.1,
+      "surprise": -3,
+      "actualLatest": 29.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 18.5,
+          "to": 29.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2015-08",
+      "releaseAt": "2015-09-02T12:15:00.000Z",
+      "actual": 19,
+      "consensus": 20,
+      "prior": 18.5,
+      "priorRevised": null,
+      "priorLatest": 29.3,
+      "surprise": -1,
+      "actualLatest": 20.8,
+      "revisions": [
+        {
+          "at": null,
+          "from": 19,
+          "to": 20.8,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2015-10",
+      "releaseAt": "2015-11-04T13:15:00.000Z",
+      "actual": 18.2,
+      "consensus": 18,
+      "prior": 20,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 0.2,
+      "actualLatest": 23.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": 18.2,
+          "to": 23.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2015-11",
+      "releaseAt": "2015-12-02T13:15:00.000Z",
+      "actual": 21.7,
+      "consensus": 19,
+      "prior": 18.2,
+      "priorRevised": null,
+      "priorLatest": 23.7,
+      "surprise": 2.7,
+      "actualLatest": 20.4,
+      "revisions": [
+        {
+          "at": "2016-01-06T13:15:00.000Z",
+          "from": 21.7,
+          "to": 19.3,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 21.7,
+          "to": 20.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2015-12",
+      "releaseAt": "2016-01-06T13:15:00.000Z",
+      "actual": 25.7,
+      "consensus": 19.8,
+      "prior": 21.7,
+      "priorRevised": 19.3,
+      "priorLatest": 20.4,
+      "surprise": 5.9,
+      "actualLatest": 16.3,
+      "revisions": [
+        {
+          "at": "2016-02-03T13:15:00.000Z",
+          "from": 25.7,
+          "to": 28.7,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 25.7,
+          "to": 16.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2016-01",
+      "releaseAt": "2016-02-03T13:15:00.000Z",
+      "actual": 20.5,
+      "consensus": 19.5,
+      "prior": 25.7,
+      "priorRevised": 28.7,
+      "priorLatest": 16.3,
+      "surprise": 1,
+      "actualLatest": 13.6,
+      "revisions": [
+        {
+          "at": "2016-03-02T13:15:00.000Z",
+          "from": 20.5,
+          "to": 19.3,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 20.5,
+          "to": 13.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2016-02",
+      "releaseAt": "2016-03-02T13:15:00.000Z",
+      "actual": 21.4,
+      "consensus": 19,
+      "prior": 20.5,
+      "priorRevised": 19.3,
+      "priorLatest": 13.6,
+      "surprise": 2.4,
+      "actualLatest": 12.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 21.4,
+          "to": 12.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2016-04",
+      "releaseAt": "2016-05-04T12:15:00.000Z",
+      "actual": 15.6,
+      "consensus": 19.5,
+      "prior": 20,
+      "priorRevised": 20.1,
+      "priorLatest": null,
+      "surprise": -3.9,
+      "actualLatest": 20.8,
+      "revisions": [
+        {
+          "at": "2016-06-02T12:15:00.000Z",
+          "from": 15.6,
+          "to": 14.9,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 15.6,
+          "to": 20.8,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2016-05",
+      "releaseAt": "2016-06-02T12:15:00.000Z",
+      "actual": 17.3,
+      "consensus": 17.3,
+      "prior": 15.6,
+      "priorRevised": 14.9,
+      "priorLatest": 20.8,
+      "surprise": 0,
+      "actualLatest": 12.1,
+      "revisions": [
+        {
+          "at": "2016-07-07T12:15:00.000Z",
+          "from": 17.3,
+          "to": 18.1,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 17.3,
+          "to": 12.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2016-06",
+      "releaseAt": "2016-07-07T12:15:00.000Z",
+      "actual": 17.2,
+      "consensus": 16,
+      "prior": 17.3,
+      "priorRevised": 18.1,
+      "priorLatest": 12.1,
+      "surprise": 1.2,
+      "actualLatest": 13.7,
+      "revisions": [
+        {
+          "at": "2016-08-03T12:15:00.000Z",
+          "from": 17.2,
+          "to": 17.1,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 17.2,
+          "to": 13.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2016-07",
+      "releaseAt": "2016-08-03T12:15:00.000Z",
+      "actual": 17.9,
+      "consensus": 17,
+      "prior": 17.2,
+      "priorRevised": 17.1,
+      "priorLatest": 13.7,
+      "surprise": 0.9,
+      "actualLatest": 12.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 17.9,
+          "to": 12.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2016-09",
+      "releaseAt": "2016-10-05T12:15:00.000Z",
+      "actual": 15.4,
+      "consensus": 16.5,
+      "prior": 17.7,
+      "priorRevised": 17.5,
+      "priorLatest": null,
+      "surprise": -1.1,
+      "actualLatest": 21.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 15.4,
+          "to": 21.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2016-10",
+      "releaseAt": "2016-11-02T12:15:00.000Z",
+      "actual": 14.7,
+      "consensus": 16.5,
+      "prior": 15.4,
+      "priorRevised": null,
+      "priorLatest": 21.3,
+      "surprise": -1.8,
+      "actualLatest": 20.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 14.7,
+          "to": 20.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2016-12",
+      "releaseAt": "2017-01-05T13:15:00.000Z",
+      "actual": 15.3,
+      "consensus": 17.5,
+      "prior": 21.6,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -2.2,
+      "actualLatest": 32.7,
+      "revisions": [
+        {
+          "at": "2017-02-01T13:15:00.000Z",
+          "from": 15.3,
+          "to": 15.1,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 15.3,
+          "to": 32.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2017-01",
+      "releaseAt": "2017-02-01T13:15:00.000Z",
+      "actual": 24.6,
+      "consensus": 16.8,
+      "prior": 15.3,
+      "priorRevised": 15.1,
+      "priorLatest": 32.7,
+      "surprise": 7.8,
+      "actualLatest": 19.2,
+      "revisions": [
+        {
+          "at": null,
+          "from": 24.6,
+          "to": 19.2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2017-02",
+      "releaseAt": "2017-03-08T13:15:00.000Z",
+      "actual": 29.8,
+      "consensus": 18.7,
+      "prior": 24.6,
+      "priorRevised": null,
+      "priorLatest": 19.2,
+      "surprise": 11.1,
+      "actualLatest": 17.6,
+      "revisions": [
+        {
+          "at": null,
+          "from": 29.8,
+          "to": 17.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2017-03",
+      "releaseAt": "2017-04-05T12:15:00.000Z",
+      "actual": 26.3,
+      "consensus": 18.5,
+      "prior": 29.8,
+      "priorRevised": null,
+      "priorLatest": 17.6,
+      "surprise": 7.8,
+      "actualLatest": 10.6,
+      "revisions": [
+        {
+          "at": null,
+          "from": 26.3,
+          "to": 10.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2017-04",
+      "releaseAt": "2017-05-03T12:15:00.000Z",
+      "actual": 17.7,
+      "consensus": 17.5,
+      "prior": 26.3,
+      "priorRevised": null,
+      "priorLatest": 10.6,
+      "surprise": 0.2,
+      "actualLatest": 13.8,
+      "revisions": [
+        {
+          "at": null,
+          "from": 17.7,
+          "to": 13.8,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2017-05",
+      "releaseAt": "2017-06-01T12:15:00.000Z",
+      "actual": 25.3,
+      "consensus": 18,
+      "prior": 17.7,
+      "priorRevised": null,
+      "priorLatest": 13.8,
+      "surprise": 7.3,
+      "actualLatest": 15.6,
+      "revisions": [
+        {
+          "at": null,
+          "from": 25.3,
+          "to": 15.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2017-06",
+      "releaseAt": "2017-07-06T12:15:00.000Z",
+      "actual": 15.8,
+      "consensus": 18.5,
+      "prior": 25.3,
+      "priorRevised": null,
+      "priorLatest": 15.6,
+      "surprise": -2.7,
+      "actualLatest": 22.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": 15.8,
+          "to": 22.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2017-07",
+      "releaseAt": "2017-08-02T12:15:00.000Z",
+      "actual": 17.8,
+      "consensus": 19,
+      "prior": 15.8,
+      "priorRevised": null,
+      "priorLatest": 22.1,
+      "surprise": -1.2,
+      "actualLatest": 19,
+      "revisions": [
+        {
+          "at": null,
+          "from": 17.8,
+          "to": 19,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2017-09",
+      "releaseAt": "2017-10-04T12:15:00.000Z",
+      "actual": 13.5,
+      "consensus": 13.5,
+      "prior": 23.7,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 0,
+      "actualLatest": 17.2,
+      "revisions": [
+        {
+          "at": null,
+          "from": 13.5,
+          "to": 17.2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2017-10",
+      "releaseAt": "2017-11-01T12:15:00.000Z",
+      "actual": 23.5,
+      "consensus": 20,
+      "prior": 13.5,
+      "priorRevised": null,
+      "priorLatest": 17.2,
+      "surprise": 3.5,
+      "actualLatest": 11.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": 23.5,
+          "to": 11.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2017-11",
+      "releaseAt": "2017-12-06T13:15:00.000Z",
+      "actual": 19,
+      "consensus": 19,
+      "prior": 23.5,
+      "priorRevised": null,
+      "priorLatest": 11.1,
+      "surprise": 0,
+      "actualLatest": 17.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 19,
+          "to": 17.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2017-12",
+      "releaseAt": "2018-01-04T13:15:00.000Z",
+      "actual": 25,
+      "consensus": 19,
+      "prior": 19,
+      "priorRevised": null,
+      "priorLatest": 17.9,
+      "surprise": 6,
+      "actualLatest": 17.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 25,
+          "to": 17.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2018-02",
+      "releaseAt": "2018-03-07T13:15:00.000Z",
+      "actual": 23.5,
+      "consensus": 20,
+      "prior": 23.4,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 3.5,
+      "actualLatest": 26.3,
+      "revisions": [
+        {
+          "at": "2018-04-04T12:15:00.000Z",
+          "from": 23.5,
+          "to": 24.6,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 23.5,
+          "to": 26.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2018-03",
+      "releaseAt": "2018-04-04T12:15:00.000Z",
+      "actual": 24.1,
+      "consensus": 21,
+      "prior": 23.5,
+      "priorRevised": 24.6,
+      "priorLatest": 26.3,
+      "surprise": 3.1,
+      "actualLatest": 17.7,
+      "revisions": [
+        {
+          "at": "2018-05-02T12:15:00.000Z",
+          "from": 24.1,
+          "to": 22.8,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 24.1,
+          "to": 17.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2018-04",
+      "releaseAt": "2018-05-02T12:15:00.000Z",
+      "actual": 20.4,
+      "consensus": 19.8,
+      "prior": 24.1,
+      "priorRevised": 22.8,
+      "priorLatest": 17.7,
+      "surprise": 0.6,
+      "actualLatest": 17.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 20.4,
+          "to": 17.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2018-06",
+      "releaseAt": "2018-07-05T12:15:00.000Z",
+      "actual": 17.7,
+      "consensus": 19,
+      "prior": 17.8,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -1.3,
+      "actualLatest": 20.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": 17.7,
+          "to": 20.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2018-07",
+      "releaseAt": "2018-08-01T12:15:00.000Z",
+      "actual": 21.9,
+      "consensus": 18.6,
+      "prior": 17.7,
+      "priorRevised": null,
+      "priorLatest": 20.7,
+      "surprise": 3.3,
+      "actualLatest": 18.2,
+      "revisions": [
+        {
+          "at": null,
+          "from": 21.9,
+          "to": 18.2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2018-08",
+      "releaseAt": "2018-09-06T12:15:00.000Z",
+      "actual": 16.3,
+      "consensus": 20,
+      "prior": 21.9,
+      "priorRevised": null,
+      "priorLatest": 18.2,
+      "surprise": -3.7,
+      "actualLatest": 17.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 16.3,
+          "to": 17.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2018-09",
+      "releaseAt": "2018-10-03T12:15:00.000Z",
+      "actual": 23,
+      "consensus": 18.4,
+      "prior": 16.3,
+      "priorRevised": null,
+      "priorLatest": 17.4,
+      "surprise": 4.6,
+      "actualLatest": 7.6,
+      "revisions": [
+        {
+          "at": null,
+          "from": 23,
+          "to": 7.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2018-11",
+      "releaseAt": "2018-12-06T13:15:00.000Z",
+      "actual": 17.9,
+      "consensus": 19.5,
+      "prior": 22.7,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -1.6,
+      "actualLatest": 21,
+      "revisions": [
+        {
+          "at": null,
+          "from": 17.9,
+          "to": 21,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2018-12",
+      "releaseAt": "2019-01-03T13:15:00.000Z",
+      "actual": 27.1,
+      "consensus": 18,
+      "prior": 17.9,
+      "priorRevised": null,
+      "priorLatest": 21,
+      "surprise": 9.1,
+      "actualLatest": 17.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 27.1,
+          "to": 17.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2019-02",
+      "releaseAt": "2019-03-06T13:15:00.000Z",
+      "actual": 18.3,
+      "consensus": 19,
+      "prior": 21.3,
+      "priorRevised": 30,
+      "priorLatest": null,
+      "surprise": -0.7,
+      "actualLatest": 22.9,
+      "revisions": [
+        {
+          "at": "2019-04-03T12:15:00.000Z",
+          "from": 18.3,
+          "to": 19.7,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 18.3,
+          "to": 22.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2019-03",
+      "releaseAt": "2019-04-03T12:15:00.000Z",
+      "actual": 12.9,
+      "consensus": 17.5,
+      "prior": 18.3,
+      "priorRevised": 19.7,
+      "priorLatest": 22.9,
+      "surprise": -4.6,
+      "actualLatest": 10.2,
+      "revisions": [
+        {
+          "at": "2019-05-01T12:15:00.000Z",
+          "from": 12.9,
+          "to": 15.1,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 12.9,
+          "to": 10.2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2019-04",
+      "releaseAt": "2019-05-01T12:15:00.000Z",
+      "actual": 27.5,
+      "consensus": 18,
+      "prior": 12.9,
+      "priorRevised": 15.1,
+      "priorLatest": 10.2,
+      "surprise": 9.5,
+      "actualLatest": 9.5,
+      "revisions": [
+        {
+          "at": "2019-06-05T12:15:00.000Z",
+          "from": 27.5,
+          "to": 27.1,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 27.5,
+          "to": 9.5,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2019-05",
+      "releaseAt": "2019-06-05T12:15:00.000Z",
+      "actual": 2.7,
+      "consensus": 18.5,
+      "prior": 27.5,
+      "priorRevised": 27.1,
+      "priorLatest": 9.5,
+      "surprise": -15.8,
+      "actualLatest": 13.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 2.7,
+          "to": 13.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2019-06",
+      "releaseAt": "2019-07-03T12:15:00.000Z",
+      "actual": 10.2,
+      "consensus": 14,
+      "prior": 2.7,
+      "priorRevised": null,
+      "priorLatest": 13.9,
+      "surprise": -3.8,
+      "actualLatest": 9.2,
+      "revisions": [
+        {
+          "at": null,
+          "from": 10.2,
+          "to": 9.2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2019-08",
+      "releaseAt": "2019-09-05T12:15:00.000Z",
+      "actual": 19.5,
+      "consensus": 14.8,
+      "prior": 15.6,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 4.7,
+      "actualLatest": 9.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": 19.5,
+          "to": 9.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2019-09",
+      "releaseAt": "2019-10-02T12:15:00.000Z",
+      "actual": 13.5,
+      "consensus": 14,
+      "prior": 19.5,
+      "priorRevised": null,
+      "priorLatest": 9.7,
+      "surprise": -0.5,
+      "actualLatest": 5.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": 13.5,
+          "to": 5.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2019-11",
+      "releaseAt": "2019-12-04T13:15:00.000Z",
+      "actual": 6.7,
+      "consensus": 13.5,
+      "prior": 12.5,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -6.8,
+      "actualLatest": 5.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 6.7,
+          "to": 5.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2019-12",
+      "releaseAt": "2020-01-08T13:15:00.000Z",
+      "actual": 20.2,
+      "consensus": 16,
+      "prior": 6.7,
+      "priorRevised": null,
+      "priorLatest": 5.4,
+      "surprise": 4.2,
+      "actualLatest": 8,
+      "revisions": [
+        {
+          "at": null,
+          "from": 20.2,
+          "to": 8,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2020-01",
+      "releaseAt": "2020-02-05T13:15:00.000Z",
+      "actual": 29.1,
+      "consensus": 15.8,
+      "prior": 20.2,
+      "priorRevised": null,
+      "priorLatest": 8,
+      "surprise": 13.3,
+      "actualLatest": -6.5,
+      "revisions": [
+        {
+          "at": null,
+          "from": 29.1,
+          "to": -6.5,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2020-02",
+      "releaseAt": "2020-03-04T13:15:00.000Z",
+      "actual": 18.3,
+      "consensus": 17,
+      "prior": 29.1,
+      "priorRevised": null,
+      "priorLatest": -6.5,
+      "surprise": 1.3,
+      "actualLatest": -12.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 18.3,
+          "to": -12.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2020-03",
+      "releaseAt": "2020-04-01T12:15:00.000Z",
+      "actual": -2.7,
+      "consensus": -15,
+      "prior": 18.3,
+      "priorRevised": null,
+      "priorLatest": -12.9,
+      "surprise": 12.3,
+      "actualLatest": -18.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": -2.7,
+          "to": -18.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2020-05",
+      "releaseAt": "2020-06-03T12:15:00.000Z",
+      "actual": -276,
+      "consensus": null,
+      "prior": null,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": null,
+      "actualLatest": -182.8,
+      "revisions": [
+        {
+          "at": null,
+          "from": -276,
+          "to": -182.8,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2020-06",
+      "releaseAt": "2020-07-01T12:15:00.000Z",
+      "actual": 236.9,
+      "consensus": 290,
+      "prior": -276,
+      "priorRevised": null,
+      "priorLatest": -182.8,
+      "surprise": -53.1,
+      "actualLatest": -154.2,
+      "revisions": [
+        {
+          "at": null,
+          "from": 236.9,
+          "to": -154.2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2020-07",
+      "releaseAt": "2020-08-05T12:15:00.000Z",
+      "actual": 16.7,
+      "consensus": 120,
+      "prior": 236.9,
+      "priorRevised": null,
+      "priorLatest": -154.2,
+      "surprise": -103.3,
+      "actualLatest": -84.2,
+      "revisions": [
+        {
+          "at": null,
+          "from": 16.7,
+          "to": -84.2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2020-08",
+      "releaseAt": "2020-09-02T12:15:00.000Z",
+      "actual": 42.8,
+      "consensus": 100,
+      "prior": 16.7,
+      "priorRevised": null,
+      "priorLatest": -84.2,
+      "surprise": -57.2,
+      "actualLatest": -35.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": 42.8,
+          "to": -35.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2020-10",
+      "releaseAt": "2020-11-04T13:15:00.000Z",
+      "actual": 36.5,
+      "consensus": 65,
+      "prior": 74.9,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -28.5,
+      "actualLatest": 21.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 36.5,
+          "to": 21.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2020-12",
+      "releaseAt": "2021-01-06T13:15:00.000Z",
+      "actual": -12.3,
+      "consensus": 7.5,
+      "prior": 30.7,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -19.8,
+      "actualLatest": 18.8,
+      "revisions": [
+        {
+          "at": null,
+          "from": -12.3,
+          "to": 18.8,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2021-01",
+      "releaseAt": "2021-02-03T13:15:00.000Z",
+      "actual": 17.4,
+      "consensus": 5,
+      "prior": -12.3,
+      "priorRevised": null,
+      "priorLatest": 18.8,
+      "surprise": 12.4,
+      "actualLatest": -8.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 17.4,
+          "to": -8.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2021-02",
+      "releaseAt": "2021-03-03T13:15:00.000Z",
+      "actual": 11.7,
+      "consensus": 20,
+      "prior": 17.4,
+      "priorRevised": null,
+      "priorLatest": -8.3,
+      "surprise": -8.3,
+      "actualLatest": -19.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 11.7,
+          "to": -19.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2021-04",
+      "releaseAt": "2021-05-05T12:15:00.000Z",
+      "actual": 74.2,
+      "consensus": 90,
+      "prior": 51.7,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -15.8,
+      "actualLatest": 4.6,
+      "revisions": [
+        {
+          "at": null,
+          "from": 74.2,
+          "to": 4.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2021-05",
+      "releaseAt": "2021-06-03T12:15:00.000Z",
+      "actual": 97.8,
+      "consensus": 65,
+      "prior": 74.2,
+      "priorRevised": null,
+      "priorLatest": 4.6,
+      "surprise": 32.8,
+      "actualLatest": 7.2,
+      "revisions": [
+        {
+          "at": null,
+          "from": 97.8,
+          "to": 7.2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2021-07",
+      "releaseAt": "2021-08-04T12:15:00.000Z",
+      "actual": 33,
+      "consensus": 69,
+      "prior": 69.2,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -36,
+      "actualLatest": 57.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 33,
+          "to": 57.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2021-08",
+      "releaseAt": "2021-09-01T12:15:00.000Z",
+      "actual": 37.4,
+      "consensus": 62.5,
+      "prior": 33,
+      "priorRevised": null,
+      "priorLatest": 57.3,
+      "surprise": -25.1,
+      "actualLatest": 59.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": 37.4,
+          "to": 59.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2021-09",
+      "releaseAt": "2021-10-06T12:15:00.000Z",
+      "actual": 56.8,
+      "consensus": 43,
+      "prior": 37.4,
+      "priorRevised": null,
+      "priorLatest": 59.7,
+      "surprise": 13.8,
+      "actualLatest": 71.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 56.8,
+          "to": 71.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2021-10",
+      "releaseAt": "2021-11-03T12:15:00.000Z",
+      "actual": 57.1,
+      "consensus": 40,
+      "prior": 56.8,
+      "priorRevised": null,
+      "priorLatest": 71.4,
+      "surprise": 17.1,
+      "actualLatest": 67.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 57.1,
+          "to": 67.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2021-11",
+      "releaseAt": "2021-12-01T13:15:00.000Z",
+      "actual": 53.4,
+      "consensus": 52.5,
+      "prior": 57.1,
+      "priorRevised": null,
+      "priorLatest": 67.9,
+      "surprise": 0.9,
+      "actualLatest": 85.8,
+      "revisions": [
+        {
+          "at": "2022-01-05T13:15:00.000Z",
+          "from": 53.4,
+          "to": 50.5,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 53.4,
+          "to": 85.8,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2021-12",
+      "releaseAt": "2022-01-05T13:15:00.000Z",
+      "actual": 80.7,
+      "consensus": 41,
+      "prior": 53.4,
+      "priorRevised": 50.5,
+      "priorLatest": 85.8,
+      "surprise": 39.7,
+      "actualLatest": 94.7,
+      "revisions": [
+        {
+          "at": "2022-02-02T13:15:00.000Z",
+          "from": 80.7,
+          "to": 77.6,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 80.7,
+          "to": 94.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2022-01",
+      "releaseAt": "2022-02-02T13:15:00.000Z",
+      "actual": -30.1,
+      "consensus": 18.4,
+      "prior": 80.7,
+      "priorRevised": 77.6,
+      "priorLatest": 94.7,
+      "surprise": -48.5,
+      "actualLatest": 47.1,
+      "revisions": [
+        {
+          "at": "2022-03-02T13:15:00.000Z",
+          "from": -30.1,
+          "to": 50.9,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": -30.1,
+          "to": 47.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2022-02",
+      "releaseAt": "2022-03-02T13:15:00.000Z",
+      "actual": 47.5,
+      "consensus": 37.5,
+      "prior": -30.1,
+      "priorRevised": 50.9,
+      "priorLatest": 47.1,
+      "surprise": 10,
+      "actualLatest": 58.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 47.5,
+          "to": 58.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2022-04",
+      "releaseAt": "2022-05-04T12:15:00.000Z",
+      "actual": 24.7,
+      "consensus": 39.5,
+      "prior": 45.5,
+      "priorRevised": 47.9,
+      "priorLatest": null,
+      "surprise": -14.8,
+      "actualLatest": 68.5,
+      "revisions": [
+        {
+          "at": "2022-06-02T12:15:00.000Z",
+          "from": 24.7,
+          "to": 20.2,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 24.7,
+          "to": 68.5,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2022-05",
+      "releaseAt": "2022-06-02T12:15:00.000Z",
+      "actual": 12.8,
+      "consensus": 30,
+      "prior": 24.7,
+      "priorRevised": 20.2,
+      "priorLatest": 68.5,
+      "surprise": -17.2,
+      "actualLatest": 30.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 12.8,
+          "to": 30.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2022-09",
+      "releaseAt": "2022-10-05T12:15:00.000Z",
+      "actual": 20.8,
+      "consensus": 20,
+      "prior": 13.2,
+      "priorRevised": 18.5,
+      "priorLatest": null,
+      "surprise": 0.8,
+      "actualLatest": 33.9,
+      "revisions": [
+        {
+          "at": "2022-11-02T12:15:00.000Z",
+          "from": 20.8,
+          "to": 19.2,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 20.8,
+          "to": 33.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2022-10",
+      "releaseAt": "2022-11-02T12:15:00.000Z",
+      "actual": 23.9,
+      "consensus": 18.5,
+      "prior": 20.8,
+      "priorRevised": 19.2,
+      "priorLatest": 33.9,
+      "surprise": 5.4,
+      "actualLatest": 25.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": 23.9,
+          "to": 25.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2022-12",
+      "releaseAt": "2023-01-05T13:15:00.000Z",
+      "actual": 23.5,
+      "consensus": 15,
+      "prior": 12.7,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 8.5,
+      "actualLatest": 19.1,
+      "revisions": [
+        {
+          "at": "2023-02-01T13:15:00.000Z",
+          "from": 23.5,
+          "to": 25.3,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 23.5,
+          "to": 19.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2023-01",
+      "releaseAt": "2023-02-01T13:15:00.000Z",
+      "actual": 10.6,
+      "consensus": 18,
+      "prior": 23.5,
+      "priorRevised": 25.3,
+      "priorLatest": 19.1,
+      "surprise": -7.4,
+      "actualLatest": 18.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": 10.6,
+          "to": 18.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2023-02",
+      "releaseAt": "2023-03-08T13:15:00.000Z",
+      "actual": 24.2,
+      "consensus": 20,
+      "prior": 10.6,
+      "priorRevised": null,
+      "priorLatest": 18.7,
+      "surprise": 4.2,
+      "actualLatest": 15,
+      "revisions": [
+        {
+          "at": "2023-04-05T12:15:00.000Z",
+          "from": 24.2,
+          "to": 26.1,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 24.2,
+          "to": 15,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2023-03",
+      "releaseAt": "2023-04-05T12:15:00.000Z",
+      "actual": 14.5,
+      "consensus": 20.5,
+      "prior": 24.2,
+      "priorRevised": 26.1,
+      "priorLatest": 15,
+      "surprise": -6,
+      "actualLatest": 7.6,
+      "revisions": [
+        {
+          "at": null,
+          "from": 14.5,
+          "to": 7.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2023-04",
+      "releaseAt": "2023-05-03T12:15:00.000Z",
+      "actual": 29.6,
+      "consensus": 15,
+      "prior": 14.5,
+      "priorRevised": null,
+      "priorLatest": 7.6,
+      "surprise": 14.6,
+      "actualLatest": 9.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": 29.6,
+          "to": 9.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2023-05",
+      "releaseAt": "2023-06-01T12:15:00.000Z",
+      "actual": 27.8,
+      "consensus": 17,
+      "prior": 29.6,
+      "priorRevised": null,
+      "priorLatest": 9.1,
+      "surprise": 10.8,
+      "actualLatest": 36,
+      "revisions": [
+        {
+          "at": "2023-07-06T12:15:00.000Z",
+          "from": 27.8,
+          "to": 26.7,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 27.8,
+          "to": 36,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2023-06",
+      "releaseAt": "2023-07-06T12:15:00.000Z",
+      "actual": 49.7,
+      "consensus": 22.5,
+      "prior": 27.8,
+      "priorRevised": 26.7,
+      "priorLatest": 36,
+      "surprise": 27.2,
+      "actualLatest": 48.3,
+      "revisions": [
+        {
+          "at": "2023-08-02T12:15:00.000Z",
+          "from": 49.7,
+          "to": 45.5,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 49.7,
+          "to": 48.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2023-07",
+      "releaseAt": "2023-08-02T12:15:00.000Z",
+      "actual": 32.4,
+      "consensus": 19,
+      "prior": 49.7,
+      "priorRevised": 45.5,
+      "priorLatest": 48.3,
+      "surprise": 13.4,
+      "actualLatest": 26.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 32.4,
+          "to": 26.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2023-09",
+      "releaseAt": "2023-10-04T12:15:00.000Z",
+      "actual": 8.9,
+      "consensus": 15,
+      "prior": 17.7,
+      "priorRevised": 18,
+      "priorLatest": null,
+      "surprise": -6.1,
+      "actualLatest": 3.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": 8.9,
+          "to": 3.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2023-10",
+      "releaseAt": "2023-11-01T12:15:00.000Z",
+      "actual": 11.3,
+      "consensus": 15,
+      "prior": 8.9,
+      "priorRevised": null,
+      "priorLatest": 3.7,
+      "surprise": -3.7,
+      "actualLatest": -2.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 11.3,
+          "to": -2.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2023-12",
+      "releaseAt": "2024-01-04T13:15:00.000Z",
+      "actual": 16.4,
+      "consensus": 12.5,
+      "prior": 10.3,
+      "priorRevised": 10.1,
+      "priorLatest": null,
+      "surprise": 3.9,
+      "actualLatest": 28.2,
+      "revisions": [
+        {
+          "at": null,
+          "from": 16.4,
+          "to": 28.2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2024-02",
+      "releaseAt": "2024-03-06T13:15:00.000Z",
+      "actual": 14,
+      "consensus": 15,
+      "prior": 10.7,
+      "priorRevised": 11.1,
+      "priorLatest": null,
+      "surprise": -1,
+      "actualLatest": -10.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": 14,
+          "to": -10.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2024-03",
+      "releaseAt": "2024-04-03T12:15:00.000Z",
+      "actual": 18.4,
+      "consensus": 15,
+      "prior": 14,
+      "priorRevised": null,
+      "priorLatest": -10.7,
+      "surprise": 3.4,
+      "actualLatest": -10.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 18.4,
+          "to": -10.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2024-04",
+      "releaseAt": "2024-05-01T12:15:00.000Z",
+      "actual": 19.2,
+      "consensus": 18,
+      "prior": 18.4,
+      "priorRevised": null,
+      "priorLatest": -10.3,
+      "surprise": 1.2,
+      "actualLatest": 4.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 19.2,
+          "to": 4.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2024-05",
+      "releaseAt": "2024-06-05T12:15:00.000Z",
+      "actual": 15.2,
+      "consensus": 17.5,
+      "prior": 19.2,
+      "priorRevised": null,
+      "priorLatest": 4.4,
+      "surprise": -2.3,
+      "actualLatest": 20.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": 15.2,
+          "to": 20.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2024-06",
+      "releaseAt": "2024-07-03T12:15:00.000Z",
+      "actual": 15,
+      "consensus": 16.5,
+      "prior": 15.2,
+      "priorRevised": null,
+      "priorLatest": 20.1,
+      "surprise": -1.5,
+      "actualLatest": 10.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 15,
+          "to": 10.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2024-08",
+      "releaseAt": "2024-09-05T12:15:00.000Z",
+      "actual": 9.9,
+      "consensus": 14.5,
+      "prior": 12.2,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -4.6,
+      "actualLatest": 4.6,
+      "revisions": [
+        {
+          "at": "2024-10-02T12:15:00.000Z",
+          "from": 9.9,
+          "to": 10.3,
+          "source": "wscn"
+        },
+        {
+          "at": null,
+          "from": 9.9,
+          "to": 4.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2024-09",
+      "releaseAt": "2024-10-02T12:15:00.000Z",
+      "actual": 14.3,
+      "consensus": 12.5,
+      "prior": 9.9,
+      "priorRevised": 10.3,
+      "priorLatest": 4.6,
+      "surprise": 1.8,
+      "actualLatest": -2.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": 14.3,
+          "to": -2.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2024-11",
+      "releaseAt": "2024-12-04T13:15:00.000Z",
+      "actual": 14.6,
+      "consensus": 15,
+      "prior": 23.3,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -0.4,
+      "actualLatest": 10.2,
+      "revisions": [
+        {
+          "at": null,
+          "from": 14.6,
+          "to": 10.2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2024-12",
+      "releaseAt": "2025-01-08T13:15:00.000Z",
+      "actual": 12.2,
+      "consensus": 14,
+      "prior": 14.6,
+      "priorRevised": null,
+      "priorLatest": 10.2,
+      "surprise": -1.8,
+      "actualLatest": 15.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": 12.2,
+          "to": 15.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2025-01",
+      "releaseAt": "2025-02-05T13:15:00.000Z",
+      "actual": 18.3,
+      "consensus": 15,
+      "prior": 12.2,
+      "priorRevised": null,
+      "priorLatest": 15.7,
+      "surprise": 3.3,
+      "actualLatest": 14,
+      "revisions": [
+        {
+          "at": null,
+          "from": 18.3,
+          "to": 14,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2025-02",
+      "releaseAt": "2025-03-05T13:15:00.000Z",
+      "actual": 7.7,
+      "consensus": 14,
+      "prior": 18.3,
+      "priorRevised": null,
+      "priorLatest": 14,
+      "surprise": -6.3,
+      "actualLatest": 1.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 7.7,
+          "to": 1.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2025-03",
+      "releaseAt": "2025-04-02T12:15:00.000Z",
+      "actual": 15.5,
+      "consensus": 12,
+      "prior": 7.7,
+      "priorRevised": null,
+      "priorLatest": 1.4,
+      "surprise": 3.5,
+      "actualLatest": -5.3,
+      "revisions": [
+        {
+          "at": null,
+          "from": 15.5,
+          "to": -5.3,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2025-05",
+      "releaseAt": "2025-06-04T12:15:00.000Z",
+      "actual": 3.7,
+      "consensus": 11.4,
+      "prior": 6.2,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -7.7,
+      "actualLatest": -2.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": 3.7,
+          "to": -2.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2025-06",
+      "releaseAt": "2025-07-02T12:15:00.000Z",
+      "actual": -3.3,
+      "consensus": 9.8,
+      "prior": 3.7,
+      "priorRevised": null,
+      "priorLatest": -2.4,
+      "surprise": -13.1,
+      "actualLatest": -0.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": -3.3,
+          "to": -0.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2025-08",
+      "releaseAt": "2025-09-04T12:15:00.000Z",
+      "actual": 5.4,
+      "consensus": 6.8,
+      "prior": 10.4,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": -1.4,
+      "actualLatest": 4.9,
+      "revisions": [
+        {
+          "at": null,
+          "from": 5.4,
+          "to": 4.9,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2025-09",
+      "releaseAt": "2025-10-01T12:15:00.000Z",
+      "actual": -3.2,
+      "consensus": 5.1,
+      "prior": 5.4,
+      "priorRevised": null,
+      "priorLatest": 4.9,
+      "surprise": -8.3,
+      "actualLatest": 8.8,
+      "revisions": [
+        {
+          "at": null,
+          "from": -3.2,
+          "to": 8.8,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2025-10",
+      "releaseAt": "2025-11-05T13:15:00.000Z",
+      "actual": 4.2,
+      "consensus": 3,
+      "prior": -3.2,
+      "priorRevised": null,
+      "priorLatest": 8.8,
+      "surprise": 1.2,
+      "actualLatest": 2,
+      "revisions": [
+        {
+          "at": null,
+          "from": 4.2,
+          "to": 2,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2025-11",
+      "releaseAt": "2025-12-03T13:15:00.000Z",
+      "actual": -3.2,
+      "consensus": 1,
+      "prior": 4.2,
+      "priorRevised": null,
+      "priorLatest": 2,
+      "surprise": -4.2,
+      "actualLatest": 7.4,
+      "revisions": [
+        {
+          "at": null,
+          "from": -3.2,
+          "to": 7.4,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2025-12",
+      "releaseAt": "2026-01-07T13:15:00.000Z",
+      "actual": 4.1,
+      "consensus": 5,
+      "prior": -3.2,
+      "priorRevised": null,
+      "priorLatest": 7.4,
+      "surprise": -0.9,
+      "actualLatest": 3.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": 4.1,
+          "to": 3.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2026-01",
+      "releaseAt": "2026-02-04T13:15:00.000Z",
+      "actual": 2.2,
+      "consensus": 4.5,
+      "prior": 4.1,
+      "priorRevised": null,
+      "priorLatest": 3.7,
+      "surprise": -2.3,
+      "actualLatest": 1.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": 2.2,
+          "to": 1.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2026-02",
+      "releaseAt": "2026-03-04T13:15:00.000Z",
+      "actual": 6.3,
+      "consensus": 5,
+      "prior": 2.2,
+      "priorRevised": null,
+      "priorLatest": 1.1,
+      "surprise": 1.3,
+      "actualLatest": 6.6,
+      "revisions": [
+        {
+          "at": null,
+          "from": 6.3,
+          "to": 6.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2026-03",
+      "releaseAt": "2026-04-01T12:15:00.000Z",
+      "actual": 6.2,
+      "consensus": 4,
+      "prior": 6.3,
+      "priorRevised": null,
+      "priorLatest": 6.6,
+      "surprise": 2.2,
+      "actualLatest": 6.1,
+      "revisions": [
+        {
+          "at": null,
+          "from": 6.2,
+          "to": 6.1,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2026-05",
+      "releaseAt": "2026-06-03T12:15:00.000Z",
+      "actual": 12.2,
+      "consensus": 12,
+      "prior": 10.9,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 0.2,
+      "actualLatest": 12.2,
+      "revisions": [],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": false
+    },
+    {
+      "period": "2026-06",
+      "releaseAt": "2026-07-01T12:15:00.000Z",
+      "actual": 9.8,
+      "consensus": 11.9,
+      "prior": 12.2,
+      "priorRevised": null,
+      "priorLatest": 12.2,
+      "surprise": -2.1,
+      "actualLatest": 9.5,
+      "revisions": [
+        {
+          "at": null,
+          "from": 9.8,
+          "to": 9.5,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2026-07",
+      "releaseAt": "2026-08-05T12:15:00.000Z",
+      "actual": 4.4,
+      "consensus": 6.5,
+      "prior": 9.8,
+      "priorRevised": null,
+      "priorLatest": 9.5,
+      "surprise": -2.1,
+      "actualLatest": 4.4,
+      "revisions": [],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": false
+    },
+    {
+      "period": "2026-08",
+      "releaseAt": "2026-09-02T12:15:00.000Z",
+      "actual": 3.8,
+      "consensus": 4.7,
+      "prior": 4.4,
+      "priorRevised": null,
+      "priorLatest": 4.4,
+      "surprise": -0.9,
+      "actualLatest": 3.6,
+      "revisions": [
+        {
+          "at": null,
+          "from": 3.8,
+          "to": 3.6,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2026-10",
+      "releaseAt": "2026-11-04T13:15:00.000Z",
+      "actual": 8.6,
+      "consensus": 6.7,
+      "prior": 9,
+      "priorRevised": null,
+      "priorLatest": null,
+      "surprise": 1.9,
+      "actualLatest": 6.7,
+      "revisions": [
+        {
+          "at": null,
+          "from": 8.6,
+          "to": 6.7,
+          "source": "series"
+        }
+      ],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": true
+    },
+    {
+      "period": "2026-11",
+      "releaseAt": "2026-12-02T13:15:00.000Z",
+      "actual": 7.6,
+      "consensus": 8,
+      "prior": 8.6,
+      "priorRevised": null,
+      "priorLatest": 6.7,
+      "surprise": -0.4,
+      "actualLatest": 7.6,
+      "revisions": [],
+      "ticker": "US121065",
+      "source": "wscn",
+      "revised": false
+    }
+  ],
+  "generatedAt": "2026-12-17T07:17:13.589Z"
+}

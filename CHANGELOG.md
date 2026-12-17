@@ -1,5 +1,56 @@
 # 更新日志
 
+## [3.16.0] - 2026-12-17
+
+### 新增：美国六项宏观指标的「一致预期 / 实际公布 / 前值修正」事件层
+
+宏观页原来只有公布值序列（`data/macro/<key>.json` 的 `{t,v}` 只存当前最新修订值），
+没有市场预期、预期差，也没有前值修订历史。本次为美国 CPI、ADP、非农、失业率、PPI、
+ISM 制造业 PMI 新增独立事件层；现有 20 项序列与 `daily.json` 契约保持不变。
+
+**数据源与口径**：
+
+- 事件源用华尔街见闻财经日历非官方端点（免费无 key），按稳定 ticker 映射六项：
+  `US111017`（CPI）、`US121065`（ADP）、`US121058`（非农）、`US121050`（失业率）、
+  `US111042`（PPI）、`US151132`（ISM）。单次窗口最多约 8 天；晚间补采取最近 7 天并幂等合并。
+- 事件文档 `data/macro/events/<key>.json` 字段：`period / releaseAt / actual /
+  consensus / prior / priorRevised / priorLatest / surprise / actualLatest / revisions`；
+  列表摘要为 `data/macro/events/index.json`。
+- `actual` 是首次发布值，写入后不可变；后续变化只追加到 `revisions` 并更新 `actualLatest`。
+  WSCN 的 `previous` / `revised` 记为上一期修订；ADP 的 `revised` 实测长期为空，用
+  「初值 vs 当前官方序列」补出修订；PPI 的 5.7(WSCN) 与 5.71(FRED) 按事件小数位比较，
+  不算修订。
+- 历史起点 2010-01（WSCN 实测 2009-12 无数据）；`us_ppi` 源端在 2010~2013 没有
+  headline PPI 事件，实际从 2014-01 起；其余五项覆盖 2010-01 ~ 2026-11。
+
+**后端与定时链路**：
+
+- 新增 `src/macro-events.mjs`（解析、质量门、合并、修订记录、索引、`syncMacroEvents`）；
+  `src/portfolio.mjs` 新增 `fetchWscnCalendarWindow()`。
+- 新增 `scripts/backfill-macro-events.mjs`：2010-01-01 起按 7 天窗口回补，支持
+  `--from/--to/--dry-run/--pace`。
+- `scripts/refresh-macro-late.mjs` 在 23:30~02:00 晚间补采同一轮同步事件（失败不影响
+  现有月度与序列更新）；`.github/workflows/snapshot.yml` 的 path 过滤补新文件。
+- 回补落盘：`us_cpi` 201、`us_adp` 162、`us_nfp` 202、`us_unemployment` 202、
+  `us_ism` 203、`us_ppi` 153 条事件，合计约 500 KB。
+
+**前端**：
+
+- `assets/macro.js` 新增事件索引与单指标事件懒加载；`assets/app.js` 卡片增加
+  「预期 / 预期差」和「前值修正 / 前值 / 初值→现值」摘要行；详情弹窗新增最近 12 期
+  事件表（所属期、发布北京时间、公布、预期、预期差、前值）与修订记录列表。
+- `index.html` 宏观弹窗新增 `#mmEvents`；`assets/style.css` 配套样式；资源缓存串统一
+  升到 `20261217a`（`assets-version.lock.json` 已同步）。
+
+**验证**：
+
+- `node --test "tests/*.test.mjs"` 756/756 通过；新增 `tests/macro-events.test.mjs` 覆盖
+  解析/空值/单位/预期差/非农前值修正/ADP 补修订/PPI 小数位/初值不可变/幂等/数据文件。
+- `node scripts/refresh-macro-late.mjs --force --dry-run` 事件同步幂等输出
+  「macro/events 无变化」；本地浏览器验证卡片预期差与 ADP 弹窗事件表/修订记录。
+- 上线后需观察一轮真实美国 CPI/ADP 发布日的晚间补采时间；WSCN 为免费非官方源，
+  公开站点的再分发条款待确认。
+
 ## [3.15.2] - 2026-12-16
 
 ### 修复：伦敦金 / 布伦特等 24h 品种日 K 末根盘中滞后最长 6 小时
