@@ -4021,20 +4021,44 @@
       item.latest ? MD.fmtValue(item.latest.v, item) : '暂无数据'));
     const chg = MD.fmtChange(item);
     if (chg) card.appendChild(el('div', 'mc-chg ' + chg.dir, chg.text));
-    // 3.16.0：美国 6 项的发布事件（预期 / 预期差 / 前值修正）
+    // 3.16.0：美国 6 项的发布事件（预期 / 预期差 / 前值修正）。
+    // 3.16.1：固定两行事件槽位（第 1 行「预期 | 预期差」两列，第 2 行前值修正）；
+    // 同一专题内中国卡也保留同高空槽，避免 CN/US 混排时卡片高度与底部基线错位。
     const ev = opts && opts.event;
-    if (ev && ev.latest) {
-      const dec = Number.isFinite(Number(ev.decimals)) ? Number(ev.decimals) : 1;
-      const unit = ev.unit || item.unit || '';
-      const lt = ev.latest;
-      const row = el('div', 'mc-event');
-      row.appendChild(el('span', '', `预期 ${fmtEvNum(lt.consensus, dec, unit)}`));
-      const s = evNum(lt.surprise);
-      const dir = s === null ? '' : (s > 0 ? 'up' : (s < 0 ? 'down' : 'flat'));
-      row.appendChild(el('span', 'mc-surprise ' + dir, `预期差 ${s === null ? '—' : fmtEvSigned(s, dec)}`));
-      card.appendChild(row);
-      const rev = macroRevisionText(lt, dec, unit);
-      if (rev) card.appendChild(el('div', 'mc-rev', rev));
+    const reserveEventSlot = !!(opts && opts.reserveEventSlot);
+    if (reserveEventSlot) {
+      const slot = el('div', 'mc-event-slot');
+      if (ev && ev.latest) {
+        const dec = Number.isFinite(Number(ev.decimals)) ? Number(ev.decimals) : 1;
+        const unit = ev.unit || item.unit || '';
+        const lt = ev.latest;
+        const row = el('div', 'mc-event');
+        const expCell = el('span', 'mc-ev-cell');
+        expCell.appendChild(el('span', 'mc-ev-k', '预期'));
+        expCell.appendChild(el('span', 'mc-ev-v', fmtEvNum(lt.consensus, dec, unit)));
+        const surCell = el('span', 'mc-ev-cell');
+        surCell.appendChild(el('span', 'mc-ev-k', '预期差'));
+        const s = evNum(lt.surprise);
+        const dir = s === null ? '' : (s > 0 ? 'up' : (s < 0 ? 'down' : 'flat'));
+        surCell.appendChild(el('span', 'mc-ev-v mc-surprise ' + dir,
+          s === null ? '—' : fmtEvSigned(s, dec)));
+        row.appendChild(expCell);
+        row.appendChild(surCell);
+        slot.appendChild(row);
+        const rev = macroRevisionText(lt, dec, unit);
+        const revEl = el('div', 'mc-rev' + (rev ? '' : ' is-empty'), rev || '');
+        if (!rev) revEl.setAttribute('aria-hidden', 'true');
+        slot.appendChild(revEl);
+      } else {
+        slot.classList.add('is-empty');
+        slot.setAttribute('aria-hidden', 'true');
+        const phRow = el('div', 'mc-event');
+        phRow.appendChild(el('span', 'mc-ev-cell'));
+        phRow.appendChild(el('span', 'mc-ev-cell'));
+        slot.appendChild(phRow);
+        slot.appendChild(el('div', 'mc-rev is-empty'));
+      }
+      card.appendChild(slot);
     }
     const ft = el('div', 'mc-ft');
     ft.appendChild(el('span', 'mc-period',
@@ -4072,9 +4096,12 @@
     }
     sec.appendChild(hd);
     const grid = el('div', 'macro-grid');
+    // 专题里只要有美国事件指标，就给整组卡片统一保留两行事件槽（中国卡留空占位）。
+    const reserveEventSlot = list.some((it) => !!macroEventOf(it.key));
     list.forEach((it) => grid.appendChild(macroCard(it, {
       region: !!o.region,
       event: macroEventOf(it.key),
+      reserveEventSlot,
     })));
     sec.appendChild(grid);
     return sec;

@@ -247,9 +247,18 @@ test('接线：晚间补采调用事件同步；前端有事件索引/卡片预�
   assert.match(app, /loadMacroEventsForModal/);
   assert.match(app, /mc-event/);
   assert.match(app, /前值修正/);
+  // 3.16.1：固定两行事件槽位 + 同专题中国卡留槽 + 卡片纵向 flex
+  assert.match(app, /mc-event-slot/);
+  assert.match(app, /reserveEventSlot/);
+  assert.match(app, /mc-ev-cell/);
   const css = read('assets/style.css');
   assert.ok(css.includes('.mc-event {'));
   assert.ok(css.includes('.me-table {'));
+  assert.match(css, /\.mc-event-slot \{[^}]*grid-template-rows:\s*1\.25em\s+1\.25em/);
+  assert.match(css, /\.mc-event \{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1fr\)[^}]*white-space:\s*nowrap/);
+  assert.match(css, /\.mc-rev\.is-empty \{[^}]*visibility:\s*hidden/);
+  assert.match(css, /\.macro-card \{[^}]*display:\s*flex;[^}]*flex-direction:\s*column/);
+  assert.match(css, /\.mc-ft \{[^}]*margin-top:\s*auto/);
 });
 
 test('数据文件：2010-01 起的事件时间升序、值在护栏内、修订记录合法', () => {

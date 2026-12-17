@@ -1,5 +1,37 @@
 # 更新日志
 
+## [3.16.1] - 2026-12-17
+
+### 布局修复：宏观卡片固定事件槽位，恢复整齐网格
+
+3.16.0 给美国六项宏观卡片加「预期 / 预期差 / 前值修正」后，卡片高度随期次
+（是否有前值修正）和中国卡/美国卡是否带事件行而变化，破坏原有整齐网格：同一
+专题内卡片高矮不一、「所属期 / 图表› / 来源」基线错位，窄卡片下「预期 55.0
+预期差 +0.4」还会折到第二行。本次只改展示层，不动事件数据、接口与弹窗事件表。
+
+**改动**：
+
+- `assets/app.js`：`macroCard()` 在涨跌行后渲染固定两行事件槽 `.mc-event-slot`
+  （第 1 行「预期 | 预期差」两列，第 2 行固定「前值修正」占位，无修正也留空）；
+  `macroSection()` 对含事件指标的专题统一传入 `reserveEventSlot`，同一专题内的
+  中国卡也保留同高空槽。事件数值拆成 `.mc-ev-cell > .mc-ev-k + .mc-ev-v` 两列。
+- `assets/style.css`：`.macro-card` 改为纵向 flex + `height:100%`；`.mc-event`
+  改为两列 grid 并 `white-space:nowrap`，禁止预期信息折行；`.mc-rev` 固定行位、
+  单行省略；`.mc-ft` 用 `margin-top:auto` 让底部信息基线对齐。
+- `index.html` / `assets-version.lock.json`：缓存串升至 `20261217b`
+  （`app.js`、`style.css`、`fed-chart.js`、`search-history.js`；`macro.js` 未改）。
+- `tests/macro-events.test.mjs`：补充事件槽位、两列不换行、空占位与卡片纵向 flex
+  的源码契约断言。
+
+**验证**：
+
+- Chrome headless 实测 1024 / 1280 / 1600 / 768 / 820 / 390 / 375 共 7 个视口：
+  物价、就业、景气专题卡片高度差均为 0px，`.mc-period / .mc-more / .mc-ft /
+  .mc-src` 行内基线差均为 0px；6 条有效预期行高度 14.39px 单行不折行，20 个
+  数值单元格无截断；4 张中国卡空槽高 28.78px 与同组美国卡一致；全部视口无横向
+  溢出。
+- `node --test "tests/*.test.mjs"` 756/756 通过；`asset-version-guard.mjs` 通过。
+
 ## [3.16.0] - 2026-12-17
 
 ### 新增：美国六项宏观指标的「一致预期 / 实际公布 / 前值修正」事件层
