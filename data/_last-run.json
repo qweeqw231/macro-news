@@ -6,84 +6,84 @@
     "consecutiveSkips": 0
   },
   "runner": "cloud",
-  "startedAt": "2026-12-17T16:38:29.345Z",
-  "durationMs": 22788,
+  "startedAt": "2026-12-17T16:53:28.365Z",
+  "durationMs": 26836,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 14567
+      "ms": 13273
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
       "ok": true,
       "count": 50,
-      "ms": 1484
+      "ms": 2487
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 2423
+      "ms": 1292
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 621
+      "ms": 587
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 1815
+      "ms": 1200
     },
     {
       "id": "fed",
       "label": "美联储",
       "ok": true,
       "count": 20,
-      "ms": 1063
+      "ms": 632
     },
     {
       "id": "ecb",
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 1373
+      "ms": 1051
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 5264
+      "ms": 8356
     }
   ],
-  "quotes": 77,
-  "added": 10,
+  "quotes": 59,
+  "added": 12,
   "news": {
     "cap": 1800,
     "capped": false,
-    "candidates": 8682,
-    "kept": 8682,
+    "candidates": 7131,
+    "kept": 7131,
     "evicted": 0,
-    "deduped": 290,
+    "deduped": 285,
     "days": [
       {
         "day": "2026-12-17",
-        "incoming": 270,
-        "candidates": 1194,
-        "kept": 1194,
+        "incoming": 269,
+        "candidates": 1206,
+        "kept": 1206,
         "evicted": 0,
-        "deduped": 261,
-        "added": 10
+        "deduped": 257,
+        "added": 12
       },
       {
         "day": "2026-12-16",
@@ -120,16 +120,8 @@
         "evicted": 0,
         "deduped": 6,
         "added": 0
-      },
-      {
-        "day": "2026-12-10",
-        "incoming": 1,
-        "candidates": 1563,
-        "kept": 1563,
-        "evicted": 0,
-        "deduped": 1,
-        "added": 0
       }
     ]
-  }
+  },
+  "quoteError": "18/66 失败：东财批量失败：HTTP 502"
 }
