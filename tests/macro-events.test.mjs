@@ -256,7 +256,9 @@ test('接线：晚间补采调用事件同步；前端有事件索引/卡片预�
   assert.ok(css.includes('.me-table {'));
   assert.match(css, /\.mc-event-slot \{[^}]*grid-template-rows:\s*1\.25em\s+1\.25em/);
   assert.match(css, /\.mc-event \{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1fr\)[^}]*white-space:\s*nowrap/);
-  assert.match(css, /\.mc-rev\.is-empty \{[^}]*visibility:\s*hidden/);
+  // 3.16.2（L-04）：空槽由完全隐藏改为极淡占位说明，仍保留固定行高
+  assert.match(css, /\.mc-rev\.is-empty \{[^}]*color:\s*var\(--ink-faint\)/);
+  assert.doesNotMatch(css, /\.mc-rev\.is-empty \{[^}]*visibility:\s*hidden/);
   assert.match(css, /\.macro-card \{[^}]*display:\s*flex;[^}]*flex-direction:\s*column/);
   assert.match(css, /\.mc-ft \{[^}]*margin-top:\s*auto/);
 });

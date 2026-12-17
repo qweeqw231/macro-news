@@ -32,18 +32,18 @@ export const MACRO_SERIES = [
   { key: 'us10y', name: '10Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）', topic: 'us', section: 'rates' },
   { key: 'us30y', name: '30Y美债', unit: '%', freq: 'D', decimals: 2, source: '东方财富（中美国债收益率）', topic: 'us', section: 'rates' },
   { key: 'margin', name: '两融余额', unit: '亿元', freq: 'D', decimals: 2, source: '东方财富（三市两融）', topic: 'cn', section: 'credit' },
-  { key: 'social_financing', name: '社融增量', unit: '亿元', freq: 'M', decimals: 0, source: '人民银行 / 商务部数据中心', topic: 'cn', section: 'credit' },
-  { key: 'cpi', name: 'CPI同比', unit: '%', freq: 'M', decimals: 2, source: '国家统计局（东方财富）', topic: 'cn', section: 'prices' },
-  { key: 'pmi', name: '制造业PMI', unit: '', freq: 'M', decimals: 1, source: '国家统计局（东方财富）', topic: 'cn', section: 'business' },
+  { key: 'social_financing', name: '社融增量', unit: '亿元', freq: 'M', decimals: 0, betterWhen: 'up', source: '人民银行 / 商务部数据中心', topic: 'cn', section: 'credit' },
+  { key: 'cpi', name: 'CPI同比', unit: '%', freq: 'M', decimals: 2, betterWhen: 'down', source: '国家统计局（东方财富）', topic: 'cn', section: 'prices' },
+  { key: 'pmi', name: '制造业PMI', unit: '', freq: 'M', decimals: 1, betterWhen: 'up', source: '国家统计局（东方财富）', topic: 'cn', section: 'business' },
   // 3.15.0：8 个中美关键月度指标（可行性见 docs/macro-key-indicators-feasibility.md）
-  { key: 'cn_ppi', name: '中国PPI同比', unit: '%', freq: 'M', decimals: 2, source: '国家统计局（东方财富）', topic: 'cn', section: 'prices' },
-  { key: 'cn_unemployment', name: '城镇调查失业率', unit: '%', freq: 'M', decimals: 1, source: '国家统计局', topic: 'cn', section: 'labour' },
-  { key: 'us_cpi', name: '美国CPI同比', unit: '%', freq: 'M', decimals: 1, source: '美国劳工部（东方财富）', topic: 'us', section: 'prices' },
-  { key: 'us_ppi', name: '美国PPI同比', unit: '%', freq: 'M', decimals: 2, source: 'FRED（PPIFID）', topic: 'us', section: 'prices' },
-  { key: 'us_ism', name: '美国ISM制造业PMI', unit: '', freq: 'M', decimals: 1, source: 'ISM（东方财富）', topic: 'us', section: 'business' },
-  { key: 'us_nfp', name: '美国新增非农', unit: '万', freq: 'M', decimals: 1, source: '美国劳工部（东方财富）', topic: 'us', section: 'labour' },
-  { key: 'us_unemployment', name: '美国失业率', unit: '%', freq: 'M', decimals: 1, source: '美国劳工部（东方财富）', topic: 'us', section: 'labour' },
-  { key: 'us_adp', name: '美国ADP就业', unit: '万', freq: 'M', decimals: 1, source: 'ADP National Employment Report', topic: 'us', section: 'labour' },
+  { key: 'cn_ppi', name: '中国PPI同比', unit: '%', freq: 'M', decimals: 2, betterWhen: 'down', source: '国家统计局（东方财富）', topic: 'cn', section: 'prices' },
+  { key: 'cn_unemployment', name: '城镇调查失业率', unit: '%', freq: 'M', decimals: 1, betterWhen: 'down', source: '国家统计局', topic: 'cn', section: 'labour' },
+  { key: 'us_cpi', name: '美国CPI同比', unit: '%', freq: 'M', decimals: 1, betterWhen: 'down', source: '美国劳工部（东方财富）', topic: 'us', section: 'prices' },
+  { key: 'us_ppi', name: '美国PPI同比', unit: '%', freq: 'M', decimals: 2, betterWhen: 'down', source: 'FRED（PPIFID）', topic: 'us', section: 'prices' },
+  { key: 'us_ism', name: '美国ISM制造业PMI', unit: '', freq: 'M', decimals: 1, betterWhen: 'up', source: 'ISM（东方财富）', topic: 'us', section: 'business' },
+  { key: 'us_nfp', name: '美国新增非农', unit: '万', freq: 'M', decimals: 1, betterWhen: 'up', source: '美国劳工部（东方财富）', topic: 'us', section: 'labour' },
+  { key: 'us_unemployment', name: '美国失业率', unit: '%', freq: 'M', decimals: 1, betterWhen: 'down', source: '美国劳工部（东方财富）', topic: 'us', section: 'labour' },
+  { key: 'us_adp', name: '美国ADP就业', unit: '万', freq: 'M', decimals: 1, betterWhen: 'up', source: 'ADP National Employment Report', topic: 'us', section: 'labour' },
 ];
 
 export const MACRO_SERIES_KEYS = MACRO_SERIES.map((m) => m.key);
@@ -199,6 +199,8 @@ export function buildMacroIndex(docs, generatedAt) {
       // 3.15.1：专题分组键（prices/labour/business/credit/rates），前端据此分段。
       // 只写 index.json，不改 daily.json / 单序列文件的 item 契约。
       section: meta.section,
+      // 3.16.2：经济含义方向（L-01）：up 越高越好、down 越低越好；null = 不判好坏，沿用符号涨跌色。
+      betterWhen: meta.betterWhen || null,
       latest: last ? { t: last.t, v: last.v } : null,
       prev: prev ? { t: prev.t, v: prev.v } : null,
       first: bars.length ? bars[0].t : null,

@@ -179,6 +179,37 @@
     return sliceRange(bars, rangeId, nowMs).length >= 2;
   }
 
+  // 3.16.2（审查 L-01）：经济含义方向。优先读 index.json 的 betterWhen，
+  // 缺失时按 key 兜底（防止老缓存 index 与新脚本混用时退回符号着色）。
+  const BETTER_WHEN = {
+    cpi: 'down', pmi: 'up', cn_ppi: 'down', cn_unemployment: 'down',
+    us_cpi: 'down', us_ppi: 'down', us_ism: 'up', us_nfp: 'up',
+    us_unemployment: 'down', us_adp: 'up', social_financing: 'up',
+  };
+
+  function betterWhenOf(item) {
+    if (!item) return null;
+    if (item.betterWhen === 'up' || item.betterWhen === 'down') return item.betterWhen;
+    return BETTER_WHEN[item.key] || null;
+  }
+
+  /**
+   * 涨跌色语义（L-01）：有 betterWhen 时输出 good（绿，有利）/ bad（红，不利）；
+   * 不判好坏的指标（国债收益率、两融余额）返回 up / down，沿用红涨绿跌符号色。
+   */
+  function changeDir(diff, betterWhen) {
+    if (!Number.isFinite(diff) || Math.abs(diff) < 1e-9) return 'flat';
+    if (betterWhen === 'up') return diff > 0 ? 'good' : 'bad';
+    if (betterWhen === 'down') return diff > 0 ? 'bad' : 'good';
+    return diff > 0 ? 'up' : 'down';
+  }
+
+  /** 3.16.2（L-03）：展示单位统一：万 → 万人；底层数据仍保留「万」，不改数据契约 */
+  function fmtUnit(unit) {
+    const u = String(unit || '');
+    return u === '万' ? '万人' : u;
+  }
+
   function fmtNum(v, decimals) {
     const d = Number.isFinite(decimals) ? decimals : 2;
     return Number(v).toLocaleString('zh-CN', {
@@ -188,29 +219,29 @@
 
   function fmtValue(v, item) {
     if (v === null || v === undefined || !Number.isFinite(Number(v))) return '—';
-    const unit = (item && item.unit) || '';
+    const unit = fmtUnit(item && item.unit);
     return fmtNum(Number(v), item && item.decimals) + unit;
   }
 
-  /** 环比文案：% 类用 pp（百分点），亿元用原单位 + 百分比，PMI 用指数点 */
+  /** 环比文案（L-02/L-03）：精度与数值共用 decimals；% 类用 pp；不再混拼相对百分比后缀 */
   function fmtChange(item) {
     const a = item && item.latest && Number(item.latest.v);
     const b = item && item.prev && Number(item.prev.v);
     if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
     const diff = a - b;
     const unit = (item && item.unit) || '';
+    const shownUnit = fmtUnit(unit);
     const dec = Number.isFinite(item.decimals) ? item.decimals : 2;
     const sign = diff > 0 ? '+' : (diff < 0 ? '' : '±');
     let text;
     if (unit === '%') {
-      text = `${sign}${diff.toFixed(2)}pp`;
+      text = `${sign}${diff.toFixed(dec)}pp`;
     } else if (unit === '') {
       text = `${sign}${diff.toFixed(dec)}`;
     } else {
-      text = `${sign}${fmtNum(diff, dec)}${unit}`;
-      if (b) text += `（${diff >= 0 ? '+' : ''}${((diff / b) * 100).toFixed(2)}%）`;
+      text = `${sign}${fmtNum(diff, dec)}${shownUnit}`;
     }
-    return { text, dir: diff > 0 ? 'up' : (diff < 0 ? 'down' : 'flat'), diff };
+    return { text, dir: changeDir(diff, betterWhenOf(item)), diff };
   }
 
   /** 所属期文案：日频原样，月频 `2026-10` → `2026年10月` */
@@ -254,5 +285,6 @@
     RANGES, loadIndex, loadSeries, loadEventsIndex, loadEvents,
     sliceRange, rangeUsable, aggregate,
     fmtValue, fmtChange, fmtPeriod, noteOf, tMs,
+    betterWhenOf, changeDir, fmtUnit,
   };
 })();

@@ -3939,16 +3939,20 @@
     const items = (macroEventsIndex && macroEventsIndex.items) || [];
     return items.find((x) => x && x.key === key) || null;
   }
+  // 3.16.2（审查 L-05）：前值/初值修正明确写「上修 / 下修」
+  function macroRevisionWord(from, to) {
+    return Number(to) > Number(from) ? '上修' : '下修';
+  }
   function macroRevisionText(lt, dec, unit) {
     if (!lt) return '';
     if (lt.prior != null && lt.priorRevised != null && evDiffers(lt.prior, lt.priorRevised, dec)) {
-      return `前值修正 ${fmtEvNum(lt.prior, dec, '')}→${fmtEvNum(lt.priorRevised, dec, unit)}`;
+      return `前值${macroRevisionWord(lt.prior, lt.priorRevised)} ${fmtEvNum(lt.prior, dec, '')}→${fmtEvNum(lt.priorRevised, dec, unit)}`;
     }
     if (lt.prior != null && lt.priorLatest != null && evDiffers(lt.prior, lt.priorLatest, dec)) {
-      return `前值 ${fmtEvNum(lt.prior, dec, '')}→${fmtEvNum(lt.priorLatest, dec, unit)}`;
+      return `前值${macroRevisionWord(lt.prior, lt.priorLatest)} ${fmtEvNum(lt.prior, dec, '')}→${fmtEvNum(lt.priorLatest, dec, unit)}`;
     }
     if (lt.revised && evDiffers(lt.actual, lt.actualLatest, dec)) {
-      return `初值 ${fmtEvNum(lt.actual, dec, '')}→现值 ${fmtEvNum(lt.actualLatest, dec, unit)}`;
+      return `初值${macroRevisionWord(lt.actual, lt.actualLatest)} ${fmtEvNum(lt.actual, dec, '')}→${fmtEvNum(lt.actualLatest, dec, unit)}`;
     }
     return '';
   }
@@ -4020,7 +4024,13 @@
     card.appendChild(el('div', 'mc-value',
       item.latest ? MD.fmtValue(item.latest.v, item) : '暂无数据'));
     const chg = MD.fmtChange(item);
-    if (chg) card.appendChild(el('div', 'mc-chg ' + chg.dir, chg.text));
+    if (chg) {
+      const chgEl = el('div', 'mc-chg ' + chg.dir);
+      // 3.16.2（审查 L-02）：变动行加口径标签，日频用「较前日」、月频用「环比」
+      chgEl.appendChild(el('span', 'mc-chg-k', item.freq === 'D' ? '较前日' : '环比'));
+      chgEl.appendChild(el('span', 'mc-chg-v', chg.text));
+      card.appendChild(chgEl);
+    }
     // 3.16.0：美国 6 项的发布事件（预期 / 预期差 / 前值修正）。
     // 3.16.1：固定两行事件槽位（第 1 行「预期 | 预期差」两列，第 2 行前值修正）；
     // 同一专题内中国卡也保留同高空槽，避免 CN/US 混排时卡片高度与底部基线错位。
@@ -4030,7 +4040,7 @@
       const slot = el('div', 'mc-event-slot');
       if (ev && ev.latest) {
         const dec = Number.isFinite(Number(ev.decimals)) ? Number(ev.decimals) : 1;
-        const unit = ev.unit || item.unit || '';
+        const unit = MD.fmtUnit(ev.unit || item.unit || '');
         const lt = ev.latest;
         const row = el('div', 'mc-event');
         const expCell = el('span', 'mc-ev-cell');
@@ -4039,31 +4049,31 @@
         const surCell = el('span', 'mc-ev-cell');
         surCell.appendChild(el('span', 'mc-ev-k', '预期差'));
         const s = evNum(lt.surprise);
-        const dir = s === null ? '' : (s > 0 ? 'up' : (s < 0 ? 'down' : 'flat'));
+        // 3.16.2（审查 L-01）：预期差按指标经济含义定色，不再只看正负号
+        const dir = s === null ? '' : MD.changeDir(s, MD.betterWhenOf(item));
         surCell.appendChild(el('span', 'mc-ev-v mc-surprise ' + dir,
           s === null ? '—' : fmtEvSigned(s, dec)));
         row.appendChild(expCell);
         row.appendChild(surCell);
         slot.appendChild(row);
         const rev = macroRevisionText(lt, dec, unit);
-        const revEl = el('div', 'mc-rev' + (rev ? '' : ' is-empty'), rev || '');
-        if (!rev) revEl.setAttribute('aria-hidden', 'true');
-        slot.appendChild(revEl);
+        // 3.16.2（审查 L-04）：第二行无修正数据时显示极淡说明，不再无用隐藏；
+        // 固定行高保留，仍满足 3.16.1 的同专题等高与基线对齐。
+        slot.appendChild(el('div', 'mc-rev' + (rev ? '' : ' is-empty'), rev || '无前值修正'));
       } else {
         slot.classList.add('is-empty');
-        slot.setAttribute('aria-hidden', 'true');
-        const phRow = el('div', 'mc-event');
-        phRow.appendChild(el('span', 'mc-ev-cell'));
-        phRow.appendChild(el('span', 'mc-ev-cell'));
-        slot.appendChild(phRow);
-        slot.appendChild(el('div', 'mc-rev is-empty'));
+        // 3.16.2（审查 L-04）：中国卡空槽给出极淡说明，保留两行高度
+        slot.appendChild(el('span', 'mc-ev-empty', '暂无发布预期'));
       }
       card.appendChild(slot);
     }
     const ft = el('div', 'mc-ft');
     ft.appendChild(el('span', 'mc-period',
       item.latest ? `所属期 ${MD.fmtPeriod(item.latest.t, item.freq)}` : ''));
-    ft.appendChild(el('span', 'mc-more', item.latest ? '图表 ›' : ''));
+    // 3.16.2（审查 L-08）：整卡可点，右侧只保留纯视觉箭头，去掉重复的「图表」链接文案
+    const more = el('span', 'mc-more', item.latest ? '›' : '');
+    more.setAttribute('aria-hidden', 'true');
+    ft.appendChild(more);
     card.appendChild(ft);
     card.appendChild(el('div', 'mc-src', item.source || ''));
     return card;
@@ -4321,7 +4331,9 @@
     }
     const MD = window.MacroData;
     const dec = Number.isFinite(Number(doc.decimals)) ? Number(doc.decimals) : 1;
-    const unit = doc.unit || '';
+    const unit = MD.fmtUnit(doc.unit || '');
+    const bwItem = ((macroIndex && macroIndex.items) || []).find((x) => x.key === doc.key) || null;
+    const bw = MD.betterWhenOf(bwItem);
     box.hidden = false;
 
     const hd = el('div', 'me-hd');
@@ -4355,7 +4367,7 @@
       tr.appendChild(el('td', 'me-num', fmtEvNum(ev.consensus, dec, unit)));
 
       const s = evNum(ev.surprise);
-      const dir = s === null ? '' : (s > 0 ? 'up' : (s < 0 ? 'down' : 'flat'));
+      const dir = s === null ? '' : MD.changeDir(s, bw);
       tr.appendChild(el('td', 'me-num me-surprise ' + dir, s === null ? '—' : fmtEvSigned(s, dec)));
 
       const tdP = el('td', 'me-num');
@@ -4647,7 +4659,9 @@
     const ft = el('div', 'mc-ft');
     ft.appendChild(el('span', 'mc-period',
       idx && idx.latest ? `所属日 ${idx.latest.t}` : ''));
-    ft.appendChild(el('span', 'mc-more', idx && idx.latest ? '图表 ›' : ''));
+    ft.appendChild(el('span', 'mc-more', idx && idx.latest ? '›' : ''));
+    const more = ft.querySelector('.mc-more');
+    if (more) more.setAttribute('aria-hidden', 'true');
     card.appendChild(ft);
     const seg = (idx && idx.segments || []).map((s) => s.granularity).filter(Boolean);
     card.appendChild(el('div', 'mc-src', seg.length
