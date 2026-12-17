@@ -169,3 +169,83 @@ test('3.16.3：预期差补单位（% → 百分点 pp，万人/亿元 → 原�
   assert.match(app, /fmtEvSigned\(s, dec, evDiffUnit\(unit\)\)/);
   assert.match(app, /x\.toFixed\(Math\.max\(2, dec\)\)\}pp/);
 });
+
+test('3.16.4：信用与流动性两项内联变化率（其余卡维持 3.16.3 口径）', () => {
+  const app = read('assets/app.js');
+  const css = read('assets/style.css');
+  // 内联范围写死成白名单：只有「信用与流动性」两项恢复变化率
+  assert.match(app, /const INLINE_REL_KEYS = new Set\(\['margin', 'social_financing'\]\)/);
+  assert.match(app, /const inlineRel = !reserveEventSlot && !!chg\.rel && INLINE_REL_KEYS\.has\(item\.key\)/);
+  // 内联时数值与变化率装进同一个尾组，整体顶到卡片右缘（与预期值同列）
+  assert.match(app, /const tail = el\('span', 'mc-chg-tail'\)/);
+  assert.match(app, /tail\.appendChild\(el\('span', 'mc-chg-v', chg\.text\)\)/);
+  assert.match(app, /tail\.appendChild\(el\('span', 'mc-chg-rel', chg\.rel\)\)/);
+  // 内联后不再重复挂 title（变化率已经在正文行里）
+  assert.match(app, /if \(chg\.rel && !inlineRel\) chgEl\.title/);
+  // 变化率是淡灰小字，不参与 good / bad 语义色
+  assert.match(css, /\.mc-chg-tail \{ display: inline-flex;[^}]*\}/);
+  assert.match(css, /\.mc-chg-rel \{[\s\S]{0,400}color: var\(--ink-faint\)/);
+  assert.doesNotMatch(css, /\.mc-chg-rel \{[^}]*var\(--good\)/);
+  assert.doesNotMatch(css, /\.mc-chg-rel \{[^}]*var\(--bad\)/);
+
+  // 数据层口径没变：rel 仍由 fmtChange 单独返回，正文文本里不混百分比
+  const margin = MD.fmtChange({ key: 'margin', unit: '亿元', decimals: 2, latest: { v: 22300.79 }, prev: { v: 22310.69 } });
+  assert.equal(margin.text, '-9.90亿元');
+  assert.doesNotMatch(margin.text, /[（%]/);
+  assert.equal(margin.rel, '（-0.04%）');
+  assert.equal(margin.dir, 'neu');
+  const sf = MD.fmtChange({ key: 'social_financing', unit: '亿元', decimals: 0, latest: { v: 15998 }, prev: { v: 11429 } });
+  assert.equal(sf.text, '+4,569亿元');
+  assert.equal(sf.rel, '（+39.98%）');
+  // 非农 / ADP 有预期带：rel 照旧只在 title，不进正文行
+  const nfp = MD.fmtChange({ key: 'us_nfp', unit: '万', decimals: 1, latest: { v: -0.6 }, prev: { v: 14.4 } });
+  assert.equal(nfp.text, '-15.0万人');
+  assert.equal(nfp.rel, '（-104.17%）');
+});
+
+test('3.16.4：内联变化率范围与数据一致 —— 没有预期带的指标只有这两项', () => {
+  const app = read('assets/app.js');
+  const m = app.match(/const INLINE_REL_KEYS = new Set\(\[([^\]]*)\]\)/);
+  assert.ok(m, '缺 INLINE_REL_KEYS 白名单');
+  const inlineKeys = m[1].split(',').map((s) => s.trim().replace(/^'|'$/g, '')).filter(Boolean);
+  assert.deepEqual(inlineKeys.slice().sort(), ['margin', 'social_financing']);
+
+  const dataIdx = JSON.parse(read('data/macro/index.json'));
+  const evKeys = new Set((JSON.parse(read('data/macro/events/index.json')).items || []).map((x) => x.key));
+  // 没有发布事件（不预留预期带）且算出 rel 的指标，必须都在白名单里
+  for (const it of dataIdx.items) {
+    const chg = MD.fmtChange(it);
+    if (!chg || !chg.rel) continue;
+    if (evKeys.has(it.key)) continue;
+    assert.ok(inlineKeys.includes(it.key), it.key + ' 没有预期带却不在内联白名单里');
+  }
+  assert.equal(evKeys.has('margin'), false);
+  assert.equal(evKeys.has('social_financing'), false);
+});
+
+test('3.16.4：主题段单列断点 820px → 900px（多视口复审发现的裁切修复）', () => {
+  const css = read('assets/style.css');
+  const blocks900 = css.match(/@media \(max-width: 900px\) \{[\s\S]*?\n\}/g) || [];
+  const blocks820 = css.match(/@media \(max-width: 820px\) \{[\s\S]*?\n\}/g) || [];
+  // 900px 以下主题段单列（组内仍两列）：821~880px 的一行四张窄卡不再出现
+  assert.ok(
+    blocks900.some((b) => /\.macro-sections \{ grid-template-columns: minmax\(0, 1fr\)/.test(b)),
+    '900px 断点缺主题段单列'
+  );
+  // 单列不再挂在 820px 上（原来 821~880px 是两列专题 × 组内两列 = 一行四张卡）
+  assert.equal(
+    blocks820.some((b) => /\.macro-sections/.test(b)),
+    false,
+    '820px 块里不应再有主题段并排规则'
+  );
+  // 国债 / 政策利率专区的 4 → 2 档仍按 820px 收
+  assert.ok(
+    blocks820.some((b) => /\.macro-topic\[data-topic\] \.macro-grid \{ grid-template-columns: repeat\(2/.test(b)),
+    '820px 块缺国债专题 2 栏'
+  );
+  assert.ok(
+    blocks820.some((b) => /\.macro-topic-fed \.macro-grid \{ grid-template-columns: repeat\(2/.test(b)),
+    '820px 块缺政策利率 2 栏'
+  );
+});
+

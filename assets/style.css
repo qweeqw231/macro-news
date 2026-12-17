@@ -303,7 +303,10 @@ body { overflow-wrap: break-word; }
 /* 3.16.3：变动行改成两列栅格，与下方预期带（.mc-event）同构 ——
    标签在左、数值右对齐到同一列。有预期带的卡里，环比值与预期值右缘重合，
    tabular-nums 下小数点上下对齐；没有预期带的卡加 .no-slot，
-   数值直接顶到卡片右缘，不悬在半空。 */
+   数值直接顶到卡片右缘，不悬在半空。
+   3.16.4：没有预期带的卡（信用与流动性两项）正文行内联变化率 ——
+   变动值右侧空着，而 22,300 亿上的 -9.90 亿不换算看不出量级。
+   变化率用淡灰小字跟在数值后，不参与 good / bad 语义色。 */
 .mc-chg {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -322,6 +325,13 @@ body { overflow-wrap: break-word; }
 .mc-chg-v {
   min-width: 0; color: inherit; font-variant-numeric: tabular-nums;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* 3.16.4：数值 + 变化率一组，整体右对齐到卡片右缘 */
+.mc-chg-tail { display: inline-flex; align-items: baseline; gap: .3rem; min-width: 0; }
+.mc-chg-rel {
+  flex: 0 1 auto; min-width: 0;
+  color: var(--ink-faint); font-size: .66rem; font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* 3.16.3：语义色只用 good / bad；方向中立的指标走 neu（中性灰），
    不再与「涨红跌绿」共用同一组颜色，避免同屏出现两种含义的绿。 */
@@ -392,11 +402,18 @@ body { overflow-wrap: break-word; }
   margin-top: .15rem; font-family: var(--sans); font-size: .62rem;
   color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* 3.16.4：主题段单列的断点从 820px 提到 900px。
+   3.15.1 原本的判断是「两列专题各只剩 ~180px，名称会被挤换行」，但那算的是
+   专题段本身的宽度，没算「两列专题 × 组内两列」= 一行四张卡：821~880px 之间
+   每张卡实际只有 ~185px，预期差（-9.6万人）与环比值（-15.0万人）会被
+   省略号截断，读者读到的是残缺数字。900px 以下让主题段单列（组内仍两列），
+   卡片宽度回到 ~380px 以上。国债 / 政策利率专区仍按 820px 从 4 档收成 2 档。 */
+@media (max-width: 900px) {
+  .macro-sections { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
+}
 /* 3.15.1：宏观页的视口适配。
-   820px 以下专题不再并排（两列专题各只剩 ~180px，名称会被挤换行）；
    480px 以下主题卡片单列（375 宽下两列只剩 ~155px），国债卡片较短，仍保持 2 档/行。 */
 @media (max-width: 820px) {
-  .macro-sections { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
   .macro-topic[data-topic] .macro-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .macro-topic-fed .macro-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

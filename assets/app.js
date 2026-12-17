@@ -3977,6 +3977,12 @@
     { id: 'business', title: '景气' },
     { id: 'credit', title: '信用与流动性' },
   ];
+  // 3.16.4：正文行内联变化率的卡片白名单 —— 只恢复「信用与流动性」两项。
+  // 两融 22,300 亿上的 -9.90 亿、社融增量 15,998 亿上的 +4,569 亿，
+  // 不给相对百分比读者读不出变化多大。这两张卡变动值右侧没有预期值可对齐，
+  // 空出来的位置正好放变化率。其他卡（单位 % 的走 pp，本身已是相对量级；
+  // 有预期带的非农 / ADP 变动值右缘要让给预期值）维持 3.16.3 口径：变化率只挂 title。
+  const INLINE_REL_KEYS = new Set(['margin', 'social_financing']);
   const MACRO_AGGS = { W: 'w', M: 'M', Y: 'y' };
   const MACRO_PERIODS = [
     { id: 'D', label: '日' },
@@ -4040,10 +4046,23 @@
       const cell = el('span', 'mc-chg-cell');
       // 3.16.2（审查 L-02）：变动行加口径标签，日频用「较前日」、月频用「环比」
       cell.appendChild(el('span', 'mc-chg-k', item.freq === 'D' ? '较前日' : '环比'));
-      cell.appendChild(el('span', 'mc-chg-v', chg.text));
+      // 3.16.4：没有预期带的卡在正文行内联变化率（白名单：信用与流动性两项）。
+      // 这两张卡变动值右侧没有预期值可对齐，空出来的位置正好放变化率：
+      // 22,300 亿上的 -9.90 亿，读者不换算就看不出变化多大。
+      // 其余卡维持 3.16.3 口径：有预期带的（非农 / ADP）变动值右缘要让给预期值，
+      // 变化率仍只在 title 里；单位是 % 的（国债收益率 / CPI）走 pp，本身已是相对量级。
+      const inlineRel = !reserveEventSlot && !!chg.rel && INLINE_REL_KEYS.has(item.key);
+      if (inlineRel) {
+        const tail = el('span', 'mc-chg-tail');
+        tail.appendChild(el('span', 'mc-chg-v', chg.text));
+        tail.appendChild(el('span', 'mc-chg-rel', chg.rel));
+        cell.appendChild(tail);
+      } else {
+        cell.appendChild(el('span', 'mc-chg-v', chg.text));
+      }
       chgEl.appendChild(cell);
       // 3.16.3：相对百分比不再挤正文行，改挂 title（悬停可见）
-      if (chg.rel) chgEl.title = `${item.freq === 'D' ? '较前日' : '环比'} ${chg.text}${chg.rel}`;
+      if (chg.rel && !inlineRel) chgEl.title = `${item.freq === 'D' ? '较前日' : '环比'} ${chg.text}${chg.rel}`;
       card.appendChild(chgEl);
     }
     // 3.16.0：美国 6 项的发布事件（预期 / 预期差 / 前值修正）。
