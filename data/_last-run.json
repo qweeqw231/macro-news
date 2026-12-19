@@ -6,84 +6,84 @@
     "consecutiveSkips": 0
   },
   "runner": "cloud",
-  "startedAt": "2026-12-19T13:08:25.269Z",
-  "durationMs": 24616,
+  "startedAt": "2026-12-19T13:23:39.226Z",
+  "durationMs": 17212,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 11666
+      "ms": 13390
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
       "ok": true,
       "count": 50,
-      "ms": 1295
+      "ms": 1169
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 2708
+      "ms": 1201
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 663
+      "ms": 405
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 3927
+      "ms": 2522
     },
     {
       "id": "fed",
       "label": "美联储",
       "ok": true,
       "count": 20,
-      "ms": 1060
+      "ms": 429
     },
     {
       "id": "ecb",
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 1404
+      "ms": 988
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 8800
+      "ms": 6289
     }
   ],
-  "quotes": 58,
-  "added": 10,
+  "quotes": 76,
+  "added": 6,
   "news": {
     "cap": 1800,
     "capped": false,
-    "candidates": 7885,
-    "kept": 7885,
+    "candidates": 7891,
+    "kept": 7891,
     "evicted": 0,
-    "deduped": 283,
+    "deduped": 286,
     "days": [
       {
         "day": "2026-12-19",
         "incoming": 212,
-        "candidates": 355,
-        "kept": 355,
+        "candidates": 361,
+        "kept": 361,
         "evicted": 0,
-        "deduped": 203,
-        "added": 10
+        "deduped": 206,
+        "added": 6
       },
       {
         "day": "2026-12-18",
@@ -131,6 +131,5 @@
         "added": 0
       }
     ]
-  },
-  "quoteError": "18/66 失败：东财批量失败：HTTP 502"
+  }
 }
