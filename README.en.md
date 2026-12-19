@@ -256,11 +256,11 @@ and `window.fromAt/toAt` is persisted with `input.json` and the published briefi
 calendar days (`T00:00:00+08:00` ~ `T23:59:59+08:00`) and pulled in 08:00–24:00 of news day `D-2` as well.
 
 **News database** `.local/news.db` (SQLite + FTS5, Chinese bigram tokenization): about 530k rows;
-the last 60 days have full text/summary, while the 5-year history is mostly title + link (China News Service backfill of about 500k).
+the last 60 days have full text/summary, while the 5-year history is title-only (title/source/time/link, no summary or body; since 2026-12-18 both export and archive rollover produce title-layer slices).
 **Already wired into the static site**: 2.2.0 shipped the trailing-year history slices, 2.4.10 filled 09-20~10-04, 2.21.0 filled 08-17~09-18,
 and the 2026-11-15 external backfill is final; currently
 **the trailing year (337 days) / 168,913 items / through 2026-10-04**, and dates after 09-20 use the `archive/` full text.
-History slices are mostly title/source/time/original link (136 with a summary), **with no body**.
+History slices are **title-layer only** (title/source/time/original link/channel, no summary, no body since 2026-12-18; legacy slices before that date may still carry an old `s` summary).
 
 ⚠ Two measured pitfalls (the briefing task hits them every day, so they are written into the instructions):
 1. **`published_at` in the database is the "ingest time", not the original publish time, and the formats are inconsistent** ——
@@ -363,13 +363,13 @@ No first-screen prefetch (measured 0 `briefings` requests); one briefing is 10 K
 | Export | `node scripts/export-history.mjs --days 365` → `data/history/YYYY-MM-DD.json` + `index.json` |
 | Scope | 365 days through **yesterday**; only dates not covered by `data/archive/` (gap-only); existing slices are not overwritten |
 | Status (2.22.1) | **the trailing year (337 days) / 168,913 items / through 2026-10-04**; dates from 09-20 with archive placeholder files are filled by `--include-archived`, 2.21.0 filled the 18 days from 08-17 to 09-18, and the 2026-11-15 external backfill (138 more news days) is final |
-| Fields | Mostly `title/source/time/original link` (136 with a summary), **no body** |
+| Fields | Title layer `i/t/u/c/o/k/p` (title/source/published time/original link/channel/official); **no summary or body** (since 2026-12-18) |
 | Gap | 2025-11~2026-04 is still dominated by China News Service/official sources; Wallstreetcn/Eastmoney/Sina were not backfilled for that span. The sources are not all unreachable (measured: Wallstreetcn about 6 months, Eastmoney about 5 months, Sina about 10 days) — the backfill simply has not been run |
-| Per-day cap | 400 items (after same-hash dedupe, selected by "official / full text / source weight"); **mostly title/source/time/link (a few with summary), no body** |
+| Per-day cap | 400 items (after same-hash dedupe, selected by "official / full text / source weight"); **title layer: title/source/time/link/channel, no summary or body**; archive rollover after 90 days keeps all items and only drops to title layer |
 | Size | Measured **337 slices / 168,913 items / about 62.5 MB** (largest single day 0.80 MB) |
 | Read | The archive page fetches `history/index.json` only when switched to "Archive"; a day's slice is fetched only when clicked; LRU 3 days, `max-age=600` |
 
-History slices are **mostly title/source/time (a few with summary), with no body** (the body lives in the `archive/` day files); `search.json`
+History slices are **title-layer only: title/source/time/original link/channel, no summary and no body** (full text lives in the last 90 days of `archive/`; readers click through to the original link); `search.json`
 indexes only the latest **62 news days** of the archive and contains no summary (title/source/time/link only),
 and does not cover `history/` — a full 365-day index is not feasible in a browser (see §9).
 
@@ -524,7 +524,7 @@ What must hold is that it **updates with collection**:
 | `data/snapshots/YYYY-MM-DD_am.json` | Morning point-in-time prices (item count follows the instrument list; historical files keep the count at generation time) | Pipeline ③ |
 | `data/snapshots/YYYY-MM-DD_pm.json` | Closing point-in-time prices (61 items; historical files before new instruments have 57/58/59/60) | Pipeline ③ |
 | `data/archive/YYYY-MM-DD.json` | News archived by day, **with full text** | Pipeline ① |
-| `data/history/YYYY-MM-DD.json` | Trailing-year history slices (**mostly title/source/time/link, a few with summary, no body**, ≤400 items/day) | `scripts/export-history.mjs` |
+| `data/history/YYYY-MM-DD.json` | Trailing-year history slices (**title layer: title/source/time/link/channel, no summary or body**; archive rollover after 90 days is also title-only, ≤400 items/day export / no item dropped on rollover) | `scripts/export-history.mjs` / `scripts/archive-rollover.mjs` |
 | `data/history/index.json` | History slice index (with `hasBriefing` / `briefLine` / `source`) | Same as above |
 | `data/briefings/YYYY-MM-DD.json` | The day's briefing (`overview` + `watch` + `items` + `source`, same key as the archive) | Pipeline ⑥ / `scripts/briefing/*` |
 | `data/latest.json` | Latest 300 items (first screen) | Pipeline ① |
@@ -542,7 +542,7 @@ What must hold is that it **updates with collection**:
 - For **quotes / macro** → read `quotes.json` + `macro/daily.json`; do not fetch endpoints yourself.
 - For **a day's closing price** → read `snapshots/`; A-shares in `quotes.json` are live prices, not closing prices.
 - For **news full text** → read `archive/`'s `items[].content`; `search.json` has no body.
-- For **trailing-year history** → read `history/<day>.json` (mostly title/source/time/link, a few with summary); if `archive/` also has that day, the archive wins.
+- For **trailing-year history** → read `history/<day>.json` (title layer: title/source/time/link/channel, no summary or body); if `archive/` also has that day, the archive wins.
 - For **the day's briefing** → read `briefings/<day>.json`; the index only has `hasBriefing` + one `briefLine`.
 - Do not trigger collection as a side effect, and do not hand-edit `data/`.
 
@@ -915,7 +915,7 @@ feature nor cheap enough to justify the same scheduling cost, so we skip it.
 - News body coverage is not 100%: the PBoC and ECB have titles only (the originals are in PDFs).
 - `search.json` is about 6 MB (gzip about 1–2 MB, latest 62 news days, no summary): **prefetched only when the search box is focused or typing starts**, so the first screen/archive no longer competes for bandwidth with it;
   the first full-text search must wait for the index to download (Pages bandwidth measured at 5~30 KB/s).
-- **Historical search is browse-based**: `data/history/` covers the trailing year (337 days / about 16.8 MB, mostly titles, a few summaries),
+- **Historical search is browse-based**: `data/history/` covers the trailing year (title layer: title/source/time/link/channel, no summary or body),
   but `search.json` still covers only the latest ~62 days — a full 365-day index is about 60 MB, not feasible in a browser.
   For cross-year search, use the local `scripts/news-db/query.mjs`; do not pour it into the static site.
 - cron does not know official holidays: quotes keep the previous trading day, and snapshots simply write no file (normal behavior).
@@ -956,7 +956,7 @@ macro-news/
 │   ├── quotes.json · latest.json · search.json · index.json · _last-run.json
 │   ├── snapshots/     point-in-time snapshots (authoritative closing prices)
 │   ├── archive/       news by day (with full text)
-│   ├── history/       trailing-year history slices (title/summary + index.json)
+│   ├── history/       trailing-year history slices (title layer + index.json)
 │   ├── briefings/     the day's briefing JSON (same key as the date)
 │   ├── kline/         daily/weekly/monthly + _full + min/
 │   └── macro/         macro series: index.json + daily.json + <key>.json (incl. cn*/us* tenors)

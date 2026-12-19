@@ -55,7 +55,7 @@ const DB = path.resolve(ROOT, arg('db', '.local/news.db'));
 const OUT = path.resolve(ROOT, arg('out', 'data/history'));
 const ARCHIVE = path.resolve(ROOT, arg('archive', 'data/archive'));
 const LIMIT = num('limit-per-day', 400);
-const SUMMARY = num('summary-chars', 160);
+// 3.17.0：history 固定为标题层（不含摘要 s/正文），--summary-chars 仅为旧命令兼容而忽略。
 const BUDGET_DAY = num('budget-day-kb', 300) * 1024;
 const BUDGET_TOTAL = num('budget-total-mb', 30) * 1024 * 1024;
 const FORCE = flag('force');
@@ -142,7 +142,7 @@ function main() {
       skippedExisting++;
       continue;
     }
-    const doc = buildDayDoc(day, list, { limit: LIMIT, summaryChars: SUMMARY, generatedAt: gen });
+    const doc = buildDayDoc(day, list, { limit: LIMIT, generatedAt: gen });
     const text = JSON.stringify(doc);
     const bytes = Buffer.byteLength(text);
     selected += doc.n;

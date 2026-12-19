@@ -1,5 +1,34 @@
 # 更新日志
 
+## [3.17.0] - 2026-12-18
+
+### 容量治理：超期 archive/history 转档只留标题层
+
+用户接受「超期 archive/history 只留标题层」：超过 90 天从 archive 转档时剥掉 `summary`/`content`，
+只保留标题、来源、发布时间、原链接与检索/列表必需字段（id/channel/official）；读者点原链接看全文。
+3.11.0 的「不得截断，摘要/URL 一个不丢」约束废止，改为「**不减条目、只降字段**」。
+
+- **`scripts/news-db/history-slice.mjs`**：
+  - `archiveItemToSlice` / `packItem` 只输出 `i/t/u/c/o/k/p`，不再写 `s`（摘要）与正文；
+  - `stripSliceSummary` 把旧 history 条目剥成标题层；`mergeDaySlices` 对到期日旧 history 摘要一并剥除，
+    并保留 archive 内重复 id（真实 2026-11~12 归档多天带 1~4 条重复 id，旧实现会少条并触发校验失败）；
+  - `buildDayDoc` 固定输出标题层（`--summary-chars` 兼容旧命令但忽略）。
+- **`scripts/archive-rollover.mjs`**：转档写入标题层；回读校验改为「条数 ≥ 交接前 max(history, archive)、
+  历史 id 全在、全部条目无 `s`/`content`、title/url/channel/ts 对得上」；重叠日历史摘要剥离也触发重写；
+  保留窗口内与当天 archive 不动（早报/要闻流的当天正文不受影响）。
+- **`scripts/export-history.mjs` / `scripts/news-db/export-history-range.mjs`**：后续导出同样只出标题层。
+- 索引/检索同步：`history/index.json` 条数 `n` 不变、体积 `b` 随文件更新；`data/index.json` 与
+  `search-history` 分片重建；检索本来就是 6 字段（不含摘要），命中数与排序不变。
+- **实测（临时副本端到端 + 真数据统计）**：当前 90 天 archive 全量转档 89 天成功（12-18 因当日图谱
+  尚未生成被门禁挡下）、0 失败，history 96.67→110.15 MiB、archive 72.37→1.17 MiB；
+  稳态 history 月增由旧口径 **15.72** 降到 **7.14 MiB/月**；Pages 1 GiB 寿命由约 2029-02 推到约 2030 初，
+  但检索 32 MB 硬闸（约 2027-02）与 repo/pack 增速不受影响。存量 2026-05~09 旧摘要 24.38 MiB 未自动清洗。
+- 文档同步：`docs/superpowers/specs/2026-11-02-history-news-design.md` §6/§14、
+  `docs/capacity-exit-strategy.md` §1.4 更正 + §6 重测、`docs/archive-2021-feasibility.md`、
+  `docs/history-external-backfill.md`、README 中英文。
+- 测试：全量 `node --test tests/*.test.mjs` **772/772**（`archive-rollover` / `history-slice` 新增标题层、
+  重复 id、当天正文保留、检索分片同步用例）。
+
 ## [3.16.4] - 2026-12-18
 
 ### 信用与流动性两项恢复变化率 + 3.16.3 多视口复审

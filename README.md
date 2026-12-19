@@ -302,7 +302,7 @@ Cloudflare Worker ──> │ 17:00 后：collect-macro-if-due.mjs（幂等补�
 **已接入静态站**：2.2.0 上线近一年历史切片，2.4.10 补齐 09-20~10-04，2.21.0 补齐 08-17~09-18，
 2026-11-15 外源补录后定稿；当前 **近一年（337 天）/ 168,913 条 / 截止 2026-10-04**，
 09-20 之后走 `archive/` 全文。
-历史切片以标题/来源/时间/原文链接为主（136 条带摘要），**没有正文**。
+历史切片为**标题层**（标题/来源/时间/原文链接/频道，无摘要、无正文；2026-12-18 起统一，存量旧切片可能仍带旧摘要 `s`）。
 
 ⚠ 两个实测坑（早报任务会天天踩，所以写进指令里）：
 1. **库里的 `published_at` 是「入库时刻」不是原始发布时间，且格式不统一** ——
@@ -411,13 +411,13 @@ publish --date（脚本，确定性）
 | 导出 | `node scripts/export-history.mjs --days 365` → `data/history/YYYY-MM-DD.json` + `index.json` |
 | 范围 | 到**昨天**为止 365 天；只导 `data/archive/` 未覆盖的日期（gap-only），已存在的切片不覆盖 |
 | 现状（2.22.1） | **近一年（337 天）/ 168,913 条 / 截止 2026-10-04**；09-20 起有 archive 占位文件的日期由 `--include-archived` 补切片，2.21.0 已补齐 08-17~09-18 这 18 天，2026-11-15 外源补录定稿（新增 138 个新闻日） |
-| 字段 | `标题/来源/时间/原文链接` 为主（136 条带摘要），**无正文** |
+| 字段 | 标题层 `i/t/u/c/o/k/p`（标题/来源/发布时间/原文链接/频道/official）；**不写摘要与正文**（2026-12-18 起） |
 | 缺口 | 2025-11~2026-04 仍以中新网/官方源为主，华尔街见闻/东财/新浪未回补该段；源侧并非都拿不到（实测见下），只是未执行 |
-| 单日上限 | 400 条（同 hash 去重后按「官方 / 全文 / 来源权重」取）；**以标题/来源/时间/链接为主（少量带摘要），无正文** |
+| 单日上限 | 400 条（同 hash 去重后按「官方 / 全文 / 来源权重」取）；**标题层：标题/来源/时间/链接/频道，无摘要与正文**；archive 超 90 天转档也不减条目、只降为标题层 |
 | 体积 | 实测 **337 个切片 / 168,913 条 / 约 62.5 MB**（外源补录后最大单日 0.80 MB） |
 | 读取 | 归档页切到「归档」时才取 `history/index.json`；点某天才取当天切片，LRU 3 天、`max-age=600` |
 
-历史切片**以标题/来源/时间为主（少量带摘要），没有正文**（正文在 `archive/` 的日期里）；`search.json`
+历史切片**只保留标题/来源/时间/原链接/频道，不含摘要与正文**（正文只在 `archive/` 最近 90 天里，读者点原文链接看全文）；`search.json`
 只索引 archive 最近 **62 个新闻日**、且不含摘要（只有标题/来源/时间/链接），
 不覆盖 `history/` —— 365 天全量索引在浏览器里不可行（见 §9）。
 
@@ -596,7 +596,7 @@ K 线抽屉头部 `#kmMeta` 显示 `来源 · 日期 时间 · 陈旧度 · 三�
 | `data/snapshots/YYYY-MM-DD_am.json` | 上午盘时点价（项数随标的增减；历史文件保持生成当时的项数） | 链路 ③ |
 | `data/snapshots/YYYY-MM-DD_pm.json` | 收盘时点价（项数随标的增减；历史文件保持生成当时的项数） | 链路 ③ |
 | `data/archive/YYYY-MM-DD.json` | 按天归档新闻，**含正文** | 链路 ① |
-| `data/history/YYYY-MM-DD.json` | 近一年历史切片（**以标题/来源/时间/链接为主，少量带摘要，无正文**，单日 ≤400 条） | `scripts/export-history.mjs` |
+| `data/history/YYYY-MM-DD.json` | 近一年历史切片（**标题层：标题/来源/时间/链接/频道，无摘要无正文**；archive 超 90 天转档也只留标题层，单日 ≤400 条导出 / 转档不减条） | `scripts/export-history.mjs` / `scripts/archive-rollover.mjs` |
 | `data/history/index.json` | 历史切片索引（含 `hasBriefing` / `briefLine` / `source`） | 同上 |
 | `data/briefings/YYYY-MM-DD.json` | 当日早报（`overview` + `watch` + `items` + `source`，与归档同键） | 链路 ⑥ / `scripts/briefing/*` |
 | `data/latest.json` | 最近 300 条（首屏） | 链路 ① |
@@ -617,7 +617,7 @@ K 线抽屉头部 `#kmMeta` 显示 `来源 · 日期 时间 · 陈旧度 · 三�
   不要自己抓接口。
 - 要**某天收盘价** → 读 `snapshots/`；`quotes.json` 里的 A股是实时价，不等于收盘价。
 - 要**新闻全文** → 读 `archive/` 的 `items[].content`；`search.json` 没有正文。
-- 要**近一年历史** → 读 `history/<day>.json`（以标题/来源/时间/链接为主，少量带摘要）；同一天若 `archive/` 也有，以 archive 为准。
+- 要**近一年历史** → 读 `history/<day>.json`（标题层：标题/来源/时间/链接/频道，无摘要与正文）；同一天若 `archive/` 也有，以 archive 为准。
 - 要**当日早报** → 读 `briefings/<day>.json`；索引里只有 `hasBriefing` + 一行 `briefLine`。
 - 不要顺手触发采集，也不要手工编辑 `data/`。
 
@@ -1010,7 +1010,7 @@ NQ 的「当天」bar 实际覆盖北京 07:00 → 次日 06:00，直接挂上�
 - 新闻正文覆盖率不是 100%：人民银行、欧洲央行只有标题（原文在 PDF 里）。
 - `search.json` 约 6 MB（gzip 约 1～2 MB，最近 62 新闻日、无摘要）：**点搜索框或开始输入时才预取**，首屏/归档不再跟它抢带宽；
   首次全文检索要等索引下载完（Pages 带宽实测 5~30 KB/s）。
-- **历史检索是浏览式的**：`data/history/` 覆盖近一年（337 天 / 约 16.8 MB，以标题为主、少量带摘要），
+- **历史检索是浏览式的**：`data/history/` 覆盖近一年（标题层，只含标题/来源/时间/链接/频道，无摘要与正文），
   但 `search.json` 仍只覆盖最近约 62 天 —— 365 天全量索引约 60 MB，浏览器里不可行。
   需要跨年检索时用本机 `scripts/news-db/query.mjs`；不要把它倒进静态站。
 - cron 不认法定节假日：行情沿用上一交易日，快照直接不写文件（属正常行为）。
@@ -1056,7 +1056,7 @@ macro-news/
 │   ├── quotes.json · latest.json · search.json · index.json · _last-run.json
 │   ├── snapshots/     时点快照（权威收盘价）
 │   ├── archive/       按天新闻（含正文）
-│   ├── history/       近一年历史切片（标题/摘要 + index.json）
+│   ├── history/       近一年历史切片（标题层 + index.json）
 │   ├── briefings/     当日早报 JSON（与日期同键）
 │   ├── kline/         日/周/月 + _full + min/
 │   └── macro/         宏观序列：index.json + daily.json + <key>.json（含 cn*/us* 收益率各档）

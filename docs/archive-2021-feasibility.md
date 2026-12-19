@@ -2,6 +2,11 @@
 
 > 评估日期：2026-12-13（北京时间）· 仓库：`macro-news` · 只做评估，未改代码、未写 `data/`
 > 口径快照：`data/history` 2024-01-01~2026-10-04 / 1,008 天 / 324,528 条；`data/periodic` 190 期；容量快照 `.local/metrics/capacity-2026-W50.json`（2026-12-12）
+>
+> **2026-12-18 更新**：本文写作时 `scripts/archive-rollover.mjs` 的「不得截断，摘要/URL 一个不丢」约束已废止。
+> 用户已接受「超期 archive/history 只留标题层」并实施 3.17.0：超 90 天转档剥掉 `summary/content`，
+> 仅保留 `i/t/u/c/o/p`（加 `k=official`）。因此文内 c3（N=90 + 转档降标题层）不再是待定项，而是当前策略；
+> 下文对「不得截断」和 c3 冲突的描述仅保留为当时评估记录。最新实测见 `docs/capacity-exit-strategy.md` §6。
 
 ## 0. 结论先行
 
@@ -166,6 +171,7 @@
 **c) 同时做 archive→history 滚动交接**
 
 先纠正一个容易想当然的结论：仓库里已经有一份**未提交**的 `scripts/archive-rollover.mjs`（默认 `ARCHIVE_KEEP_DAYS=180`，调 90 需过图谱门禁），它的硬约束是「不得截断，摘要/URL 一个不丢」。因此它**不省站点体积**——只是把同一份全文从 archive 挪到 history，并把 archive 封顶；真正省掉的是「当日归档文件一天被重写 8~10 次」的 churn，主要影响 pack / 仓库 API。
+（**2026-12-18 更新**：该约束已废除并以标题层策略替代，见文首更新与 `docs/capacity-exit-strategy.md` §6。）
 
 - 归档日文件最近 30 天均值 **1.0 MiB**（最低 0.3、最高 1.55，随当天条数 411~1,720 波动）；
 - N=180：archive 平台约 184 MiB（比现在 65 还要先涨约 119 MiB），站点先到约 529 MiB；

@@ -1,26 +1,34 @@
 #!/usr/bin/env node
 // scripts/archive-rollover.mjs
 // archive → history 的**滚动交接**：让 data/archive 只留最近 N 天全文，超期那天先落成
-// history 切片、校验通过后再删归档文件。
+// history **标题层**切片、校验通过后再删归档文件。
 //
 // 为什么要这一步：archive 每天 411–1,720 条带全文，每月单向涨约 28 MiB；history 是
 // gap-only 的（刻意不覆盖 archive 的日期，见 docs/superpowers/specs/2026-11-02-history-news-design.md）。
 // 两边并存 = 同一段时间存两份，且 archive 那份只涨不收。交接后 archive 有上界，
 // 更早日期由 history 承担唯一真相。
 //
+// 3.17.0（2026-12-18）产品口径变更：**超期转档只留标题层**。
+//   · 超 90 天的 archive 落到 history 时剥掉正文/摘要（summary / content 都不写），
+//     只保留标题、来源、发布时间、原链接与检索/列表必需字段（id、channel、official 标记）；
+//     读者点原文链接看全文。字段集见 history-slice.mjs 的 archiveItemToSlice。
+//   · 快报与要闻流依赖的是当天/热窗 archive 全文，超期转档不碰保留窗口内的归档，
+//     所以今日采集、早报生成与要闻流列表/排序/条数都不受影响。
+//   · 重叠日的旧 history 切片若仍带摘要 s，也在该日到期时一并剥成标题层（条数不变）。
+//
 // 顺序（任何一步失败都停在删除之前）：
-//   ① 合并出该日切片（archive 只补 history 缺的条目，history 已有的不覆盖）；
+//   ① 合并出该日标题层切片（archive 只补 history 缺的条目，history 已有的不覆盖）；
 //   ② 写 data/history/<day>.json → 回读校验条数与字段，失败则回滚刚写的文件；
 //   ③ 校验通过才删 data/archive/<day>.json；
 //   ④ 全量重建 data/history/index.json 与 data/index.json（归档索引）；
 //   ⑤ 重建 data/search-history 分片（否则刚交接的日子会从历史搜索里掉出去）。
 //
 // 三条硬约束（改代码前先读，都是踩过的坑）：
-//   · **不得截断**：导出器的 --limit-per-day 默认 400，而 archive 单日最多 1,720 条。
-//     交接路径不用那个上限，原样搬全部条目，channel / 摘要 / url 一个不丢。
+//   · **不减条目，只降字段**：不走导出器的 --limit-per-day 400，archive 单日最多 1,720 条照样
+//     全部搬过去；title / channel / url / ts / id 一个不丢，但摘要与正文按标题层策略删除。
 //   · **重叠日取更全的那份**：archive 在重叠区间常常只是占位（08-20 archive 2 条、
 //     history 1,195 条；09-01 甚至没有 archive 文件）。所以只补不覆盖，删之前逐日
-//     校验「交接后条数 ≥ 交接前 max(history, archive)」。
+//     校验「交接后条数 ≥ 交接前 max(history, archive)」，并校验全部条目均为标题层。
 //   · **不假设 archive 日期连续**：整天空洞是常态，逐文件处理、按并集校验，不做区间假设。
 //
 // 保留窗口 N（ARCHIVE_KEEP_DAYS，默认 90 天）与图谱的关系：
@@ -173,8 +181,8 @@ function graphGate({ day, graphDir, graphKeepFrom, graphFirst, archiveCount, his
 }
 
 /**
- * 回读校验：条数不变量 + 从 archive 补进来的条目逐字段对得上。
- * history 原有的条目以 history 为准，不参与字段比对（只补不覆盖）。
+ * 回读校验：条数不变量 + 从 archive 补进来的条目逐字段对得上 + 全切片必须是标题层。
+ * history 原有的条目以 history 为准，不参与字段比对（只补不覆盖，但会被剥掉摘要）。
  */
 function verifySlice(doc, { day, expectedCount, archiveItems, histIds }) {
   if (!doc || !Array.isArray(doc.items)) return '切片不可读';
@@ -182,17 +190,27 @@ function verifySlice(doc, { day, expectedCount, archiveItems, histIds }) {
   if (Number(doc.n) !== doc.items.length) return `n=${doc.n} 与 items=${doc.items.length} 不一致`;
   if (doc.items.length < expectedCount) return `条数 ${doc.items.length} 少于交接前 ${expectedCount}`;
   const byId = new Map();
-  for (const x of doc.items) if (x && x.i) byId.set(x.i, x);
+  for (const x of doc.items) {
+    if (!x || !x.i) continue;
+    // 标题层硬约束：不得再带摘要 s 或正文 content
+    if (Object.prototype.hasOwnProperty.call(x, 's')) return `标题层仍含摘要 ${x.i}`;
+    if (Object.prototype.hasOwnProperty.call(x, 'content')) return `标题层仍含正文 ${x.i}`;
+    if (!byId.has(x.i)) byId.set(x.i, []);
+    byId.get(x.i).push(x);
+  }
+  for (const id of histIds) if (!byId.has(id)) return `历史条目丢失 ${id}`;
   for (const raw of archiveItems) {
     if (!raw || !raw.id) continue;
-    const hit = byId.get(raw.id);
-    if (!hit) return `缺条目 ${raw.id}`;
+    const hits = byId.get(raw.id);
+    if (!hits) return `缺条目 ${raw.id}`;
     if (histIds.has(raw.id)) continue;
-    if (hit.t !== norm(raw.title)) return `标题不一致 ${raw.id}`;
-    if (norm(raw.url) !== norm(hit.u)) return `url 丢失 ${raw.id}`;
-    if (norm(raw.channel) !== norm(hit.c)) return `channel 丢失 ${raw.id}`;
-    if (norm(raw.summary) !== norm(hit.s)) return `摘要不一致 ${raw.id}`;
-    if (Number(raw.ts) > 0 && Number(hit.p) !== Number(raw.ts)) return `发布时间丢失 ${raw.id}`;
+    const ok = hits.some((hit) =>
+      hit.t === norm(raw.title) &&
+      norm(raw.url) === norm(hit.u) &&
+      norm(raw.channel) === norm(hit.c) &&
+      (!(Number(raw.ts) > 0) || Number(hit.p) === Number(raw.ts))
+    );
+    if (!ok) return `条目字段不一致 ${raw.id}`;
   }
   return '';
 }
@@ -342,7 +360,7 @@ export function run({ root = ROOT, argv = process.argv.slice(2), now = Date.now(
       continue;
     }
 
-    // ② 合并（重叠日以 history 为准，只补不覆盖）
+    // ② 合并（重叠日以 history 为准，只补不覆盖；两边最终都压成标题层）
     const merged = mergeDaySlices(histItems, archDoc.items);
     const beforeMax = Math.max(histItems.length, archDoc.items.length);
     if (merged.items.length < beforeMax) {
@@ -353,9 +371,10 @@ export function run({ root = ROOT, argv = process.argv.slice(2), now = Date.now(
       continue;
     }
 
+    const changed = merged.added > 0 || merged.stripped > 0;
     let wrote = false;
     let sliceBytes = 0;
-    if (merged.added > 0) {
+    if (changed) {
       const doc = { v: HISTORY_VERSION, d: day, n: merged.items.length, gen: generatedAt, items: merged.items };
       const text = JSON.stringify(doc);
       sliceBytes = Buffer.byteLength(text);
@@ -386,17 +405,22 @@ export function run({ root = ROOT, argv = process.argv.slice(2), now = Date.now(
       archCount: archDoc.items.length,
       histAfter: merged.items.length,
       added: merged.added,
+      stripped: merged.stripped,
       wrote,
       hadHistory,
+      histOldBytes: hadHistory ? Buffer.byteLength(oldHistText) : 0,
       sliceBytes,
       archBytes,
     });
   }
 
   for (const r of retired) {
-    const tail = r.added
-      ? `history ${r.histBefore} → ${r.histAfter} 条（补 ${r.added}）· ${r.hadHistory ? '重写已有切片' : '新建切片'} ${fmtKB(r.sliceBytes)}`
-      : `history ${r.histBefore} 条不变（归档更薄，只删不写）`;
+    const bits = [];
+    if (r.added) bits.push(`补 ${r.added}`);
+    if (r.stripped) bits.push(`去摘要 ${r.stripped}`);
+    const tail = r.wrote
+      ? `history ${r.histBefore} → ${r.histAfter} 条（${bits.join('、')}）· ${r.hadHistory ? '重写已有切片' : '新建切片'} ${fmtKB(r.sliceBytes)}`
+      : `history ${r.histBefore} 条不变（归档更薄且已是标题层，只删不写）`;
     log(
       `[rollover] ${opts.dryRun ? '将交接' : '已交接'} ${r.day}：${tail} · 删除归档 ${r.archCount} 条 / ${fmtKB(r.archBytes)}`
     );
@@ -405,12 +429,14 @@ export function run({ root = ROOT, argv = process.argv.slice(2), now = Date.now(
   for (const f of failed) errorLog(`[rollover] ✗ ${f.day} 交接失败：${f.why}`);
 
   const freedB = retired.reduce((a, r) => a + r.archBytes, 0);
-  const newB = retired.filter((r) => !r.hadHistory).reduce((a, r) => a + r.sliceBytes, 0);
-  const rewritten = retired.filter((r) => r.hadHistory && r.added > 0).length;
+  const oldSliceB = retired.reduce((a, r) => a + (r.wrote ? r.histOldBytes : 0), 0);
+  const newSliceB = retired.reduce((a, r) => a + (r.wrote ? r.sliceBytes : 0), 0);
+  const rewritten = retired.filter((r) => r.wrote && r.hadHistory).length;
+  const created = retired.filter((r) => r.wrote && !r.hadHistory).length;
   log(
     `[rollover] ${opts.dryRun ? '计划' : '本次'}交接 ${retired.length} 天 · 归档腾出 ${fmtMB(freedB)}` +
-      ` − 新建切片 ${fmtMB(newB)} = 净减 ${fmtMB(freedB - newB)}` +
-      `（另有 ${rewritten} 天是在已有切片上补条目，不改变仓库体积）` +
+      ` + 重写旧切片 ${fmtMB(oldSliceB)} − 写入切片 ${fmtMB(newSliceB)} = 净减 ${fmtMB(freedB + oldSliceB - newSliceB)}` +
+      `（新建 ${created} 天 / 重写 ${rewritten} 天）` +
       ` · 被门禁挡下 ${blocked.length} 天 · 失败 ${failed.length} 天`
   );
 

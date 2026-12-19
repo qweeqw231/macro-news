@@ -11,6 +11,9 @@ import {
   briefIndexFlags,
   dayWindow,
   packItem,
+  archiveItemToSlice,
+  stripSliceSummary,
+  mergeDaySlices,
   selectDayItems,
   buildDayDoc,
   buildIndex,
@@ -71,13 +74,14 @@ test('封顶：按优先级截断，输出仍按时间降序', () => {
   assert.deepEqual(picked.map((x) => x.id), ['b', 'd']);
 });
 
-test('packItem：省略空字段、摘要截断、普通新闻不写 k', () => {
+test('packItem：标题层省略空字段、不写摘要/正文、普通新闻不写 k', () => {
   const packed = packItem(
-    row({ id: 'p1', title: '  多行\n标题  ', summary: '一二三四五六七八九十十一', content_status: 'full' }),
+    row({ id: 'p1', title: '  多行\n标题  ', summary: '一二三四五六七八九十十一', content: '正文', content_status: 'full' }),
     10
   );
   assert.equal(packed.t, '多行 标题');
-  assert.equal(packed.s, '一二三四五六七八九十');
+  assert.equal(packed.s, undefined, '标题层不得带摘要 s');
+  assert.equal(packed.content, undefined, '标题层不得带正文 content');
   assert.equal(packed.u, undefined);
   assert.equal(packed.c, undefined);
   assert.equal(packed.k, undefined);
@@ -89,16 +93,60 @@ test('packItem：省略空字段、摘要截断、普通新闻不写 k', () => {
   assert.equal(official.c, '政策/监管');
 });
 
-test('buildDayDoc：n 与 items 一致，空天不入选', () => {
-  const doc = buildDayDoc('2025-11-09', [row({ id: 'a', hash: 'a' }), row({ id: 'b', hash: 'b' })], {
+test('archiveItemToSlice / stripSliceSummary：保留标题层字段，剥掉摘要与正文', () => {
+  const fromArchive = archiveItemToSlice({
+    id: 'a1', title: '  标题\nA ', summary: '摘要很长', content: '正文很长',
+    url: 'https://x/a1', channel: '外汇', source: '华尔街见闻', kind: 'official', ts: 1790800300,
+  });
+  assert.deepEqual(fromArchive, {
+    i: 'a1', t: '标题 A', u: 'https://x/a1', c: '外汇', o: '华尔街见闻', k: 'official', p: 1790800300,
+  });
+  assert.equal(fromArchive.s, undefined);
+  assert.equal(fromArchive.content, undefined);
+
+  const stripped = stripSliceSummary({ i: 'h1', t: '标题', s: '旧摘要', u: 'https://x', c: '宏观', o: '央行', k: 'official', p: 1790800200 });
+  assert.deepEqual(stripped, { i: 'h1', t: '标题', u: 'https://x', c: '宏观', o: '央行', k: 'official', p: 1790800200 });
+});
+
+test('mergeDaySlices：history 旧条目剥摘要、archive 补条目，条数与时间降序不变', () => {
+  const hist = [
+    { i: 'h1', t: '旧一', s: '旧摘要', u: 'https://x/h1', p: 100 },
+    { i: 'h2', t: '旧二', u: 'https://x/h2', p: 300 },
+  ];
+  const arch = [
+    { id: 'a1', title: '新一', summary: '新摘要', content: '新正文', url: 'https://x/a1', channel: '宏观', source: '中新网', ts: 200, kind: 'official' },
+    { id: 'h2', title: '旧二(archive)', summary: '不应覆盖 history', url: 'https://x/other', ts: 250 },
+  ];
+  const out = mergeDaySlices(hist, arch);
+  assert.equal(out.added, 1);
+  assert.equal(out.stripped, 1);
+  assert.equal(out.items.length, 3);
+  assert.deepEqual(out.items.map((x) => x.i), ['h2', 'a1', 'h1']);
+  assert.ok(out.items.every((x) => x.s === undefined && x.content === undefined), '合并结果必须是标题层');
+  assert.equal(out.items[0].t, '旧二', '重叠 id 以 history 为准，不被 archive 覆盖');
+  assert.deepEqual(out.items[1], { i: 'a1', t: '新一', u: 'https://x/a1', c: '宏观', o: '中新网', k: 'official', p: 200 });
+
+  // 真实 archive 里存在重复 id：不得因此丢条目，交接后条数必须追平 archive
+  const dupArch = [
+    { id: 'd1', title: '重复一', summary: 'a', url: 'https://x/d1', ts: 10 },
+    { id: 'd1', title: '重复一', summary: 'b', url: 'https://x/d1', ts: 10 },
+    { id: 'd2', title: '唯一', summary: 'c', url: 'https://x/d2', ts: 9 },
+  ];
+  const dupOut = mergeDaySlices([], dupArch);
+  assert.equal(dupOut.items.length, 3, '重复 id 的 archive 条目也要逐条保留');
+  assert.deepEqual(dupOut.items.map((x) => x.i), ['d1', 'd1', 'd2']);
+});
+
+test('buildDayDoc：n 与 items 一致，空天不入选，输出为标题层', () => {
+  const doc = buildDayDoc('2025-11-09', [row({ id: 'a', hash: 'a', summary: '摘要' }), row({ id: 'b', hash: 'b' })], {
     limit: 400,
-    summaryChars: 160,
     generatedAt: '2026-11-02T09:00:00+08:00',
   });
   assert.equal(doc.v, 2);
   assert.equal(doc.d, '2025-11-09');
   assert.equal(doc.n, 2);
   assert.equal(doc.items.length, 2);
+  assert.ok(doc.items.every((x) => x.s === undefined), 'buildDayDoc 不得写摘要');
   assert.equal(buildDayDoc('2025-11-10', [], {}).n, 0);
 });
 

@@ -4,8 +4,8 @@
 // 为什么单独一个脚本，而不是直接用 scripts/export-history.mjs：
 //   · export-history.mjs 是「按需铺满近 365 天」的常规导出器，还会连带重建
 //     data/search-history 分片；历史补录只该动 data/history，不能碰到搜索索引；
-//   · 补录日的单日条数远超常规（1000+ 条），需要单独放宽单日上限与体积预算，
-//     且需要 --summary-chars 便于对比体积口径。
+//   · 补录日的单日条数远超常规（1000+ 条），需要单独放宽单日上限与体积预算；
+//     3.17.0 起切片固定为标题层（不含摘要），--summary-chars 仅为旧命令兼容而忽略。
 //
 // 用法：
 //   node scripts/news-db/export-history-range.mjs --from 2026-06-10 --to 2026-06-10 --force
@@ -49,7 +49,6 @@ const TO = arg('to', FROM);
 const DB = path.resolve(ROOT, arg('db', '.local/news.db'));
 const OUT = path.resolve(ROOT, arg('out', 'data/history'));
 const LIMIT = num('limit-per-day', 3000);
-const SUMMARY = num('summary-chars', 160);
 const BUDGET_DAY = num('budget-day-kb', 600) * 1024;
 const BUDGET_TOTAL = num('budget-total-mb', 60) * 1024 * 1024;
 const FORCE = flag('force');
@@ -112,7 +111,7 @@ function main() {
       empty++;
       continue;
     }
-    const doc = buildDayDoc(day, list, { limit: LIMIT, summaryChars: SUMMARY, generatedAt: gen });
+    const doc = buildDayDoc(day, list, { limit: LIMIT, generatedAt: gen });
     const text = JSON.stringify(doc);
     planned.push({ day, doc, text, bytes: Buffer.byteLength(text) });
     selected += doc.n;

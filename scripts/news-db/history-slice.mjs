@@ -5,6 +5,9 @@
 //
 // 为什么要压字段：单日文件是主要体积来源（365 天 × 几百条）。1 字母键 + 省略空字段，
 // 实测把单日均值从 64 KB 压到 60 KB 以内；仍然保留可读性，出问题能直接打开看。
+// 3.17.0（2026-12-18）：历史切片统一为**标题层**——只保留检索/列表必需的
+//   i/t/u/c/o/k/p，不再写摘要 s（更不写 content/正文）；读者点原文链接看全文。
+//   摘要正文只保留在 data/archive 的 90 天热窗内，快报与要闻流依赖的也是 archive。
 
 export const HISTORY_VERSION = 2;
 
@@ -67,11 +70,9 @@ export function scoreItem(row) {
   );
 }
 
-/** 压成单日文件里的条目；空字段直接省略 */
-export function packItem(row, summaryChars = 160) {
+/** 标题层历史条目（单字母键）：只保留检索/列表必需字段，省略空字段 */
+export function packItem(row) {
   const o = { i: row.id, t: String(row.title || '').replace(/\s+/g, ' ').trim() };
-  const s = String(row.summary || '').replace(/\s+/g, ' ').trim().slice(0, summaryChars);
-  if (s) o.s = s;
   if (row.url) o.u = row.url;
   if (row.channel) o.c = row.channel;
   if (row.source) o.o = row.source;
@@ -80,20 +81,28 @@ export function packItem(row, summaryChars = 160) {
   return o;
 }
 
+/** history 切片原条目 → 标题层（剥掉摘要 s / 正文 content；保留既有字段值） */
+export function stripSliceSummary(it) {
+  const o = { i: it.i, t: it.t };
+  if (it.u) o.u = it.u;
+  if (it.c) o.c = it.c;
+  if (it.o) o.o = it.o;
+  if (it.k === 'official') o.k = 'official';
+  if (Number(it.p) > 0) o.p = Number(it.p);
+  return o;
+}
+
 /**
- * archive 条目（全字段）→ 切片条目（单字母键）。
+ * archive 条目（全字段）→ 标题层切片条目（单字母键）。
  *
- * 与 packItem 的差别只有两处，都是交接路径必须的：
- *   · **不截断摘要**：archive 的 summary 是当天全量里最长的那份，交接后再按 160 字削一遍
- *     就是二次降级；标题级切片本来就只展示标题，摘要留着是给搜索/复核用的。
- *   · 不改任何字段值，只压键名 —— 交接要能逐字段比对（channel / url / 摘要）。
+ * 3.17.0（2026-12-18）：超期转档剥掉正文与摘要，只保留标题/来源/发布时间/原链接，
+ * 以及检索/列表必需字段（channel、official 标记、id）。读者点原文链接看全文。
+ * 不改任何字段值，只压键名——交接仍能逐字段比对 title/url/channel/ts。
  *
- * @param {object} it archive 日文件里的一条（id/title/summary/url/channel/source/kind/ts）
+ * @param {object} it archive 日文件里的一条（id/title/summary/content/url/channel/source/kind/ts）
  */
 export function archiveItemToSlice(it) {
   const o = { i: it.id, t: String(it.title || '').replace(/\s+/g, ' ').trim() };
-  const s = String(it.summary || '').replace(/\s+/g, ' ').trim();
-  if (s) o.s = s;
   if (it.url) o.u = it.url;
   if (it.channel) o.c = it.channel;
   if (it.source) o.o = it.source;
@@ -103,34 +112,42 @@ export function archiveItemToSlice(it) {
 }
 
 /**
- * 重叠日合并：history 已有条目**原样保留**，archive 只补 history 里没有的 id。
+ * 重叠日合并：history 已有条目保留身份/内容，archive 只补 history 里没有的 id；
+ * 两边最终都统一成标题层（去掉摘要 s/正文，只留 i/t/u/c/o/k/p）。
  *
  * 为什么不能「archive 覆盖 history」：重叠区间 archive 常常只是占位
  *（2026-08-20 archive 2 条 / history 1,195 条），覆盖就是把已补写的归档写薄。
  * 条数不变量：返回的 items.length ≥ max(history.length, archive.length)。
+ * 3.17.0：到期日 history 若仍有旧摘要 s，也要在本次交接中剥掉（stripped > 0 触发重写），
+ * 否则超期后的历史切片不是标题层。
  *
- * @returns {{items:Array, added:number}} added = 从 archive 补进来的条数（0 表示无需写盘）
+ * @returns {{items:Array, added:number, stripped:number}}
+ *   added = 从 archive 补进来的条数；stripped = 旧 history 条目里被剥掉摘要的条数
  */
 export function mergeDaySlices(histItems = [], archItems = []) {
-  const seen = new Set();
+  // 历史条目全量保留（不因重复 id 丢条目，条数不变量优先）；
+  // archive 只补 history 里没有的 id；archive 自己的重复 id 也逐条保留（真实归档里存在，
+  // 2026-12 实测多天有 1~4 条重复），否则交接后会比 archive 少条并触发校验失败。
+  const histIds = new Set();
   const items = [];
+  let stripped = 0;
   for (const x of histItems) {
-    const id = x && x.i;
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    items.push(x);
+    if (!x || !x.i) continue;
+    histIds.add(x.i);
+    if (Object.prototype.hasOwnProperty.call(x, 's')) stripped++;
+    items.push(stripSliceSummary(x));
   }
   let added = 0;
   for (const raw of archItems) {
     const it = archiveItemToSlice(raw || {});
-    if (!it.i || !it.t || seen.has(it.i)) continue;
-    seen.add(it.i);
+    if (!it.i) continue;
+    if (histIds.has(it.i)) continue; // 重叠日以 history 为准，只补缺
     items.push(it);
     added++;
   }
   // 与导出器一致：按发布时间降序（缺 p 的排最后，不参与时间判断）
   items.sort((a, b) => (Number(b.p) || 0) - (Number(a.p) || 0));
-  return { items, added };
+  return { items, added, stripped };
 }
 
 /**
@@ -157,8 +174,8 @@ export function selectDayItems(rows, { limit = 400 } = {}) {
   return picked.sort((a, b) => Number(b.published_ts) - Number(a.published_ts));
 }
 
-/** 生成单日文件对象（不含 JSON 文本，便于先算体积） */
-export function buildDayDoc(day, rows, { limit = 400, summaryChars = 160, generatedAt = '' } = {}) {
+/** 生成单日文件对象（不含 JSON 文本，便于先算体积）；3.17.0 起固定为标题层 */
+export function buildDayDoc(day, rows, { limit = 400, generatedAt = '' } = {}) {
   const picked = selectDayItems(rows, { limit });
   const doc = {
     v: HISTORY_VERSION,
@@ -166,7 +183,7 @@ export function buildDayDoc(day, rows, { limit = 400, summaryChars = 160, genera
     n: picked.length,
   };
   if (generatedAt) doc.gen = generatedAt;
-  doc.items = picked.map((r) => packItem(r, summaryChars));
+  doc.items = picked.map((r) => packItem(r));
   return doc;
 }
 
