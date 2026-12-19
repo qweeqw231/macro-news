@@ -9,6 +9,11 @@
   const DATA = 'data';   // 与 index.html 同级（GitHub Pages 从仓库根发布）
   const PAGE = 40;
 
+  // 历史回补的中新网条目把栏目 URL 片段直接存进了 channel；只改展示文案，
+  // 不合并分类，未登记的频道码原样返回，避免新来源被吞掉。
+  const CHANNEL_LABELS = { gn: '国内', cj: '财经', gj: '国际', hr: '华人' };
+  const channelLabel = (c) => CHANNEL_LABELS[c] || c || '';
+
   // 2.4.1：交易所假日表（assets/market-calendar.json）。
   // 只用于“休市/已收盘”判定；加载失败或超出覆盖范围时按交易时段降级，绝不猜假日。
   let MARKET_CAL = null;
@@ -882,7 +887,7 @@
     const hd = el('div', 'item-hd');
     hd.appendChild(el('span', 'item-time', fmtTime(it.time)));
     hd.appendChild(el('span', `item-src${it.kind === 'official' ? ' official' : ''}`, it.source));
-    hd.appendChild(el('span', 'item-time', it.channel || ''));
+    hd.appendChild(el('span', 'item-time', channelLabel(it.channel)));
     if (it.h) hd.appendChild(el('span', 'item-src hist', '历史'));
     a.appendChild(hd);
     a.appendChild(el('div', 'item-title', it.title));
@@ -1326,7 +1331,7 @@
     if (!it) return;
     $('#rdSource').textContent = it.source || '';
     $('#rdTime').textContent = fmtFullTime(it.time);
-    $('#rdChannel').textContent = it.channel || '';
+    $('#rdChannel').textContent = channelLabel(it.channel);
     $('#rdTitle').textContent = it.title || '';
 
     const body = $('#rdBody');
@@ -1460,7 +1465,7 @@
     box.appendChild(mk('全部', 'all', items.length));
     [...counts.entries()]
       .sort((a, b) => b[1] - a[1])
-      .forEach(([k, n]) => box.appendChild(mk(k, k, n)));
+      .forEach(([k, n]) => box.appendChild(mk(channelLabel(k), k, n)));
   }
 
   // ---------- 同题转载折叠（纯展示层）----------
