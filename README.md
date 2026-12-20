@@ -8,7 +8,7 @@
 |---|---|
 | 站点 | **https://qweeqw231.github.io/macro-news/** |
 | 形态 | 纯静态站（GitHub Pages）+ 定时采集写 JSON，**不需要服务器 / 数据库** |
-| 数据规模 | **<!--doc:quoteInstruments-->78<!--/doc:quoteInstruments--> 个行情标的**（<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> 指数 + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> 场内 ETF + <!--doc:quotePortfolio-->13<!--/doc:quotePortfolio--> 组合）、<!--doc:macroCards-->21<!--/doc:macroCards--> 张宏观卡片（<!--doc:macroIndicators-->20<!--/doc:macroIndicators--> 个指标 + 联邦基金利率）、<!--doc:newsSources-->8<!--/doc:newsSources--> 个新闻源 |
+| 数据规模 | **<!--doc:quoteInstruments-->78<!--/doc:quoteInstruments--> 个行情标的**（<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> 指数 + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> 场内 ETF + <!--doc:quotePortfolio-->13<!--/doc:quotePortfolio--> 组合）、<!--doc:macroCards-->22<!--/doc:macroCards--> 张宏观卡片（<!--doc:macroIndicators-->20<!--/doc:macroIndicators--> 个指标 + 联邦基金利率 + 人行政策利率）、<!--doc:newsSources-->8<!--/doc:newsSources--> 个新闻源 |
 | 前端 | 原生 JS + Canvas 手绘 K 线，零依赖 |
 
 > **规模数字不手写**：上表与下文的标的 / 指数 / ETF / 组合 / 宏观指标 / 新闻源 / 页签数量，
@@ -30,7 +30,7 @@
 | 首页 | 第一次打开裸域名的说明页：定位、四个关键数字、今日早报摘要、行情与宏观速览、最新周期报告、栏目说明、口径与免责（纯静态，运行时零请求） |
 | 要闻流 | 搜索 + 频道筛选 + 最新快讯（无 hash 且已看过首页时的默认视图） |
 | 行情 | <!--doc:quoteInstruments-->78<!--/doc:quoteInstruments--> 个标的的行情卡，支持按名称 / 代码 / 英文缩写搜索；点卡片打开 K 线抽屉 |
-| 宏观 | <!--doc:macroCards-->21<!--/doc:macroCards--> 张宏观卡片：<!--doc:macroIndicators-->20<!--/doc:macroIndicators--> 个宏观指标按 **物价 / 就业 / 景气 / 信用与流动性 / 中美国债** 分段，点开才拉该指标的长历史曲线；另有一张「联邦基金利率」卡（1954 年以来的三段长历史：年度贴现率 → 周均有效利率 → 日频 EFFR，含目标区间、FOMC 事件层与 SEP 点阵图），归在「政策利率」段 |
+| 宏观 | <!--doc:macroCards-->22<!--/doc:macroCards--> 张宏观卡片：<!--doc:macroIndicators-->20<!--/doc:macroIndicators--> 个宏观指标按 **物价 / 就业 / 景气 / 信用与流动性 / 中美国债** 分段，点开才拉该指标的长历史曲线；「政策利率」段并列两张卡：美国「联邦基金利率」（1954 年以来的三段长历史：年度贴现率 → 周均有效利率 → 日频 EFFR，含目标区间、FOMC 事件层与 SEP 点阵图）与「人行政策利率」（隔夜/7 天逆回购、LPR、大型/中小型法定存款准备金率，含公告日/生效日/方向/幅度/分档的调整事件；两卡口径不同，不构成可直接比较的利差），详见 `docs/pboc-policy-rates.md` |
 | 图谱 | 热点-传导图谱：13 个主题的热度与名次变化、每主题 3 条代表事件、16 个标的的当日涨跌、10 条传导假设的验证结论（上/背离/中性）与 14 对相关边；按新闻日归档在 `data/graph/day/`（write-once），页面只保留最近 180 个新闻日 |
 | 归档 | 按天列出条目数，点某天看当天全部；周报 / 月报 / 年报在同一页展开 |
 | 来源 | <!--doc:newsSources-->8<!--/doc:newsSources--> 个新闻源的状态 / 条数 / 耗时 / 错误 |
@@ -62,7 +62,7 @@
 
 ## 2. 数据链路（先看这一节）
 
-采集分五条自动链路（早报与历史切片另见 §2.6 / §2.7）。**它们写不同的文件、互不覆盖**；`quotes.json` 只由链路 ① 写。
+采集分六条自动链路（早报与历史切片另见 §2.6 / §2.7）。**它们写不同的文件、互不覆盖**；`quotes.json` 只由链路 ① 写。
 
 | # | 链路 | 谁在跑 | 频率 | 写什么 |
 |---|---|---|---|---|
@@ -71,6 +71,7 @@
 | ③ | **时点快照** | Actions `snapshot.yml`（Worker 每 30 分钟触发，回补 5 天） | 30 分钟 | `data/snapshots/` |
 | ④ | **宏观指标** | Actions `snapshot.yml`（17:00 后幂等补当天；每轮用源侧最新值补最新记录的两融/国债/美债各档） | 每个交易日 | `data/macro/daily.json`、`data/macro/<key>.json` |
 | ⑤ | **本机回退 / 同步** | Windows 计划任务 `MacroNews-Collect` / `MacroNews-Pull` | 120 分钟 / 4 小时 | 本地 `data/`（回退采集、拉回远端） |
+| ⑥ | **人行政策利率** | Actions `pboc.yml`（北京 09:40 / 17:35；东财存准率/LPR + 人行公告；失败沿用旧文件） | 每日 2 次 | `data/pboc/`（`index.json` / `rates.json` / `events.json`） |
 
 ```
                       ┌──────────────── 链路 ① 每 15 分钟 ───────────────┐

@@ -17,10 +17,12 @@
 //   macroIndicators    data/macro/index.json 的 items 长度 = **日频序列**数（= 前端「宏观」页签
 //                      真正画长历史曲线的指标）。data/macro/daily.json 只是这几条序列的快照。
 //                      README 里「N 个宏观指标日频序列」「采集产出 N 个指标」用这个数。
-//   macroCards         macroIndicators + 联邦基金利率卡（data/fed/index.json 存在即算 1 张）。
+//   macroCards         macroIndicators + 联邦基金利率卡（data/fed/index.json 存在即算 1 张）
+//                      + 人行政策利率卡（data/pboc/index.json 存在即算 1 张）。
 //                      这是「宏观页能数到几张卡」的数，首页数字区与 README 的覆盖面句子共用它。
-//                      为什么不合成一个数：fed 的数据在 data/fed/，schema 与 macro item 不同，
-//                      也不进 data/macro/daily.json；合成一个会让「日频序列 N 条」变成假话。
+//                      为什么不合成一个数：fed / pboc 的数据在 data/fed/、data/pboc/，schema 与
+//                      macro item 不同，也不进 data/macro/daily.json；合成一个会让「日频序列
+//                      N 条」变成假话。
 //   quoteInstruments   data/quotes.json 的 quotes 长度（前端「行情」页签铺出来的卡片数）。
 //                      指数 / ETF / 组合的划分见下三行；停更的标的只要仍在 quotes.json 里就算，
 //                      因为卡片还在页面上（停更是数据事实，不是口径变化）。
@@ -77,12 +79,13 @@ const readText = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 export function scaleNumbers() {
   const quotes = readJson('data/quotes.json').quotes || [];
   const macro = readJson('data/macro/index.json').items || [];
-  // 联邦基金利率单独一张卡：卡片数算它，日频序列不算它（daily.json 里没有它的记录）
+  // 联邦基金利率、人行政策利率各单独一张卡：卡片数算它们，日频序列不算（daily.json 里没有它们）
   const hasFed = fs.existsSync(path.join(ROOT, 'data/fed/index.json'));
+  const hasPboc = fs.existsSync(path.join(ROOT, 'data/pboc/index.json'));
   return {
     quoteInstruments: quotes.length,
     macroIndicators: macro.length,
-    macroCards: macro.length + (hasFed ? 1 : 0),
+    macroCards: macro.length + (hasFed ? 1 : 0) + (hasPboc ? 1 : 0),
   };
 }
 

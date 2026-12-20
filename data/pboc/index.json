@@ -1,0 +1,110 @@
+{
+  "generatedAt": "2026-12-20T09:44:43.372Z",
+  "key": "pboc_policy",
+  "name": "中国人民银行政策利率",
+  "unit": "%",
+  "decimals": 2,
+  "main": {
+    "instrument": "omo_overnight",
+    "label": "隔夜逆回购操作利率",
+    "value": 1.25,
+    "since": "2026-11-02",
+    "asOf": "2026-12-18",
+    "sourceUrl": "https://www.pbc.gov.cn/zhengcehuobisi/125207/125213/125431/125475/2026121808511469362/index.html"
+  },
+  "levels": [
+    {
+      "instrument": "omo_overnight",
+      "label": "隔夜逆回购操作利率",
+      "value": 1.25,
+      "unit": "%",
+      "since": "2026-11-02",
+      "asOf": "2026-12-18",
+      "panel": "policy",
+      "kind": "omo",
+      "formation": "administered",
+      "status": "current",
+      "note": "2026-11-02 起每工作日开展，固定利率、数量招标"
+    },
+    {
+      "instrument": "omo_7d",
+      "label": "7天期逆回购操作利率",
+      "value": 1.4,
+      "unit": "%",
+      "since": "2025-05-08",
+      "asOf": "2025-05-08",
+      "panel": "policy",
+      "kind": "omo",
+      "formation": "administered",
+      "status": "legacy",
+      "note": "2026-11-02 起改为多重价位中标，无单一操作利率"
+    },
+    {
+      "instrument": "lpr_1y",
+      "label": "1年期LPR",
+      "value": 3,
+      "unit": "%",
+      "since": "2025-05-20",
+      "asOf": "2026-11-20",
+      "panel": "policy",
+      "kind": "lpr",
+      "formation": "quote"
+    },
+    {
+      "instrument": "lpr_5y",
+      "label": "5年期以上LPR",
+      "value": 3.5,
+      "unit": "%",
+      "since": "2025-05-20",
+      "asOf": "2026-11-20",
+      "panel": "policy",
+      "kind": "lpr",
+      "formation": "quote"
+    },
+    {
+      "instrument": "rrr_large",
+      "label": "法定存款准备金率（大型）",
+      "value": 9,
+      "unit": "%",
+      "since": "2025-05-15",
+      "asOf": "2025-05-15",
+      "panel": "rrr",
+      "kind": "rrr",
+      "formation": "ratio"
+    },
+    {
+      "instrument": "rrr_small",
+      "label": "法定存款准备金率（中小型）",
+      "value": 6,
+      "unit": "%",
+      "since": "2025-05-15",
+      "asOf": "2025-05-15",
+      "panel": "rrr",
+      "kind": "rrr",
+      "formation": "ratio"
+    }
+  ],
+  "counts": {
+    "events": 97,
+    "rrr": 58,
+    "lpr": 23,
+    "omo": 16
+  },
+  "sources": {
+    "rrr": "eastmoney:RPT_ECONOMY_DEPOSIT_RESERVE",
+    "lpr": "eastmoney:RPTA_WEB_RATE",
+    "omo": "pboc:公开市场业务交易公告/公告（人工步进）+ 最新交易公告"
+  },
+  "steps": {
+    "eastmoneyRrr": "ok",
+    "eastmoneyLpr": "ok",
+    "pbocOmo": "ok"
+  },
+  "warnings": [],
+  "checks": {
+    "overnight": "ok",
+    "rrr": "ok",
+    "lpr": "ok",
+    "pboc": "ok"
+  }
+}

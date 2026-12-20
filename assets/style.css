@@ -1082,6 +1082,49 @@ body.kline-open { overflow: hidden; }
   margin-top: .3rem; padding-top: .25rem; border-top: 1px dashed var(--rule);
   color: var(--warm, #8b5a2b); font-size: .66rem;
 }
+/* ===== 3.18.0 人行政策利率：政策利率段两张卡 + 中国详情两块图 ===== */
+.policy-caveat {
+  margin: -.15rem 0 .55rem; max-width: 60rem;
+  font-family: var(--sans); font-size: .68rem; line-height: 1.55; color: var(--ink-faint);
+}
+.mc-pb-sub {
+  margin-top: .1rem; min-width: 0;
+  font-family: var(--sans); font-size: .66rem; color: var(--ink-mute);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pb-caveat {
+  margin: .1rem 0 .35rem; padding: .38rem .55rem;
+  border-left: 2px solid var(--rule); background: rgba(138, 90, 43, .04);
+  font-family: var(--sans); font-size: .7rem; line-height: 1.55; color: var(--ink-mute);
+}
+.pb-block { margin-top: .55rem; padding-top: .45rem; border-top: 1px dashed var(--rule); }
+.pb-h { margin: .1rem 0 .2rem; font-family: var(--sans); font-size: .82rem; font-weight: 600; color: var(--ink); }
+.pb-h-sub { margin-left: .35rem; font-weight: 400; font-size: .68rem; color: var(--ink-faint); }
+.km-canvas.pb-canvas { height: 300px; }
+/* 政策利率段两张卡在桌面各占一半栅格（820 以下回到 2 列并排、480 以下单列） */
+.macro-topic-fed .macro-grid > .macro-card { grid-column: span 2; }
+@media (max-width: 820px) {
+  .macro-topic-fed .macro-grid > .macro-card { grid-column: span 1; }
+}
+@media (max-width: 480px) {
+  .macro-topic-fed .macro-grid > .macro-card { grid-column: span 1; }
+}
+.pb-tip { max-width: 340px; }
+.pb-ev-list { grid-template-columns: minmax(0, 1fr); gap: .15rem .5rem; }
+.pb-ev {
+  display: grid; grid-template-columns: 5.6em 5.2em minmax(0, 1fr) auto;
+  align-items: baseline; gap: .4rem; width: 100%; text-align: left; cursor: pointer;
+}
+.pb-ev .fe-d { flex: none; white-space: nowrap; }
+.pb-dir { font-size: .66rem; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
+.pb-ev-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-ev-a { color: var(--ink-faint); font-size: .64rem; white-space: nowrap; }
+@media (max-width: 640px) {
+  .km-canvas.pb-canvas { height: min(260px, 34vh); }
+  .pb-ev { grid-template-columns: 5.3em 4.7em minmax(0, 1fr); }
+  .pb-ev-a { display: none; }
+}
 /* 3.1.1：末根状态 + 两个涨跌幅并列（今日涨跌 / 末两根日 K） */
 .km-last {
   margin-top: .55rem; display: grid; gap: .22rem;

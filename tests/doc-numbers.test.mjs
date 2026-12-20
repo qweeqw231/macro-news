@@ -44,7 +44,7 @@ test('页签数 = index.html 里真实存在的 view 区块数（导航加了但
   assert.equal(n.views, sections.size, `导航 ${n.views} 个页签，页面只有 ${sections.size} 个 view 区块`);
 });
 
-test('宏观是两个数：日频序列 = data/macro/index.json 条目数，卡片 = 序列 + 联邦基金', () => {
+test('宏观是两个数：日频序列 = data/macro/index.json 条目数，卡片 = 序列 + 联邦基金 + 人行政策利率', () => {
   const n = collectNumbers();
   const ids = JSON.parse(read('data/macro/index.json')).items.map((i) => i.key);
   assert.equal(n.macroIndicators, ids.length);
@@ -61,8 +61,10 @@ test('宏观是两个数：日频序列 = data/macro/index.json 条目数，卡�
   const newest = daily[0];
   assert.ok(newest.items.length > 0, 'daily.json 最新记录没有 items');
   assert.ok(newest.items.length <= n.macroIndicators, 'daily.json 项数不该超过序列数');
-  // 卡片数含「联邦基金利率」那张卡（data/fed/index.json 在就算 1 张）
-  assert.equal(n.macroCards, n.macroIndicators + 1);
+  // 卡片数含「联邦基金利率」与「人行政策利率」两张政策卡（各自 index.json 在就算 1 张）
+  assert.ok(fs.existsSync(path.join(ROOT, 'data/fed/index.json')), '缺少 data/fed/index.json');
+  assert.ok(fs.existsSync(path.join(ROOT, 'data/pboc/index.json')), '缺少 data/pboc/index.json');
+  assert.equal(n.macroCards, n.macroIndicators + 2);
   // 首页数字区与 README 标记必须吃同一份口径
   assert.deepEqual(scaleNumbers(), {
     quoteInstruments: n.quoteInstruments,

@@ -2,8 +2,8 @@
   "note": "由 scripts/asset-version-guard.mjs --write 生成：每个 index.html 引用的 assets/ 资源的缓存串与本文件指纹。sha256_16 取内容 sha256 的前 16 位；内容变了就必须同步改 index.html 的 ?v=。",
   "assets": {
     "assets/app.js": {
-      "v": "20261219a",
-      "sha256_16": "fc9c4c2cf630e25e"
+      "v": "20261220b",
+      "sha256_16": "5cbfa5cbd548e950"
     },
     "assets/archive-time.js": {
       "v": "20261123c",
@@ -22,7 +22,7 @@
       "sha256_16": "d1ae75e0a27e0912"
     },
     "assets/fed-chart.js": {
-      "v": "20261218a",
+      "v": "20261220b",
       "sha256_16": "1808871fc67959bf"
     },
     "assets/fuse.min.js": {
@@ -38,8 +38,8 @@
       "sha256_16": "8e042c302be8ae48"
     },
     "assets/home-route.js": {
-      "v": "20261212g",
-      "sha256_16": "080bb4940a464afc"
+      "v": "20261220a",
+      "sha256_16": "5b90db057f459a92"
     },
     "assets/icon.svg": {
       "v": "20261113c",
@@ -69,17 +69,21 @@
       "v": "20261212a",
       "sha256_16": "d24943aa0bfc1e2b"
     },
+    "assets/pboc-chart.js": {
+      "v": "20261220a",
+      "sha256_16": "f51d3a743c5d6791"
+    },
     "assets/quote-status.js": {
       "v": "20261210b",
       "sha256_16": "9dd498df3c72c50f"
     },
     "assets/search-history.js": {
-      "v": "20261218a",
+      "v": "20261220b",
       "sha256_16": "3d6381fc99228e2e"
     },
     "assets/style.css": {
-      "v": "20261218a",
-      "sha256_16": "37e5209b6fc1f61f"
+      "v": "20261220b",
+      "sha256_16": "893935efbbd6641a"
     }
   }
 }

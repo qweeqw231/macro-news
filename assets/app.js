@@ -156,6 +156,13 @@
           const box = m.querySelector('.km-box');
           return { range: fedRange, scroll: Math.round(box ? box.scrollTop : 0) };
         })(),
+        // 人行政策利率详情（#view-macro/pboc）：与 fed 同构，保存区间与滚动位置
+        pboc: (() => {
+          const m = $('#pbocModal');
+          if (!m || m.hidden) return null;
+          const box = m.querySelector('.km-box');
+          return { range: pbRange, scroll: Math.round(box ? box.scrollTop : 0) };
+        })(),
         // 2.4.12：归档页打开的某一天（刷新后仍在原位，不回到最新要闻流）
         day: S.view === 'feed' && openedDay ? { day: openedDay.day, kind: openedDay.kind } : null,
         // 3.10.0：图谱的层筛选开关（同标签刷新恢复，不写进 URL）
@@ -2029,7 +2036,7 @@
   function macroSubFromHash() {
     const R = window.MacroHomeRoute;
     if (R && R.macroSubFromHash) return R.macroSubFromHash(location.hash);
-    const m = String(location.hash || '').match(/^#view-macro\/(fed|cn|us)$/);
+    const m = String(location.hash || '').match(/^#view-macro\/(fed|pboc|cn|us)$/);
     return m ? m[1] : '';
   }
 
@@ -2043,6 +2050,10 @@
 
   function fedDetailFromHash() {
     return macroSubFromHash() === 'fed';
+  }
+
+  function pbocDetailFromHash() {
+    return macroSubFromHash() === 'pboc';
   }
 
   /** 深链滚到国债专区：必须等列表渲染完再滚，否则目标还是骨架屏 */
@@ -2064,6 +2075,8 @@
     //   别在这里再 replaceState 一次，否则会和页签的 URL 打架）
     const fedBoxEl = $('#fedModal');
     if (v !== 'macro' && fedBoxEl && !fedBoxEl.hidden) closeFed({ silent: true });
+    const pbocBoxEl = $('#pbocModal');
+    if (v !== 'macro' && pbocBoxEl && !pbocBoxEl.hidden) closePboc({ silent: true });
     document.querySelectorAll('.tab, .mnav-item').forEach((t) => {
       const on = t.dataset.view === v;
       t.classList.toggle('active', on);
@@ -2105,6 +2118,7 @@
       renderMacroList(); renderFedList();
       const sub = macroSubFromHash();
       if (sub === 'fed') openFed({ restore: true });
+      else if (sub === 'pboc') openPboc({ restore: true });
       else if (sub) revealMacroTopic(sub);              // cn / us：等列表画完再滚到位
       // 白名单之外的子段才规范回列表地址，避免刷新后再次误判
       else if (macroUnknownSub()) history.replaceState(null, '', '#view-macro');
@@ -4660,6 +4674,14 @@
   let fedRange = '5y';
   let fedReqId = 0;
   let fedListRaf = 0;
+  // 人行政策层（data/pboc/）：与 fed 同构的懒加载
+  let pbIndexDoc = null;
+  let pbRates = null;
+  let pbEvents = [];
+  let pbRange = '5y';
+  let pbReqId = 0;
+  let pbEventsRaf = 0;
+  const pbCharts = { policy: null, rrr: null };
 
   const FED_RANGES = [
     { id: '1y', label: '1年' },
@@ -4710,6 +4732,41 @@
     return card;
   }
 
+  function pbcCard(idx) {
+    const main = idx && idx.main ? idx.main : null;
+    const card = el('button', 'macro-card pbc-card' + (main ? '' : ' is-empty'));
+    card.type = 'button';
+    card.dataset.key = 'pboc';
+    const hd = el('div', 'mc-hd');
+    hd.appendChild(el('span', 'mc-name', (idx && idx.name) || '中国人民银行政策利率'));
+    hd.appendChild(el('span', 'mc-freq', '不定期'));
+    card.appendChild(hd);
+    card.appendChild(el('div', 'mc-value', main ? pct2(main.value) : '暂无数据'));
+    const levels = (idx && Array.isArray(idx.levels)) ? idx.levels : [];
+    const lv = (id) => levels.find((x) => x.instrument === id) || null;
+    if (main) {
+      card.appendChild(el('div', 'mc-chg flat no-slot', `${main.label || '操作利率'} · ${main.since || ''} 起`));
+      const l1 = lv('lpr_1y');
+      const l5 = lv('lpr_5y');
+      const rl = lv('rrr_large');
+      const rs = lv('rrr_small');
+      const parts = [];
+      if (l1 && l5) parts.push(`LPR ${pct2(l1.value)} / ${pct2(l5.value)}`);
+      if (rl && rs) parts.push(`存准率 ${pct2(rl.value)} / ${pct2(rs.value)}`);
+      if (parts.length) card.appendChild(el('div', 'mc-pb-sub', parts.join(' · ')));
+    }
+    const ft = el('div', 'mc-ft');
+    ft.appendChild(el('span', 'mc-period', main ? `所属日 ${main.asOf}` : ''));
+    const more = el('span', 'mc-more', main ? '›' : '');
+    more.setAttribute('aria-hidden', 'true');
+    ft.appendChild(more);
+    card.appendChild(ft);
+    card.appendChild(el('div', 'mc-src', idx && idx.counts
+      ? `中国人民银行 · 调整事件 ${idx.counts.events} 条`
+      : '中国人民银行'));
+    return card;
+  }
+
   async function renderFedList(force) {
     const box = $('#fedList');
     if (!box) return;
@@ -4721,26 +4778,46 @@
       return;
     }
     try {
-      const url = `data/fed/index.json${force ? `?t=${Date.now()}` : ''}`;
-      const r = await fetch(url, { cache: 'no-cache' });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      fedIndexDoc = await r.json();
+      const q = force ? `?t=${Date.now()}` : '';
+      const [fedRes, pbcRes] = await Promise.allSettled([
+        fetch(`data/fed/index.json${q}`, { cache: 'no-cache' })
+          .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
+        fetch(`data/pboc/index.json${q}`, { cache: 'no-cache' })
+          .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
+      ]);
+      const fedIdx = fedRes.status === 'fulfilled' ? fedRes.value : null;
+      const pbcIdx = pbcRes.status === 'fulfilled' ? pbcRes.value : null;
+      fedIndexDoc = fedIdx;
+      pbIndexDoc = pbcIdx;
       // 3.9.5：深链（#view-macro/fed）会让详情先于列表渲染被打开，
       //   索引到了只补头部三个字段，不重画弹窗内容（避免闪一下、丢滚动位置）。
       const modal = $('#fedModal');
-      if (modal && !modal.hidden && !fedRates) {
-        $('#fdName').textContent = fedIndexDoc.name || '联邦基金利率';
-        if (fedIndexDoc.latest) {
-          $('#fdValue').textContent = pct2(fedIndexDoc.latest.v);
-          $('#fdAsOf').textContent = `所属日 ${fedIndexDoc.latest.t} · 目标 ${fedBand(fedIndexDoc.latest.targetFrom, fedIndexDoc.latest.targetTo)}`;
+      if (modal && !modal.hidden && !fedRates && fedIdx) {
+        $('#fdName').textContent = fedIdx.name || '联邦基金利率';
+        if (fedIdx.latest) {
+          $('#fdValue').textContent = pct2(fedIdx.latest.v);
+          $('#fdAsOf').textContent = `所属日 ${fedIdx.latest.t} · 目标 ${fedBand(fedIdx.latest.targetFrom, fedIdx.latest.targetTo)}`;
         }
+      }
+      const pbModal = $('#pbocModal');
+      if (pbModal && !pbModal.hidden && !pbRates && pbcIdx) {
+        $('#pbName').textContent = pbcIdx.name || '中国人民银行政策利率';
+        if (pbcIdx.main) {
+          $('#pbValue').textContent = pct2(pbcIdx.main.value);
+          $('#pbAsOf').textContent = `所属日 ${pbcIdx.main.asOf} · ${pbcIdx.main.label}`;
+        }
+      }
+      if (!fedIdx && !pbcIdx) {
+        box.innerHTML = '<div class="empty">政策利率数据尚未生成：等待 data/fed/index.json 与 data/pboc/index.json。</div>';
+        return;
       }
       box.innerHTML = '';
       const grid = el('div', 'macro-grid');
-      grid.appendChild(fedCard(fedIndexDoc));
+      grid.appendChild(fedIdx ? fedCard(fedIdx) : fedCard(null));
+      grid.appendChild(pbcCard(pbcIdx));
       box.appendChild(grid);
     } catch (e) {
-      box.innerHTML = '<div class="empty">联邦基金利率尚未生成：等待 data/fed/index.json。</div>';
+      box.innerHTML = '<div class="empty">政策利率数据尚未生成：等待 data/fed/index.json 与 data/pboc/index.json。</div>';
     }
   }
 
@@ -4865,16 +4942,23 @@
 
   // 3.9.5：hash 与弹窗状态对齐（前进/后退、手改地址、切回宏观页都走这里）。
   //   3.14.0：子段分派 —— fed 开弹窗，cn/us 滚到对应专区，未知子段规范回列表。
+  //   3.17.x：新增 pboc（人行政策利率）弹窗，与 fed 互斥。
   function syncFedFromHash() {
     if (S.view !== 'macro') return;
     const el2 = $('#fedModal');
-    if (!el2) return;
+    const pbEl = $('#pbocModal');
+    if (!el2 && !pbEl) return;
     const sub = macroSubFromHash();
-    const open = !el2.hidden;
     if (sub === 'fed') {
-      if (!open) openFed({ restore: true });      // 前进键 / 直接粘贴链接
-    } else if (open) {
-      closeFed({ silent: true });                 // 后退键：URL 已经是 #view-macro 了
+      if (pbEl && !pbEl.hidden) closePboc({ silent: true });
+      if (el2 && el2.hidden) openFed({ restore: true });      // 前进键 / 直接粘贴链接
+    } else if (sub === 'pboc') {
+      if (el2 && !el2.hidden) closeFed({ silent: true });
+      if (pbEl && pbEl.hidden) openPboc({ restore: true });
+    } else {
+      // 后退键：URL 已经是 #view-macro 了
+      if (el2 && !el2.hidden) closeFed({ silent: true });
+      if (pbEl && !pbEl.hidden) closePboc({ silent: true });
     }
     if (sub === 'cn' || sub === 'us') revealMacroTopic(sub);
     // 3.9.5：手改成白名单之外的子段（#view-macro/xxx）时弹窗不开，但地址也要规范回列表 ——
@@ -4886,6 +4970,8 @@
   async function openFed(opts) {
     const o = opts || {};
     if (!window.FedChart) return;
+    const pbOpen = $('#pbocModal');
+    if (pbOpen && !pbOpen.hidden) closePboc({ silent: true });
     // 同一张详情再次打开（前进键 / 刷新恢复）：只补 URL 与滚动，
     // 不重取 500 KB、不重建列表 —— 否则图表会闪一下、卡片跳回顶部。
     if (!$('#fedModal').hidden && fedRates && fdChart) {
@@ -4965,9 +5051,273 @@
     saveUI();
   }
 
+  // ---- 人行政策利率 / 存款准备金率（data/pboc/）----
+  const PB_DIR_LABELS = { cut: '下调', hike: '上调', neutral: '机制调整' };
+  const PB_TYPE_LABELS = {
+    rrr: '存款准备金率', omo_rate: '公开市场操作利率', lpr: 'LPR 报价',
+    mlf: 'MLF', benchmark_rate: '存贷款基准利率', fx_rrr: '外汇存款准备金率',
+  };
+
+  function pbSummary(ev) {
+    if (ev.direction === 'neutral' || ev.delta === null || ev.delta === undefined) {
+      return PB_DIR_LABELS[ev.direction] || '调整';
+    }
+    return `${PB_DIR_LABELS[ev.direction] || ''} ${Math.abs(ev.delta).toFixed(2).replace(/\.?0+$/, '')}pp`;
+  }
+
+  function renderPbocRanges(cur) {
+    const box = $('#pbRanges');
+    if (!box) return;
+    box.innerHTML = '';
+    FED_RANGES.forEach((r) => {
+      const b = el('button', 'pchip' + (r.id === cur ? ' on' : ''), r.label);
+      b.type = 'button';
+      b.dataset.range = r.id;
+      b.onclick = () => {
+        pbRange = r.id;
+        renderPbocRanges(r.id);
+        if (pbCharts.policy) pbCharts.policy.setRange(r.id);
+        if (pbCharts.rrr) pbCharts.rrr.setRange(r.id);
+        schedulePbocEvents();
+      };
+      box.appendChild(b);
+    });
+  }
+
+  function renderPbocLegend() {
+    if (!pbRates) return;
+    const colors = (window.PbocChart && window.PbocChart.COLORS) || {};
+    const fill = (boxId, panel) => {
+      const box = $('#' + boxId);
+      if (!box) return;
+      box.innerHTML = '';
+      for (const s of (pbRates.series || []).filter((x) => (x.panel || 'policy') === panel)) {
+        const item = el('span', 'fl');
+        const line = el('i', 'fl-line');
+        const color = colors[s.id] || '#8a5a2b';
+        line.style.borderTop = `2px ${s.id === 'omo_7d' ? 'dashed' : 'solid'} ${color}`;
+        item.appendChild(line);
+        const tail = s.freq === 'M' ? '月度报价' : '生效日切换';
+        let text = `${s.label} · ${tail} · ${s.from}–${s.to || '至今'}`;
+        if (s.id === 'omo_7d') text += '（2026-11-02 起多重价位，无单一利率）';
+        item.appendChild(el('span', '', text));
+        box.appendChild(item);
+      }
+    };
+    fill('pbPolicyLegend', 'policy');
+    fill('pbRrrLegend', 'rrr');
+  }
+
+  function pbEventRow(ev) {
+    const row = el('button', 'fed-ev pb-ev ' + (ev.direction || ''));
+    row.type = 'button';
+    row.dataset.date = ev.effectiveDate;
+    row.dataset.id = ev.id;
+    row.title = ev.title || '';
+    row.appendChild(el('span', 'fe-d', ev.effectiveDate));
+    row.appendChild(el('span', 'pb-dir ' + (ev.direction || 'neutral'), pbSummary(ev)));
+    row.appendChild(el('span', 'pb-ev-t', ev.title || PB_TYPE_LABELS[ev.type] || ev.type));
+    row.appendChild(el('span', 'pb-ev-a',
+      ev.announceDate && ev.announceDate !== ev.effectiveDate ? `公告 ${ev.announceDate}` : ''));
+    row.onclick = () => { if (ev.sourceUrl) window.open(ev.sourceUrl, '_blank', 'noopener'); };
+    return row;
+  }
+
+  function schedulePbocEvents() {
+    if (pbEventsRaf) return;
+    pbEventsRaf = requestAnimationFrame(() => {
+      pbEventsRaf = 0;
+      renderPbocEvents();
+    });
+  }
+
+  function renderPbocEvents() {
+    if (!pbRates) return;
+    const pairs = [
+      ['policy', '#pbPolicyEvents', '政策利率调整'],
+      ['rrr', '#pbRrrEvents', '存款准备金率调整'],
+    ];
+    for (const [panel, sel, label] of pairs) {
+      const box = $(sel);
+      const chart = pbCharts[panel];
+      if (!box || !chart) continue;
+      box.innerHTML = '';
+      const all = pbEvents.filter((e) => (e.panel || 'policy') === panel);
+      const { from, to } = chart.visibleRange();
+      const list = all.filter((e) => {
+        const m = Date.parse(`${e.effectiveDate}T00:00:00Z`);
+        return Number.isFinite(m) && m >= from && m <= to;
+      });
+      box.appendChild(el('div', 'fe-hd', `${label} · 当前可见 ${list.length} 条（共 ${all.length} 条）`));
+      if (!list.length) {
+        box.appendChild(el('div', 'fe-empty', '当前区间没有调整事件，缩小查看范围或拖动图表。'));
+        continue;
+      }
+      const wrap = el('div', 'fe-list pb-ev-list');
+      list.slice().reverse().forEach((ev) => wrap.appendChild(pbEventRow(ev)));
+      box.appendChild(wrap);
+    }
+  }
+
+  function pbHighlightRow(panel, date) {
+    const sel = panel === 'Rrr' ? '#pbRrrEvents .fed-ev' : '#pbPolicyEvents .fed-ev';
+    document.querySelectorAll(sel).forEach((n) => {
+      const on = !!date && n.dataset.date === date;
+      n.classList.toggle('on', on);
+      if (on && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function syncPbocCharts(source) {
+    const other = source === pbCharts.policy ? pbCharts.rrr
+      : (source === pbCharts.rrr ? pbCharts.policy : null);
+    if (other && (Math.abs(other.t1 - source.t1) > 0.5 || Math.abs(other.span - source.span) > 0.5)) {
+      other.t1 = source.t1;
+      other.span = source.span;
+      other.render();
+    }
+    schedulePbocEvents();
+  }
+
+  function restorePbocScroll() {
+    const box = document.querySelector('#pbocModal .km-box');
+    const saved = uiState && uiState.pboc;
+    if (!box || !saved) return;
+    const max = Math.max(0, box.scrollHeight - box.clientHeight);
+    box.scrollTop = Math.min(max, Math.max(0, Number(saved.scroll) || 0));
+  }
+
+  async function openPboc(opts) {
+    const o = opts || {};
+    if (!window.PbocChart) {
+      const modal = $('#pbocModal');
+      if (modal) modal.hidden = false;
+      $('#pbPolicyEvents').innerHTML = '<div class="fe-empty">人行政策图表脚本未加载，请强制刷新页面（Ctrl/⌘+Shift+R）后重试。</div>';
+      return;
+    }
+    if (!$('#pbocModal').hidden && pbRates && pbCharts.policy && pbCharts.rrr) {
+      if (!pbocDetailFromHash()) history.replaceState(null, '', '#view-macro/pboc');
+      if (o.restore) restorePbocScroll();
+      return;
+    }
+    const fedEl = $('#fedModal');
+    if (fedEl && !fedEl.hidden) closeFed({ silent: true });
+    const saved = o.restore && uiState && uiState.pboc ? uiState.pboc : null;
+    if (saved && FED_RANGES.some((r) => r.id === saved.range)) pbRange = saved.range;
+    if (!pbocDetailFromHash()) history.pushState(null, '', '#view-macro/pboc');
+    $('#pbocModal').hidden = false;
+    const cardEl = document.querySelector('#pbocModal .km-box');
+    if (cardEl && !o.restore) cardEl.scrollTop = 0;
+    document.body.classList.add('kline-open');
+    const idx = pbIndexDoc;
+    $('#pbName').textContent = (idx && idx.name) || '中国人民银行政策利率';
+    if (idx && idx.main) {
+      $('#pbValue').textContent = pct2(idx.main.value);
+      $('#pbAsOf').textContent = `所属日 ${idx.main.asOf} · ${idx.main.label}`;
+    }
+    $('#pbNote').textContent = '中国口径：当前主操作利率为隔夜逆回购 1.25%（2026-11-02 起，每工作日固定利率、数量招标）；'
+      + '7天期逆回购 1.40% 为最后单一操作利率（2025-05-08 起），2026-11-02 起改为固定数量、利率招标、多重价位中标；'
+      + 'LPR 为月度报价；法定存款准备金率按大型/中小型分档。'
+      + '美国为联邦基金有效利率（EFFR，日频市场价）及目标区间，中国为央行操作利率/报价/法定比率（不定期调整）——'
+      + '期限与形成机制不同，不构成可直接比较的利差。';
+    $('#pbPolicyEvents').innerHTML = '<div class="skeleton">事件载入中…</div>';
+    $('#pbRrrEvents').innerHTML = '<div class="skeleton">事件载入中…</div>';
+    renderPbocRanges(pbRange);
+
+    if (!pbCharts.policy) {
+      pbCharts.policy = new window.PbocChart($('#pbPolicyCanvas'), {
+        panel: 'policy',
+        onEventHover: (ev) => pbHighlightRow('Policy', ev ? ev.effectiveDate : ''),
+        onView: () => syncPbocCharts(pbCharts.policy),
+      });
+    }
+    if (!pbCharts.rrr) {
+      pbCharts.rrr = new window.PbocChart($('#pbRrrCanvas'), {
+        panel: 'rrr',
+        onEventHover: (ev) => pbHighlightRow('Rrr', ev ? ev.effectiveDate : ''),
+        onView: () => syncPbocCharts(pbCharts.rrr),
+      });
+    }
+    pbCharts.policy.setRange(pbRange);
+    pbCharts.rrr.setRange(pbRange);
+    saveUI();
+
+    const myId = ++pbReqId;
+    try {
+      const [rates, events] = await Promise.all([
+        fetch('data/pboc/rates.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(`rates ${r.status}`); return r.json(); }),
+        fetch('data/pboc/events.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { events: [] })).catch(() => ({ events: [] })),
+      ]);
+      if (myId !== pbReqId) return;
+      pbRates = rates;
+      pbEvents = (events && events.events) || [];
+      pbCharts.policy.setData({ rates, events });
+      pbCharts.rrr.setData({ rates, events });
+      pbCharts.policy.setRange(pbRange);
+      pbCharts.rrr.setRange(pbRange);
+      renderPbocLegend();
+      renderPbocEvents();
+      if (o.restore) restorePbocScroll();
+    } catch (e) {
+      if (myId !== pbReqId) return;
+      $('#pbPolicyEvents').innerHTML = '<div class="fe-empty">人行政策利率数据暂不可用（等待 data/pboc/rates.json）。</div>';
+      $('#pbRrrEvents').innerHTML = '';
+      $('#pbNote').textContent = '数据由 .github/workflows/pboc.yml 生成，文件缺失时这里会保持空白。';
+      if (o.restore) restorePbocScroll();
+    }
+  }
+
+  function closePboc(opts) {
+    const o = opts || {};
+    const modal = $('#pbocModal');
+    if (modal) modal.hidden = true;
+    if (pbCharts.policy && pbCharts.policy.unpin) pbCharts.policy.unpin();
+    if (pbCharts.rrr && pbCharts.rrr.unpin) pbCharts.rrr.unpin();
+    document.body.classList.remove('kline-open');
+    if (!o.silent && pbocDetailFromHash()) history.replaceState(null, '', '#view-macro');
+    saveUI();
+  }
+
+  function bindPboc() {
+    const closeBtn = $('#pbClose');
+    if (closeBtn) closeBtn.onclick = closePboc;
+    for (const [sel, chartKey] of [['#pbPolicyEvents', 'policy'], ['#pbRrrEvents', 'rrr']]) {
+      const box = $(sel);
+      if (!box) continue;
+      box.addEventListener('mouseover', (e) => {
+        const row = e.target.closest('.fed-ev');
+        const chart = pbCharts[chartKey];
+        if (!row || !chart) return;
+        chart.highlightDate(row.dataset.date);
+      });
+      box.addEventListener('mouseleave', () => {
+        const chart = pbCharts[chartKey];
+        if (chart) chart.highlightDate('');
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if ($('#pbocModal').hidden) return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      if (e.key === 'Escape') { closePboc(); return; }
+      const chart = pbCharts.policy;
+      if (!chart) return;
+      if (e.key === 'ArrowLeft') { chart.panBy(-15); e.preventDefault(); }
+      else if (e.key === 'ArrowRight') { chart.panBy(15); e.preventDefault(); }
+      else if (e.key === '+' || e.key === '=') {
+        chart.zoomBy(1 / 1.2, 0.5);
+        e.preventDefault();
+      } else if (e.key === '-' || e.key === '_') {
+        chart.zoomBy(1.2, 0.5);
+        e.preventDefault();
+      }
+    });
+  }
+
   function bindFed() {
     $('#fdClose').onclick = closeFed;
     $('#fedList').addEventListener('click', (e) => {
+      const pbc = e.target.closest('.pbc-card');
+      if (pbc) { openPboc(); return; }
       const card = e.target.closest('.fed-card');
       if (card) openFed();
     });
@@ -5489,6 +5839,7 @@
     bindKline();
     bindMacro();
     bindFed();
+    bindPboc();
     bindReader();
     // 3.10.0：把刷新前存的层筛选交还给图谱视图（sessionStorage 由 app.js 一处读写，
     //   graph.js 只暴露 restore / getState，避免两边各写一份而漂移）

@@ -1,5 +1,31 @@
 # 更新日志
 
+## [3.18.0] - 2026-12-20
+
+### 新增：人行政策利率与存款准备金率（独立 `data/pboc/` 政策层）
+
+在宏观「政策利率」段与美联储联邦基金利率并列接入人行政策利率与法定存款准备金率；两卡口径不同，
+段头/详情明确提示「不构成可直接比较的利差」，不做中美政策利差。
+
+- **口径**：当前主操作利率为公开市场**隔夜逆回购 1.25%**（2026-11-02 起）；7 天期逆回购
+  （2015-10-27 2.25% → 2025-05-08 1.40%）作为历史段止于 2026-11-01，2026-11-02 起改为多重价位、
+  **断点不连线**；LPR 1Y/5Y 月度报价（2019-08-20 起）；法定存准率按**大型/中小型分档**（2007 起）；
+  加权平均存准率仅作注释；MLF 无单一利率，不做主利率。
+- **两层数据**：`data/pboc/rates.json`（6 个工具步进序列 + 断点）、`events.json`（97 条调整事件：
+  RRR 58 / LPR 23 / OMO 16，含公告日、生效日、方向、幅度、工具/期限、分档、定向/全面、人行或东财链接）、
+  `index.json`（当前主口径 + levels + 计数 + 状态）。
+- **手工维护**：`src/pboc-policy.mjs` 的 `OMO_7D_CHANGES`（15 条，逐条挂人行公告链接）与
+  `OMO_REGIME_EVENT`；人行列表页无分页，不自动改历史，update 只做增量校验与告警。
+- **脚本/工作流**：`src/pboc-policy.mjs`、`scripts/pboc-fetch.mjs`、`scripts/backfill-pboc.mjs`、
+  `scripts/update-pboc.mjs`、`.github/workflows/pboc.yml`（北京 09:40 / 17:35，失败沿用旧文件，
+  内容未变不写盘）。
+- **前端**：政策利率段两张卡（美国 + 中国）；`assets/pboc-chart.js` 步进图、断点、事件标记（▼下调/▲上调/◆机制调整）、
+  hover 卡片与可见区间事件列表；`#pbocModal` 分「政策利率」「存款准备金率」两块图，深链 `#view-macro/pboc`。
+- **计数/文档**：宏观卡片 21 → **22**（20 指标 + 联邦基金 + 人行政策利率）；`doc-numbers.mjs` /
+  `build-home.mjs` / README 中英 / `docs/home.md` / `docs/pboc-policy-rates.md` 同步；
+  `assets-version.lock.json` 更新（缓存串 `20261220b`）。
+- **测试**：新增 `tests/pboc-policy.test.mjs`（11 条）；全量 `node --test "tests/*.test.mjs"` 783/783 通过。
+
 ## [3.17.1] - 2026-12-19
 
 ### 修复：历史页频道筛选出现 `gn / cj / gj / hr` 原始码

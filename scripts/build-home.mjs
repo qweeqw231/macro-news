@@ -169,6 +169,22 @@ function readFedCard() {
   }
 }
 
+// 人行政策利率卡（data/pboc/index.json）：只用于卡片总数校验（首页速览仍固定 7 张，不含它）。
+function readPbocCard() {
+  try {
+    const p = readJson('pboc/index.json');
+    if (!p || !p.main || p.main.asOf == null) return null;
+    return {
+      name: p.name || '中国人民银行政策利率',
+      unit: p.unit || '%',
+      decimals: p.decimals,
+      latest: { t: p.main.asOf, v: p.main.value },
+    };
+  } catch {
+    return null;
+  }
+}
+
 // ---------- 1) 数字区所需的全部输入 ----------
 function collect() {
   const index = readJson('index.json');
@@ -207,6 +223,7 @@ function collect() {
   // 首页速览只放 7 张固定卡片（不是全部 21 张），顺序见 HOME_MACRO_KEYS。
   // 断言的是「这 7 个 key 都能在 index items（+ fed 索引）里找到」，不是「卡片总数等于全部」。
   const fedCard = readFedCard();
+  const pbocCard = readPbocCard();
   const macroByKey = new Map(macroItems.map((it) => [it.key, it]));
   if (fedCard) macroByKey.set('fed', { ...fedCard, key: 'fed' });
   const missing = HOME_MACRO_KEYS.filter((k) => !macroByKey.has(k));
@@ -214,10 +231,12 @@ function collect() {
   const cardItems = HOME_MACRO_KEYS.map((k) => macroByKey.get(k));
   const macroAt = latestMacroT(cardItems);
 
-  // 卡片总数（21）与 README 标记共用 doc-numbers 的同一份实现；对不上就让本次构建失败（保留上一版）
+  // 卡片总数（22 = 20 指标 + 联邦基金 + 人行政策利率）与 README 标记共用 doc-numbers；
+  // 对不上就让本次构建失败（保留上一版）
   const scale = scaleNumbers();
-  if (macroItems.length + (fedCard ? 1 : 0) !== scale.macroCards) {
-    throw new Error(`宏观卡片数不一致：页面 ${macroItems.length + (fedCard ? 1 : 0)} 张，doc-numbers 算 ${scale.macroCards} 张`);
+  const pageCards = macroItems.length + (fedCard ? 1 : 0) + (pbocCard ? 1 : 0);
+  if (pageCards !== scale.macroCards) {
+    throw new Error(`宏观卡片数不一致：页面 ${pageCards} 张，doc-numbers 算 ${scale.macroCards} 张`);
   }
 
   const reports = periodic.reports || [];

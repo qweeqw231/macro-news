@@ -32,11 +32,13 @@
   //   子段必须**白名单**：手改成 #view-macro/xxx 时仍解析成 macro，
   //   由 macroSubFromHash() 判为「没有详情」，落到宏观列表而不是一张空卡片。
   // 3.14.0：宏观子段扩成 fed（联邦基金弹窗）/ cn、us（两个国债专区）。
+  // 3.18.0：新增 pboc（人行政策利率弹窗）。
   var SUB_FED = 'fed';
+  var SUB_PBOC = 'pboc';
   var SUB_CN = 'cn';
   var SUB_US = 'us';
-  var SUB_MACRO = [SUB_FED, SUB_CN, SUB_US];
-  var SUB_ALLOWED = { macro: { fed: true, cn: true, us: true } };
+  var SUB_MACRO = [SUB_FED, SUB_PBOC, SUB_CN, SUB_US];
+  var SUB_ALLOWED = { macro: { fed: true, pboc: true, cn: true, us: true } };
 
   function parseRouteHash(hash) {
     var h = String(hash || '');
@@ -63,6 +65,11 @@
   // 兼容旧接口：是否落在「联邦基金利率详情」
   function fedOpenFromHash(hash) {
     return macroSubFromHash(hash) === SUB_FED;
+  }
+
+  // 是否落在「人行政策利率详情」
+  function pbocOpenFromHash(hash) {
+    return macroSubFromHash(hash) === SUB_PBOC;
   }
 
   // 判定首屏该显示哪个视图。
@@ -96,12 +103,14 @@
     HOME_SEEN_KEY: HOME_SEEN_KEY,
     UI_KEY: UI_KEY,
     SUB_FED: SUB_FED,
+    SUB_PBOC: SUB_PBOC,
     SUB_CN: SUB_CN,
     SUB_US: SUB_US,
     SUB_MACRO: SUB_MACRO,
     parseRouteHash: parseRouteHash,
     parseHash: parseHash,
     fedOpenFromHash: fedOpenFromHash,
+    pbocOpenFromHash: pbocOpenFromHash,
     macroSubFromHash: macroSubFromHash,
     decide: decide,
   };

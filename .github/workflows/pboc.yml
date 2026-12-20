@@ -1,0 +1,68 @@
+name: 人行政策利率与存准率
+
+# 每天刷新两次 data/pboc/：
+#   index.json  —— 首屏摘要（当前主口径 / 各工具最新水平 / 计数）
+#   rates.json  —— 隔夜/7 天逆回购、LPR 1Y/5Y、大型/中小型法定存准率的步进序列 + 2026-11-02 断点
+#   events.json —— 调整事件（公告日 / 生效日 / 方向 / 幅度 / 分档 / 来源链接）
+#
+# 为什么两次：LPR 在 09:00 公布、公开市场交易公告约 08:45~09:20；下午也可能有政策公告。
+# 错峰：避开 snapshot 的 :03/:33、collect 的 :12/:42、kline-minute 的 :02、fed 的 15:17 UTC。
+#
+# 数据源（scripts/pboc-fetch.mjs + src/pboc-policy.mjs）：
+#   1. 东财 RPT_ECONOMY_DEPOSIT_RESERVE（存准率，2007 起）
+#   2. 东财 RPTA_WEB_RATE（LPR，2019-08-20 起）
+#   3. 人行公开市场业务交易公告（隔夜当前水平 asOf）+ 公开市场业务公告（新公告告警）
+#   7 天逆回购历史步进在 src/pboc-policy.mjs 的 OMO_7D_CHANGES 人工维护；脚本不自动改历史。
+#   某一路失败沿用旧文件对应段；内容未变不写盘。
+
+on:
+  schedule:
+    - cron: '40 1 * * *'   # 01:40 UTC = 09:40 北京时间
+    - cron: '35 9 * * *'   # 09:35 UTC = 17:35 北京时间
+  workflow_dispatch:
+  # 改了取数 / 解析逻辑立刻验证一次。路径过滤不含 data/**：本 workflow 自己提交 data/pboc/*.json。
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pboc.yml'
+      - 'scripts/backfill-pboc.mjs'
+      - 'scripts/update-pboc.mjs'
+      - 'scripts/pboc-fetch.mjs'
+      - 'src/pboc-policy.mjs'
+
+permissions:
+  contents: write
+  # push-data.sh 推送成功后会 dispatch pages.yml；GITHUB_TOKEN 需要 actions:write
+  actions: write
+
+concurrency:
+  group: macro-news-pboc
+  cancel-in-progress: false
+
+jobs:
+  pboc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 需要完整历史才能 git push
+
+      - name: 准备 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # 零依赖，无需 npm install
+      - name: 更新人行政策利率与存准率
+        run: node scripts/update-pboc.mjs
+
+      - name: 提交并推送（仅在数据有变化时）
+        # ⚠ 必须整行加引号：plain scalar 里的 `: ` 会让 YAML 解析失败
+        # ⚠ GITHUB_TOKEN 不会自动进步骤环境，必须显式注入，否则 push-data.sh
+        #   里的 Pages dispatch 会因取不到 token 静默跳过
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: 'bash scripts/push-data.sh data/pboc MSG_PREFIX="data: 人行政策利率与存准率"'

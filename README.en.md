@@ -8,7 +8,7 @@ Automated collection and archive of global macro news: **rates · FX · policy �
 |---|---|
 | Site | **https://qweeqw231.github.io/macro-news/** |
 | Form | Pure static site (GitHub Pages) + scheduled collection writing JSON; **no server / database needed** |
-| Data scale | **<!--doc:quoteInstruments-->78<!--/doc:quoteInstruments--> quote instruments** (<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> on-exchange ETFs + <!--doc:quotePortfolio-->13<!--/doc:quotePortfolio--> portfolio), <!--doc:macroCards-->21<!--/doc:macroCards--> macro cards (<!--doc:macroIndicators-->20<!--/doc:macroIndicators--> indicators + fed funds), <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
+| Data scale | **<!--doc:quoteInstruments-->78<!--/doc:quoteInstruments--> quote instruments** (<!--doc:quoteIndices-->33<!--/doc:quoteIndices--> indices + <!--doc:quoteEtfs-->32<!--/doc:quoteEtfs--> on-exchange ETFs + <!--doc:quotePortfolio-->13<!--/doc:quotePortfolio--> portfolio), <!--doc:macroCards-->22<!--/doc:macroCards--> macro cards (<!--doc:macroIndicators-->20<!--/doc:macroIndicators--> indicators + fed funds + PBOC policy rate), <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
 | Frontend | Vanilla JS + hand-drawn Canvas K-lines, zero dependencies |
 
 > **Scale numbers are generated, not hand-written**: the instrument / index / ETF / portfolio / macro / source / tab counts above and below are computed by `node scripts/doc-numbers.mjs` from `src/sources.mjs` (`SOURCES` / `INDICES` / `PORTFOLIO_KLINE`), `src/etf.mjs`, `data/quotes.json`, `data/macro/index.json` and `index.html`, then written into `<!--doc:key-->` HTML-comment markers (not rendered). `node --test "tests/*.test.mjs"` fails when docs drift from the generated values — **change the script, not the numbers**.
@@ -25,7 +25,7 @@ The site has <!--doc:views-->7<!--/doc:views--> tabs (top on desktop/tablet, bot
 |---|---|
 | Headlines | Search + channel filters + latest news (default view) |
 | Markets | Quote cards for <!--doc:quoteInstruments-->78<!--/doc:quoteInstruments--> instruments, searchable by name / code / English abbreviation; click a card to open the K-line drawer |
-| Macro | <!--doc:macroCards-->21<!--/doc:macroCards--> macro cards: <!--doc:macroIndicators-->20<!--/doc:macroIndicators--> macro indicators grouped into **prices / employment / business / credit & liquidity / China & US government bonds**; long-history curves load only when a card is opened. A separate **fed funds** card (three-segment history since 1954: annual discount rate → weekly effective rate → daily EFFR, with the target range, an FOMC event layer and SEP dot plots) sits under the **policy rate** section |
+| Macro | <!--doc:macroCards-->22<!--/doc:macroCards--> macro cards: <!--doc:macroIndicators-->20<!--/doc:macroIndicators--> macro indicators grouped into **prices / employment / business / credit & liquidity / China & US government bonds**; long-history curves load only when a card is opened. The **policy rate** section has two cards side by side: **fed funds** (three-segment history since 1954: annual discount rate → weekly effective rate → daily EFFR, with the target range, an FOMC event layer and SEP dot plots) and **PBOC policy rate** (overnight/7-day reverse repo, LPR, statutory reserve requirement ratio for large/small institutions; adjustment events with announcement/effective dates, direction, magnitude and tiers). The two have different definitions and are not directly comparable as a spread; see `docs/pboc-policy-rates.md` |
 | Graph | Hot-topic transmission graph: heat and rank changes for 13 themes, 3 representative events per theme, daily moves for 16 instruments, verdicts for 10 transmission hypotheses (match / diverge / neutral) and 14 correlation pairs; archived per news day in `data/graph/day/` (write-once), only the last 180 news days are kept |
 | Archive | Lists item counts by day; click a day to see everything for that day |
 | Sources | Status / item count / elapsed time / errors for the <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
@@ -53,7 +53,7 @@ The collection summary (last collection time / new items / quote items / total i
 
 ## 2. Data pipelines (read this first)
 
-Collection is split into five automatic pipelines (the briefing and history slices are covered in §2.6 / §2.7). **They write different files and never overwrite each other**; `quotes.json` is written only by pipeline ①.
+Collection is split into six automatic pipelines (the briefing and history slices are covered in §2.6 / §2.7). **They write different files and never overwrite each other**; `quotes.json` is written only by pipeline ①.
 
 | # | Pipeline | What runs it | Frequency | Writes |
 |---|---|---|---|---|
@@ -62,6 +62,7 @@ Collection is split into five automatic pipelines (the briefing and history slic
 | ③ | **Point-in-time snapshots** | Actions `snapshot.yml` (Worker triggers every 30 minutes, backfills 5 days) | 30 minutes | `data/snapshots/` |
 | ④ | **Macro indicators** | Actions `snapshot.yml` (idempotent top-up for the current day after 17:00; each round refreshes the newest record's margin / CGB / UST tenors from the source) | Every trading day | `data/macro/daily.json`, `data/macro/<key>.json` |
 | ⑤ | **Local fallback / sync** | Windows scheduled tasks `MacroNews-Collect` / `MacroNews-Pull` | 120 minutes / 4 hours | Local `data/` (fallback collection, pull remote) |
+| ⑥ | **PBOC policy rate** | Actions `pboc.yml` (09:40 / 17:35 Beijing; Eastmoney RRR/LPR + PBoC announcements; keep old files on failure) | Twice daily | `data/pboc/` (`index.json` / `rates.json` / `events.json`) |
 
 ```
                       ┌──────────────────── Pipeline ① every 15 minutes ────────────────────┐

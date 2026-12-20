@@ -76,7 +76,7 @@ HTML 的默认视图是要闻流（搜索框 + 快讯列表）。对**每天都�
 | 1 | 定位说明 | 一句话定位 + 两个入口按钮（要闻流 / 行情） | 手写文案 | 否 |
 | 2 | 四个关键数字 | 本地归档条数与天数、归档前历史条数与天数、周期报告期数、行情标的/宏观卡片数 | `data/index.json`（`total`、`days`）、`data/history/index.json`（`total`、`days`）、`data/periodic/index.json`（`count`）；行情标的与宏观卡片数取自 `scripts/doc-numbers.mjs` 的 `scaleNumbers()`（与 README 标记同一份实现，不在首页脚本里另算） | 是 |
 | 3 | 今日早报摘要 | 日期、覆盖区间与条数、`overview` 全文、前 3 条要点、`watch`、跳该新闻日归档 | `data/briefings/<day>.json` + `data/index.json` 的当日 `count` | 是 |
-| 4 | 速览（6 行情 + 7 宏观卡） | 6 个固定行情标的（上证 / 恒生 / 纳斯达克100 / 伦敦金 / 布伦特 / 美元指数）的价与涨跌幅；7 张固定宏观卡片（两融 / 10Y 国债 / 10Y 美债 / 社融 / CPI / PMI / 联邦基金利率）的最新值与所属期 | `data/quotes.json`、`data/macro/index.json`、`data/fed/index.json` 的 `latest.t / latest.v / unit`；卡片总数由 `scaleNumbers().macroCards`（21）校验，对不上构建失败 | 是 |
+| 4 | 速览（6 行情 + 7 宏观卡） | 6 个固定行情标的（上证 / 恒生 / 纳斯达克100 / 伦敦金 / 布伦特 / 美元指数）的价与涨跌幅；7 张固定宏观卡片（两融 / 10Y 国债 / 10Y 美债 / 社融 / CPI / PMI / 联邦基金利率）的最新值与所属期 | `data/quotes.json`、`data/macro/index.json`、`data/fed/index.json`、`data/pboc/index.json` 的 `latest.t / latest.v / unit`；卡片总数由 `scaleNumbers().macroCards`（22 = 20 指标 + 联邦基金 + 人行政策利率）校验，对不上构建失败 | 是 |
 | 5 | 最新一期周期报告 | 最近一期周报 / 月报 / 年报的标题与区间，以及三类各多少期 | `data/periodic/index.json` 的 `reports[]`（读 `type / title / window.from / window.to`） | 是 |
 | 6 | 六分栏说明 | 要闻流 / 行情 / 宏观 / 图谱 / 归档 / 来源各一句，链到对应视图 | 手写文案 | 否 |
 | 7 | 口径与免责 | 「新闻日 ≠ 自然日」「卡片 N 条 ≠ 0–24 点」「早报窗口 08:00 起」+ 非投资建议 + 仓库链接 | 手写文案（与 `docs/day-boundary.md` 同一口径） | 否 |
@@ -92,9 +92,9 @@ HTML 的默认视图是要闻流（搜索框 + 快讯列表）。对**每天都�
   只显示 `HH:MM`；**宏观**取各卡片 `latest.t` 的最大值，不是 `items[0]`。
   不能先把时间截成 `HH:MM` 再比较 —— 跨 0 点后美盘的 `01:xx` 会输给上一个交易日下午的 `16:11`。
 - 宏观速览是**固定 7 张**（`HOME_MACRO_KEYS`：日频 → 月频 → 政策利率；两张 10Y 国债相邻，便于直接读中美利差），
-  不是「全部 21 张」；宏观页本身仍是 21 张。标签用 `10Y国债` / `10Y美债`，不加市场前缀。
-- 宏观是**两个数**：卡片 `macroCards` = 20 个指标 + 联邦基金 = 21；首页速览只取其中 7 张（`7 / 21`）。
-  日频序列 `macroIndicators` = `data/macro/index.json` 的条目数 = 20（`data/fed/` 不进 `daily.json`）。
+  不是「全部 22 张」；宏观页本身仍是 22 张。标签用 `10Y国债` / `10Y美债`，不加市场前缀。
+- 宏观是**两个数**：卡片 `macroCards` = 20 个指标 + 联邦基金 + 人行政策利率 = 22；首页速览只取其中 7 张（`7 / 22`）。
+  日频序列 `macroIndicators` = `data/macro/index.json` 的条目数 = 20（`data/fed/`、`data/pboc/` 不进 `daily.json`）。
   首页与 README 都从 `scripts/doc-numbers.mjs` 的 `scaleNumbers()` 取，不各算一遍。
 - 只读 `data/`，**不写任何数据文件**，尤其不碰 `data/periodic/`。
 
