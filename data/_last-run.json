@@ -6,92 +6,95 @@
     "consecutiveSkips": 0
   },
   "runner": "cloud",
-  "startedAt": "2026-12-21T07:53:38.781Z",
-  "durationMs": 12816,
+  "startedAt": "2026-12-21T07:55:40.372Z",
+  "durationMs": 18425,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 2894
+      "ms": 2861
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
-      "ok": true,
-      "count": 50,
-      "ms": 1378
+      "ok": false,
+      "count": 0,
+      "ms": 10494,
+      "error": "fetch failed",
+      "causeCode": "UND_ERR_CONNECT_TIMEOUT",
+      "causeMessage": "Connect Timeout Error (attempted addresses: 120.25.174.8:443, timeout: 10000ms)"
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 3549
+      "ms": 1329
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 1144
+      "ms": 1033
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 2323
+      "ms": 1307
     },
     {
       "id": "fed",
       "label": "美联储",
       "ok": true,
       "count": 20,
-      "ms": 1534
+      "ms": 614
     },
     {
       "id": "ecb",
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 1945
+      "ms": 877
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 6229
+      "ms": 5707
     }
   ],
   "quotes": 76,
-  "added": 31,
+  "added": 1,
   "news": {
     "cap": 1800,
     "capped": false,
-    "candidates": 8480,
-    "kept": 8480,
+    "candidates": 8481,
+    "kept": 8481,
     "evicted": 0,
-    "deduped": 251,
+    "deduped": 232,
     "days": [
       {
         "day": "2026-12-21",
-        "incoming": 238,
-        "candidates": 448,
-        "kept": 448,
+        "incoming": 190,
+        "candidates": 449,
+        "kept": 449,
         "evicted": 0,
-        "deduped": 207,
-        "added": 31
+        "deduped": 189,
+        "added": 1
       },
       {
         "day": "2026-12-20",
-        "incoming": 25,
+        "incoming": 24,
         "candidates": 502,
         "kept": 502,
         "evicted": 0,
-        "deduped": 25,
+        "deduped": 24,
         "added": 0
       },
       {
