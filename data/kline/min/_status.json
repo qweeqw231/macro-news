@@ -1,48 +1,54 @@
 {
-  "generatedAt": "2026-12-21T00:54:56.944Z",
-  "durationMs": 366696,
-  "ok": 73,
-  "failed": 0,
-  "throttleHit": false,
-  "emRequests": 34,
-  "emFailures": 0,
+  "generatedAt": "2026-12-21T01:56:21.406Z",
+  "durationMs": 481574,
+  "ok": 66,
+  "failed": 7,
+  "throttleHit": true,
+  "emRequests": 49,
+  "emFailures": 22,
   "fallbackCount": 0,
   "fallbacks": [],
-  "sourceSwitches": 1,
-  "sourceSwitchList": [
-    "usdcad/60m: 东财 → 新浪"
+  "sourceSwitches": 0,
+  "sourceSwitchList": [],
+  "failures": [
+    "xau/15m: K线不可得：新浪外盘失败(新浪外盘不支持周期 15m)；东方财富失败(东财主机连续 5 次连接失败（fetch failed），判定被限流，本组中止)",
+    "ukx/15m: K线不可得：东方财富失败(东财主机处于熔断状态（本组已连续失败过多），本轮不再请求)；新浪财经失败(新浪无该标的)；腾讯行情失败(腾讯无该标的)",
+    "cac40/15m: K线不可得：东方财富失败(东财主机处于熔断状态（本组已连续失败过多），本轮不再请求)；新浪财经失败(新浪无该标的)；腾讯行情失败(腾讯无该标的)",
+    "kospi/15m: K线不可得：东方财富失败(东财主机处于熔断状态（本组已连续失败过多），本轮不再请求)；新浪财经失败(新浪无该标的)；腾讯行情失败(腾讯无该标的)",
+    "dxy/15m: K线不可得：东方财富失败(东财主机处于熔断状态（本组已连续失败过多），本轮不再请求)；新浪财经失败(新浪无该标的)；腾讯行情失败(腾讯无该标的)",
+    "n225/15m: K线不可得：东方财富失败(东财主机处于熔断状态（本组已连续失败过多），本轮不再请求)；新浪财经失败(新浪无该标的)；腾讯行情失败(腾讯无该标的)",
+    "dax/15m: K线不可得：东方财富失败(东财主机处于熔断状态（本组已连续失败过多），本轮不再请求)；新浪财经失败(新浪无该标的)；腾讯行情失败(腾讯无该标的)"
   ],
-  "failures": [],
   "rejected": [],
   "periodList": [
     "5m",
     "30m",
-    "60m"
+    "15m"
   ],
   "perTarget": {
     "audcny/5m": {
       "status": "ok",
       "bars": 2000,
-      "unchanged": true,
-      "lastOkAt": 1797594638209
+      "changed": true,
+      "lastOkAt": 1797817701104
     },
     "krwcny/5m": {
       "status": "ok",
       "bars": 2000,
-      "unchanged": true,
-      "lastOkAt": 1797594643045
+      "changed": true,
+      "lastOkAt": 1797817707211
     },
     "jpycny/5m": {
       "status": "ok",
       "bars": 2000,
-      "unchanged": true,
-      "lastOkAt": 1797594648651
+      "changed": true,
+      "lastOkAt": 1797817712508
     },
     "gbpcny/5m": {
       "status": "ok",
       "bars": 2000,
-      "unchanged": true,
-      "lastOkAt": 1797594653575
+      "changed": true,
+      "lastOkAt": 1797817717542
     },
     "dax/5m": {
       "status": "ok",
@@ -59,8 +65,8 @@
     "sge_au9999/5m": {
       "status": "ok",
       "bars": 2000,
-      "unchanged": true,
-      "lastOkAt": 1797619772004
+      "changed": true,
+      "lastOkAt": 1797817745166
     },
     "ukx/5m": {
       "status": "ok",
@@ -78,127 +84,127 @@
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814174910
+      "lastOkAt": 1797817760657
     },
     "n225/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814179715
+      "lastOkAt": 1797817765760
     },
     "xau/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814186160
+      "lastOkAt": 1797817773371
     },
     "xag/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814192144
+      "lastOkAt": 1797817780373
     },
     "nq/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814196951
+      "lastOkAt": 1797817785859
     },
     "dxy/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814201511
+      "lastOkAt": 1797817792172
     },
     "usdkrw/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814207162
+      "lastOkAt": 1797817799079
     },
     "eurcny/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814212901
+      "lastOkAt": 1797817805325
     },
     "gbpusd/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814218050
+      "lastOkAt": 1797817811125
     },
     "usdjpy/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814222604
+      "lastOkAt": 1797817815828
     },
     "eurusd/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814227251
+      "lastOkAt": 1797817820544
     },
     "usdcny/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814231947
+      "lastOkAt": 1797817825255
     },
     "usdcad/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814236623
+      "lastOkAt": 1797817829980
     },
     "audusd/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814241762
+      "lastOkAt": 1797817835573
     },
     "usdchf/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814246442
+      "lastOkAt": 1797817840779
     },
     "btc/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1797814251103
+      "lastOkAt": 1797817845771
     },
     "audcny/30m": {
       "status": "ok",
       "bars": 1600,
-      "unchanged": true,
-      "lastOkAt": 1797594763837
+      "changed": true,
+      "lastOkAt": 1797817852403
     },
     "jpycny/30m": {
       "status": "ok",
       "bars": 1600,
-      "unchanged": true,
-      "lastOkAt": 1797594768689
+      "changed": true,
+      "lastOkAt": 1797817857690
     },
     "gbpcny/30m": {
       "status": "ok",
       "bars": 1600,
-      "unchanged": true,
-      "lastOkAt": 1797594773477
+      "changed": true,
+      "lastOkAt": 1797817862959
     },
     "krwcny/30m": {
       "status": "ok",
       "bars": 1600,
-      "unchanged": true,
-      "lastOkAt": 1797594779177
+      "changed": true,
+      "lastOkAt": 1797817869115
     },
     "sge_au9999/30m": {
       "status": "ok",
-      "bars": 1079,
-      "unchanged": true,
-      "lastOkAt": 1797619909262
+      "bars": 1081,
+      "changed": true,
+      "lastOkAt": 1797817876119
     },
     "sox/30m": {
       "status": "ok",
@@ -206,257 +212,250 @@
       "unchanged": true,
       "lastOkAt": 1797655892335
     },
-    "n225/30m": {
-      "status": "ok",
-      "bars": 684,
-      "changed": true,
-      "lastOkAt": 1797814287083
-    },
     "ukx/30m": {
       "status": "ok",
       "bars": 1035,
       "unchanged": true,
       "lastOkAt": 1797787349929
     },
+    "n225/30m": {
+      "status": "ok",
+      "bars": 686,
+      "changed": true,
+      "lastOkAt": 1797817895986
+    },
     "kospi/30m": {
       "status": "ok",
-      "bars": 819,
+      "bars": 821,
       "changed": true,
-      "lastOkAt": 1797814296798
+      "lastOkAt": 1797817902263
     },
     "xag/30m": {
       "status": "ok",
       "bars": 1600,
       "changed": true,
-      "lastOkAt": 1797814302724
+      "lastOkAt": 1797817914893
     },
     "xau/30m": {
       "status": "ok",
       "bars": 1600,
       "changed": true,
-      "lastOkAt": 1797814309096
+      "lastOkAt": 1797817926077
     },
     "nq/30m": {
       "status": "ok",
-      "bars": 1113,
+      "bars": 1115,
       "changed": true,
-      "lastOkAt": 1797814313922
+      "lastOkAt": 1797817932559
     },
     "cac40/30m": {
       "status": "ok",
       "bars": 1035,
-      "changed": true,
+      "unchanged": true,
       "lastOkAt": 1797814318527
     },
     "usdchf/30m": {
       "status": "ok",
       "bars": 1600,
       "changed": true,
-      "lastOkAt": 1797814323554
+      "lastOkAt": 1797817943258
     },
     "usdjpy/30m": {
       "status": "ok",
       "bars": 1600,
       "changed": true,
-      "lastOkAt": 1797814328316
+      "lastOkAt": 1797817948613
     },
     "usdcad/30m": {
       "status": "ok",
       "bars": 1600,
       "changed": true,
-      "lastOkAt": 1797814333480
+      "lastOkAt": 1797817953804
     },
     "usdcny/30m": {
       "status": "ok",
       "bars": 1600,
       "changed": true,
-      "lastOkAt": 1797814338269
+      "lastOkAt": 1797817959146
     },
     "eurcny/30m": {
       "status": "ok",
       "bars": 1600,
       "changed": true,
-      "lastOkAt": 1797814342905
+      "lastOkAt": 1797817964743
     },
     "gbpusd/30m": {
       "status": "ok",
       "bars": 1600,
       "changed": true,
-      "lastOkAt": 1797814347779
+      "lastOkAt": 1797817970712
     },
     "eurusd/30m": {
       "status": "ok",
       "bars": 1600,
       "changed": true,
-      "lastOkAt": 1797814352429
+      "lastOkAt": 1797817975569
     },
     "usdkrw/30m": {
       "status": "ok",
-      "bars": 1446,
+      "bars": 1448,
       "changed": true,
-      "lastOkAt": 1797814357257
+      "lastOkAt": 1797817980315
     },
     "dxy/30m": {
       "status": "ok",
-      "bars": 1206,
+      "bars": 1208,
       "changed": true,
-      "lastOkAt": 1797814361793
+      "lastOkAt": 1797817985057
     },
     "audusd/30m": {
       "status": "ok",
       "bars": 1600,
       "changed": true,
-      "lastOkAt": 1797814366337
+      "lastOkAt": 1797817990009
     },
     "dax/30m": {
       "status": "ok",
       "bars": 1021,
-      "changed": true,
+      "unchanged": true,
       "lastOkAt": 1797814370867
     },
     "btc/30m": {
       "status": "ok",
       "bars": 1600,
       "changed": true,
-      "lastOkAt": 1797814375537
+      "lastOkAt": 1797818001811
     },
-    "audcny/60m": {
+    "gbpcny/15m": {
+      "status": "ok",
+      "bars": 1200,
+      "changed": true,
+      "lastOkAt": 1797818007509
+    },
+    "audcny/15m": {
+      "status": "ok",
+      "bars": 1200,
+      "changed": true,
+      "lastOkAt": 1797818013716
+    },
+    "jpycny/15m": {
+      "status": "ok",
+      "bars": 1200,
+      "changed": true,
+      "lastOkAt": 1797818019847
+    },
+    "krwcny/15m": {
+      "status": "ok",
+      "bars": 1200,
+      "changed": true,
+      "lastOkAt": 1797818025196
+    },
+    "sge_au9999/15m": {
+      "status": "ok",
+      "bars": 1200,
+      "changed": true,
+      "lastOkAt": 1797818032364
+    },
+    "sox/15m": {
       "status": "ok",
       "bars": 1200,
       "unchanged": true,
-      "lastOkAt": 1797598480810
+      "lastOkAt": 1797634385936
     },
-    "krwcny/60m": {
-      "status": "ok",
-      "bars": 1200,
-      "unchanged": true,
-      "lastOkAt": 1797598485763
-    },
-    "gbpcny/60m": {
-      "status": "ok",
-      "bars": 1200,
-      "unchanged": true,
-      "lastOkAt": 1797598490718
-    },
-    "jpycny/60m": {
-      "status": "ok",
-      "bars": 1200,
-      "unchanged": true,
-      "lastOkAt": 1797598496121
-    },
-    "dxy/60m": {
-      "status": "ok",
-      "bars": 1057,
-      "changed": true,
-      "lastOkAt": 1797814400475
-    },
-    "audusd/60m": {
+    "xag/15m": {
       "status": "ok",
       "bars": 1200,
       "changed": true,
-      "lastOkAt": 1797814405626
+      "lastOkAt": 1797818048846
     },
-    "eurcny/60m": {
+    "xau/15m": {
+      "status": "skip",
+      "reason": "K线不可得：新浪外盘失败(新浪外盘不支持周期 15m)；东方财富失败(东财主机连续 5 次连接失败（fetch failed），判定被限流，本组中止)",
+      "lastOkAt": 1797634407559
+    },
+    "ukx/15m": {
+      "status": "skip",
+      "reason": "K线不可得：东方财富失败(东财主机处于熔断状态（本组已连续失败过多），本轮不再请求)；新浪财经失败(新浪无该标的)；腾讯行情失败(腾讯无该标的)",
+      "lastOkAt": 1797699319168
+    },
+    "cac40/15m": {
+      "status": "skip",
+      "reason": "K线不可得：东方财富失败(东财主机处于熔断状态（本组已连续失败过多），本轮不再请求)；新浪财经失败(新浪无该标的)；腾讯行情失败(腾讯无该标的)",
+      "lastOkAt": 1797796469841
+    },
+    "kospi/15m": {
+      "status": "skip",
+      "reason": "K线不可得：东方财富失败(东财主机处于熔断状态（本组已连续失败过多），本轮不再请求)；新浪财经失败(新浪无该标的)；腾讯行情失败(腾讯无该标的)",
+      "lastOkAt": 1797807182642
+    },
+    "dxy/15m": {
+      "status": "skip",
+      "reason": "K线不可得：东方财富失败(东财主机处于熔断状态（本组已连续失败过多），本轮不再请求)；新浪财经失败(新浪无该标的)；腾讯行情失败(腾讯无该标的)",
+      "lastOkAt": 1797807236583
+    },
+    "usdchf/15m": {
       "status": "ok",
       "bars": 1200,
       "changed": true,
-      "lastOkAt": 1797814410423
+      "lastOkAt": 1797818114955
     },
-    "gbpusd/60m": {
+    "eurcny/15m": {
       "status": "ok",
       "bars": 1200,
       "changed": true,
-      "lastOkAt": 1797814415207
+      "lastOkAt": 1797818119643
     },
-    "usdchf/60m": {
+    "gbpusd/15m": {
       "status": "ok",
       "bars": 1200,
       "changed": true,
-      "lastOkAt": 1797814419838
+      "lastOkAt": 1797818124604
     },
-    "usdcny/60m": {
+    "usdjpy/15m": {
       "status": "ok",
       "bars": 1200,
       "changed": true,
-      "lastOkAt": 1797814424648
+      "lastOkAt": 1797818129432
     },
-    "usdjpy/60m": {
+    "usdcad/15m": {
       "status": "ok",
       "bars": 1200,
       "changed": true,
-      "lastOkAt": 1797814429899
+      "lastOkAt": 1797818134374
     },
-    "xag/60m": {
-      "status": "ok",
-      "bars": 1063,
-      "changed": true,
-      "lastOkAt": 1797814437072
-    },
-    "xau/60m": {
-      "status": "ok",
-      "bars": 1063,
-      "changed": true,
-      "lastOkAt": 1797814443906
-    },
-    "eurusd/60m": {
+    "usdcny/15m": {
       "status": "ok",
       "bars": 1200,
       "changed": true,
-      "lastOkAt": 1797814448705
+      "lastOkAt": 1797818139089
     },
-    "sox/60m": {
-      "status": "ok",
-      "bars": 416,
-      "unchanged": true,
-      "lastOkAt": 1797727994358
-    },
-    "kospi/60m": {
-      "status": "ok",
-      "bars": 440,
-      "changed": true,
-      "lastOkAt": 1797814458421
-    },
-    "usdcad/60m": {
+    "audusd/15m": {
       "status": "ok",
       "bars": 1200,
       "changed": true,
-      "lastOkAt": 1797814464055
+      "lastOkAt": 1797818145401
     },
-    "cac40/60m": {
-      "status": "ok",
-      "bars": 557,
-      "unchanged": true,
-      "lastOkAt": 1797803733996
-    },
-    "sge_au9999/60m": {
-      "status": "ok",
-      "bars": 823,
-      "unchanged": true,
-      "lastOkAt": 1797803738691
-    },
-    "n225/60m": {
-      "status": "ok",
-      "bars": 361,
-      "changed": true,
-      "lastOkAt": 1797814478569
-    },
-    "dax/60m": {
-      "status": "ok",
-      "bars": 540,
-      "unchanged": true,
-      "lastOkAt": 1797803750856
-    },
-    "ukx/60m": {
-      "status": "ok",
-      "bars": 540,
-      "unchanged": true,
-      "lastOkAt": 1797803755547
-    },
-    "btc/60m": {
+    "eurusd/15m": {
       "status": "ok",
       "bars": 1200,
       "changed": true,
-      "lastOkAt": 1797814492940
+      "lastOkAt": 1797818164571
+    },
+    "n225/15m": {
+      "status": "skip",
+      "reason": "K线不可得：东方财富失败(东财主机处于熔断状态（本组已连续失败过多），本轮不再请求)；新浪财经失败(新浪无该标的)；腾讯行情失败(腾讯无该标的)",
+      "lastOkAt": 1797807284413
+    },
+    "dax/15m": {
+      "status": "skip",
+      "reason": "K线不可得：东方财富失败(东财主机处于熔断状态（本组已连续失败过多），本轮不再请求)；新浪财经失败(新浪无该标的)；腾讯行情失败(腾讯无该标的)",
+      "lastOkAt": 1797807293758
+    },
+    "btc/15m": {
+      "status": "ok",
+      "bars": 1200,
+      "changed": true,
+      "lastOkAt": 1797818177396
     }
   }
 }
