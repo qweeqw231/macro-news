@@ -1,5 +1,21 @@
 # 更新日志
 
+## [3.18.2] - 2026-12-23
+
+### 修复：上海金 Au99.99 日 K 成交量图注过期
+
+- `assets/market.js` 的 `sge_au9999.klineNote` 仍写着「覆盖 2022-09-19 起；
+  2022-09-15/16 无成交量数据（不估算）」——那是 2.4.11 回填时脚本按 1000 根上限请求的
+  结果，不是东财源侧的真实覆盖。2.14.0 取消根数上限后，主日线实际已覆盖 2004-01-02 起
+  （5589 根，仅 `2004-10-09`、`2004-10-10` 两根 `v=0`），故图上一早就有成交量柱。
+- 图注改为「成交量来自东财 118.AU9999，覆盖 2004 年起；仅 2004-10-09、2004-10-10
+  两根无成交量数据（不估算）」，`miniapps/macro-news/miniapp/client/assets/market.js`
+  副本同步；`scripts/repair-sge-volume.mjs` 的旧口径注释一并订正。
+- 缓存串：`index.html` 中 `market.js` 升至 `20261222a`，`assets-version.lock.json`
+  同步（`node scripts/asset-version-guard.mjs --write`）。
+- 自测：`asset-version-guard` / `sge-intraday` / `xau-minute` / `kline-guard` 54/54 通过；
+  全量 782/783，唯一失败为既有的 `pboc-policy` 数据日期断言（与本次无关）。
+
 ## [3.18.1] - 2026-12-23
 
 ### 修复：联邦基金利率弹窗滚动跳变 + 关闭按钮不可达
