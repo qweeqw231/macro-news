@@ -913,7 +913,9 @@ body.kline-open { overflow: hidden; }
   width: min(980px, 100%);
   max-height: 92vh;
   display: flex; flex-direction: column;
-  padding: 1rem 1.15rem 1.15rem;
+  /* 顶部内边距交给 .km-hd（见下）：sticky 吸顶会停在「容器顶 + padding-top」处，
+     留在这里会在吸顶时漏出一条透底带。 */
+  padding: 0 1.15rem 1.15rem;
   box-shadow: 0 12px 28px rgba(0,0,0,.16);
   /* 3.9.3：卡片自己被 max-height 截断时必须自己滚。
      此前这里没有 overflow（只有 ≤640px 宽 / ≤560px 高两个断点补了 overflow-y:auto），
@@ -923,7 +925,15 @@ body.kline-open { overflow: hidden; }
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.km-hd { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .6rem; }
+.km-hd {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .6rem;
+  /* 头部（含右上角关闭按钮）原本随 .km-box 一起滚走：滚到会议列表后没有关闭入口，
+     必须拉回顶部才能关。sticky 到滚动容器顶部后关闭按钮全程可达；
+     顶部内边距从 .km-box 移到这里，自然态版式不变，吸顶时背景盖满容器顶。 */
+  position: sticky; top: 0; z-index: 8;
+  background: var(--surface);
+  padding-top: 1rem;
+}
 .km-title { display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap; }
 .km-title strong { font-size: 1.15rem; }
 .km-price { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -1143,9 +1153,10 @@ body.kline-open { overflow: hidden; }
   .kline-modal { padding: 0; align-items: flex-end; }
   .km-box {
     max-height: 94vh; border-radius: 10px 10px 0 0;
-    padding: .85rem .9rem calc(1rem + env(safe-area-inset-bottom));
+    padding: 0 .9rem calc(1rem + env(safe-area-inset-bottom));
     overflow-y: auto; overscroll-behavior: contain;
   }
+  .km-hd { padding-top: .85rem; }
   .km-meta { flex-basis: 100%; margin-left: 0; }
   .km-meta .km-meta-full { display: none; }
   .km-meta .km-meta-short { display: inline; }

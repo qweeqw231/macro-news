@@ -1,5 +1,23 @@
 # 更新日志
 
+## [3.18.1] - 2026-12-23
+
+### 修复：联邦基金利率弹窗滚动跳变 + 关闭按钮不可达
+
+- **滚动跳变**：悬停图表会议标记时 `fedHighlightRow` 会对列表行调用
+  `scrollIntoView({ block: 'nearest' })`，但 3.9.3 起列表已无独立滚动容器、整卡只有
+  `.km-box` 一个滚动层，于是被滚动的是整张卡片 —— 指针每扫过一个标记，图表就被顶出一段。
+  改为**只高亮不滚动**；人行政策利率弹窗同款的 `pbHighlightRow` 一并修正。
+- **关闭按钮不可达**：`.km-hd`（含右上角 ×）在滚动容器 `.km-box` 的普通流里，滚到 FOMC
+  会议列表中后段即被滚走。改为 `position: sticky; top: 0` + 不透明背景，并把 `.km-box`
+  顶部内边距移入 `.km-hd`（避免吸顶时顶部漏出透底带）；K 线 / 宏观 / 联邦基金 / 人行
+  四个抽屉一并受益，≤640px 断点同步。自然态版式不变。
+- 缓存串：`index.html` 中 `app.js` / `style.css` / `fed-chart.js` / `search-history.js`
+  统一升至 `20261223b`，`assets-version.lock.json` 同步。
+- 自测：桌面 1280×900 + 移动仿真 390×844 双端复现并复验（hover 扫掠 `km-box.scrollTop`
+  恒 0、高亮联动保留；滚到底关闭按钮可见且可点）；`tests/fed-funds.test.mjs` +
+  `tests/doc-numbers.test.mjs` 46/46 通过。
+
 ## [3.18.0] - 2026-12-20
 
 ### 新增：人行政策利率与存款准备金率（独立 `data/pboc/` 政策层）

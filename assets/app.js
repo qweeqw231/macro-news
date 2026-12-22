@@ -4923,10 +4923,12 @@
   }
 
   function fedHighlightRow(date) {
+    // 只高亮、不滚动：3.9.3 起会议列表没有自己的滚动容器，整卡只有 .km-box 一个
+    // 滚动层；这里若 scrollIntoView，被滚的是整张卡片 —— 指针扫过图上会议标记时
+    // 卡片会被一段段拽去列表处（图表顶出视口，桌面/手机实测均复现）。
     document.querySelectorAll('#fdEvents .fed-ev').forEach((n) => {
       const on = !!date && n.dataset.date === date;
       n.classList.toggle('on', on);
-      if (on && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' });
     });
   }
 
@@ -5160,11 +5162,11 @@
   }
 
   function pbHighlightRow(panel, date) {
+    // 与 fedHighlightRow 同理：只高亮不滚动，避免把整张卡片拽离图表
     const sel = panel === 'Rrr' ? '#pbRrrEvents .fed-ev' : '#pbPolicyEvents .fed-ev';
     document.querySelectorAll(sel).forEach((n) => {
       const on = !!date && n.dataset.date === date;
       n.classList.toggle('on', on);
-      if (on && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' });
     });
   }
 
