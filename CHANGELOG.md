@@ -16,7 +16,7 @@
   - 节假日当天源时间落在最近交易日时段内（含平安夜提前收盘末笔）统一判 `holiday`，不再误标「延迟」；
   - `klineMarker` 节假日分支移到 `closedDaily` 之前，KR/CN 等交易所市场休市日显示「休市（上一交易日收盘）」。
 - **`assets/app.js` / `assets/market.js`**：K 线弹窗在休市/延迟时把「实时」改为「最新」、休市时把「今日涨跌」改为「上一交易日涨跌」；`xau`/`xag` 图注补充节假日/半日市可能提前冻结、当日无新 bar。
-- **缓存串**：`index.html` 同批资源先升至 `20261225a`（`app.js`/`style.css`/`fed-chart.js`/`search-history.js`/`market.js`/`quote-status.js`），随后 `quote-status.js` 因分支顺序修复、`app.js` 因假日表 JSON 加 `?v=20261225b` 与 `cache: 'no-cache'` 升至 `20261225b`；`assets-version.lock.json` 同步。
+- **缓存串**：`index.html` 同批资源先升至 `20261225a`（`app.js`/`style.css`/`fed-chart.js`/`search-history.js`/`market.js`/`quote-status.js`）；随后 `quote-status.js` 因分支顺序修复、`app.js` 因假日表 JSON 加 `?v=20261225b` 与 `cache: 'no-cache'` 升至 `20261225b`，`style.css`/`fed-chart.js`/`search-history.js` 按同一次发布同步升至 `20261225b`；`assets-version.lock.json` 同步。
 - **测试**：`tests/market-session.test.mjs`、`tests/quote-status.test.mjs`、`tests/index-sensex-vnindex.test.mjs` 更新/新增 KR 圣诞休市、ETF/SGE alias、2027 覆盖断言；相关 83/83 通过，全量 786/787，唯一失败为既有的 `data/pboc` 日期断言（与本次无关）。
 - **已知缺口**：KR 2027 为暂定表（KRX 尚未发布合并表，待发布后复核），KRX 延后开盘（2027-01-04、CSAT 日）未建模；`CMDTY` 未单列半日市，平安夜/跨年仍按 05:00 收盘口径；`FUT`（CME 纳指期货 NQ）无 CME 假日/提前收市表，节假日可能显示「延迟/交易中」；`FX` 无交易所式假日表；`CRYPTO` 7×24 无需假日表；`SGE` 节前夜盘停市等细则未单列。
 
