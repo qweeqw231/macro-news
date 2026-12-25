@@ -398,6 +398,7 @@
         if (!meta) return null;
         return {
           key: meta.key, name: meta.name, market: meta.market,
+          ...(meta.calendarMarket ? { calendarMarket: meta.calendarMarket } : {}),
           price: num(d.f2), open: num(d.f17), high: num(d.f15), low: num(d.f16),
           prevClose: num(d.f18), volume: num(d.f5), changePct: num(d.f3),
           // f124 是源时间戳；没有它就不能标“实时”
@@ -425,6 +426,7 @@
       // 腾讯字段：3 价 / 4 昨收 / 5 开 / 6 量 / 30 源时间 / 32 涨跌幅 / 33 高 / 34 低
       out.push({
         key: meta.key, name: meta.name, market: meta.market,
+          ...(meta.calendarMarket ? { calendarMarket: meta.calendarMarket } : {}),
         price: num(a[3]), prevClose: num(a[4]), open: num(a[5]),
         volume: num(a[6]), high: num(a[33]), low: num(a[34]), changePct: num(a[32]),
         updatedAt: QS().parseTencentTime ? QS().parseTencentTime(a[30], meta.market) : null,
@@ -463,6 +465,7 @@
       // ⚠ 别按规格书的 [2]=开盘：[2] 其实是买一价，开盘是 [8]（见 src/portfolio.mjs 注释）
       out.push({
         key: meta.key, name: meta.name, market: meta.market,
+          ...(meta.calendarMarket ? { calendarMarket: meta.calendarMarket } : {}),
         price: num(a[0]), changePct: num(a[1]),
         high: num(a[4]), low: num(a[5]),
         prevClose: num(a[7]), open: num(a[8]),
@@ -497,6 +500,7 @@
       const prevClose = closed ? num(closed[4]) : num(tk.prevClosePrice);
       out.push({
         key: meta.key, name: meta.name, market: meta.market,
+          ...(meta.calendarMarket ? { calendarMarket: meta.calendarMarket } : {}),
         price,
         prevClose,
         changePct: prevClose > 0 ? Math.round((price / prevClose - 1) * 10000) / 100 : num(tk.priceChangePercent),

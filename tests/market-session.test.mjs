@@ -379,6 +379,57 @@ test('期货 FUT：报价久未更新时标「延迟」，不写「源未更新�
   assert.equal(fresh.card, '09:29 · 实时');
 });
 
+test('期货 FUT：2026-12-24 提前 13:15 ET 收盘；12-25 日盘休市、17:00 ET 同日重开', () => {
+  // 12-24 13:10 ET = 北京 12-25 02:10 → 盘中 regular
+  const before = QS.sessionAt('FUT', Date.parse('2026-12-24T13:10:00-05:00'), CAL);
+  assert.equal(before.phase, 'open');
+  assert.equal(before.venue, 'regular');
+  // 12-24 13:16 ET → 已收盘，且当日无夜盘
+  assert.equal(QS.sessionAt('FUT', Date.parse('2026-12-24T13:16:00-05:00'), CAL).phase, 'post');
+  // 12-25 日盘全天休市
+  assert.equal(QS.sessionAt('FUT', Date.parse('2026-12-25T10:00:00-05:00'), CAL).phase, 'holiday');
+  // 12-25 16:59 ET 仍休市；17:01 ET 晚间同日重开
+  assert.equal(QS.sessionAt('FUT', Date.parse('2026-12-25T16:59:00-05:00'), CAL).phase, 'holiday');
+  const reopen = QS.sessionAt('FUT', Date.parse('2026-12-25T17:01:00-05:00'), CAL);
+  assert.equal(reopen.phase, 'open');
+  assert.equal(reopen.venue, 'extended');
+  // 最近收盘 = 12-24 半日市 13:15 ET
+  const lc = QS.lastCloseBefore('FUT', Date.parse('2026-12-25T10:00:00-05:00'), CAL);
+  assert.equal(lc.date, '2026-12-24');
+  assert.equal(lc.hm, '13:15');
+});
+
+test('期货 FUT：2026-12-25 源停在 02:14:59（北京）判休市，不再「交易中 + 延迟」', () => {
+  const now = BJ('2026-12-25T13:32:00');
+  assert.equal(QS.sessionAt('FUT', now, CAL).phase, 'holiday');
+  const r = QS.quoteStatus({
+    sourceTime: '2026-12-25T02:14:59+08:00', now, market: 'FUT', calendar: CAL,
+  });
+  assert.equal(r.state, 'holiday');
+  assert.equal(r.card, '休市 · 12-25 02:14');
+});
+
+test('欧股日历市场：DAX→DE、CAC40→FR，12-25 圣诞卡片与分组头同判休市', () => {
+  const now = BJ('2026-12-25T13:32:00');
+  const app = fs.readFileSync(path.join(ROOT, 'assets', 'app.js'), 'utf8');
+  const market = fs.readFileSync(path.join(ROOT, 'assets', 'market.js'), 'utf8');
+  assert.match(market, /key:\s*'dax'[^\n]*calendarMarket:\s*'DE'/);
+  assert.match(market, /key:\s*'cac40'[^\n]*calendarMarket:\s*'FR'/);
+  assert.match(app, /const calMarketOf = \(q\) =>/);
+  assert.equal(QS.sessionAt('DE', now, CAL).phase, 'holiday');
+  assert.equal(QS.sessionAt('FR', now, CAL).phase, 'holiday');
+  const dax = QS.quoteStatus({
+    sourceTime: '2026-12-24T01:00:00+08:00', now, market: 'DE', calendar: CAL,
+  });
+  const cac = QS.quoteStatus({
+    sourceTime: '2026-12-24T22:25:00+08:00', now, market: 'FR', calendar: CAL,
+  });
+  assert.equal(dax.state, 'holiday');
+  assert.equal(dax.card, '休市 · 12-24 01:00');
+  assert.equal(cac.state, 'holiday');
+  assert.equal(cac.card, '休市 · 12-24 22:25');
+});
+
 test('港股半日市：源返回上一交易日旧价也归已收盘，不标延迟', () => {
   const r = QS.quoteStatus({
     sourceTime: '2026-12-23T16:00:00+08:00',

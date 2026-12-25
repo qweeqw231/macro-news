@@ -296,6 +296,13 @@
     return null;
   }
 
+  /** 休市日「同日重开」时刻（本地分钟数）：仅 FUT 这类夜盘品种使用，如 17:00 ET */
+  function holidayReopenFor(market, date, calendar) {
+    var map = calendar && calendar.holidayReopen && calendar.holidayReopen[calKey(market, calendar)];
+    if (!map || !map[date]) return null;
+    return parseHm(map[date]);
+  }
+
   /** 某日的有效交易窗口（半日市截断到 closeTime） */
   function sessionWindows(market, date, calendar) {
     var cfg = cfgFor(market);
@@ -400,6 +407,28 @@
   function futuresSession(base, cfg, market, p, calendar) {
     var close = (cfg.maintenance || [1020, 1080])[0];
     var resume = (cfg.maintenance || [1020, 1080])[1];
+    // 休市日：默认全天 holiday；若日历给了同日重开时刻（holidayReopen），
+    // 到点后进入晚间时段（venue=extended），次日 00:00 起由正常逻辑接续。
+    if (holidaySet(market, calendar)[p.date]) {
+      var reopen = holidayReopenFor(market, p.date, calendar);
+      if (reopen == null || p.minutes < reopen) {
+        base.phase = 'holiday';
+        base.holiday = true;
+        return base;
+      }
+      base.phase = 'open';
+      base.venue = (p.minutes >= 570 && p.minutes < 960) ? 'regular' : 'extended';
+      return base;
+    }
+    // 提前收市日（如平安夜 13:15 ET）：收盘后直接 post，当日不再开夜盘。
+    var hd = halfDayFor(market, p.date, calendar);
+    var hdClose = hd ? parseHm(hd.closeTime) : null;
+    if (hdClose != null && p.wd >= 1 && p.wd <= 5) {
+      if (p.minutes >= hdClose) { base.phase = 'post'; return base; }
+      base.phase = 'open';
+      base.venue = (p.minutes >= 570 && p.minutes < 960) ? 'regular' : 'extended';
+      return base;
+    }
     if (p.wd === 0) {
       // 周日 18:00 开新一周（周一必须是交易日，与 US 的 sundayFrom 同语义）
       if (p.minutes >= resume && isTradingDay(market, shiftDate(p.date, 1), calendar)) {
@@ -430,13 +459,17 @@
    * 导致周末把「已收盘」误标成「延迟」。
    * 这里改为直接按**工作日 17:00 ET** 回溯：周六/周日没有收盘，节假日不排除。
    */
-  function futuresLastClose(cfg, now, p) {
+  function futuresLastClose(cfg, now, p, market, calendar) {
     var close = (cfg.maintenance || [1020, 1080])[0];
-    for (var i = 0; i <= 10; i++) {
+    for (var i = 0; i <= 14; i++) {
       var date = shiftDate(p.date, -i);
       var wd = weekdayOf(date);
       if (wd === 0 || wd === 6) continue;
-      var ms = zonedToUtc(date, close, cfg.tz);
+      // 休市日不算收盘日；半日市按提前收盘时刻
+      if (market && !isTradingDay(market, date, calendar)) continue;
+      var hd = market ? halfDayFor(market, date, calendar) : null;
+      var c = hd ? parseHm(hd.closeTime) : null;
+      var ms = zonedToUtc(date, c != null ? c : close, cfg.tz);
       if (ms <= Number(now)) {
         var q = tzParts(ms, cfg.tz);
         return { ms: ms, date: q.date, hm: pad(q.hh) + ':' + pad(q.mm) };
@@ -460,7 +493,7 @@
       halfDay: !!hd,
       closeTime: hd ? hd.closeTime : null,
     };
-    if (holidaySet(market, calendar)[p.date]) {
+    if (holidaySet(market, calendar)[p.date] && !cfg.futures) {
       base.phase = 'holiday';
       base.holiday = true;
       return base;
@@ -511,7 +544,7 @@
     var cfg = cfgFor(market);
     if (!cfg) return null;
     var p = tzParts(now, cfg.tz);
-    if (cfg.futures) return futuresLastClose(cfg, now, p);
+    if (cfg.futures) return futuresLastClose(cfg, now, p, market, calendar);
     for (var i = 0; i <= 14; i++) {
       var date = shiftDate(p.date, -i);
       if (!isTradingDay(market, date, calendar)) continue;
@@ -570,6 +603,17 @@
     var cfg = cfgFor(market);
     if (!cfg) return null;
     var p = tzParts(now, cfg.tz);
+    if (cfg.futures) {
+      // 期货交易日 D 的夜盘从前一日 18:00 ET 开始（如 12-24 交易日 = 12-23 18:00 ET 起）
+      var resume = (cfg.maintenance || [1020, 1080])[1];
+      for (var fi = 0; fi <= 14; fi++) {
+        var fdate = shiftDate(p.date, -fi);
+        if (!isTradingDay(market, fdate, calendar)) continue;
+        var fstart = zonedToUtc(shiftDate(fdate, -1), resume, cfg.tz);
+        if (fstart <= Number(now)) return fstart;
+      }
+      return null;
+    }
     for (var i = 0; i <= 14; i++) {
       var date = shiftDate(p.date, -i);
       if (!isTradingDay(market, date, calendar)) continue;

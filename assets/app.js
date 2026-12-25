@@ -22,7 +22,7 @@
     if (!calendarPromise) {
       // 日历是独立 JSON，不在 index.html 的 ?v= 清单里；带版本串 + no-cache 防止旧缓存
       // 让新脚本继续按旧休市表判定（改 market-calendar.json 时同步此版本串）。
-      calendarPromise = fetch('assets/market-calendar.json?v=20261225b', { cache: 'no-cache' })
+      calendarPromise = fetch('assets/market-calendar.json?v=20261225c', { cache: 'no-cache' })
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => { MARKET_CAL = j; return j; })
         .catch(() => null);
@@ -288,6 +288,14 @@
     if (k.startsWith('etf_')) return k.slice(4);
     return k.toUpperCase();
   };
+  // 日历市场映射：DAX/CAC40 的展示分组是 EU，但交易日历按 DE/FR 分市场；
+  // 统一从 META 补 calendarMarket，分组头、卡片状态、K 线弹窗必须共用同一口径。
+  const metaCalendarMarket = (key) => {
+    const M = window.MarketData;
+    const meta = M && M.META ? M.META.find((x) => x.key === key) : null;
+    return meta && meta.calendarMarket ? meta.calendarMarket : null;
+  };
+  const calMarketOf = (q) => (q && (q.calendarMarket || metaCalendarMarket(q.key) || q.market));
   let mktQ = '';
   const quoteSearchText = (q) =>
     [q.name, q.key, codeOf(q), MKT_ALIAS[q.key], MARKET_LABEL[q.market]]
@@ -501,7 +509,7 @@
       if (!nameEl || !stateEl) return false;
       if (nameEl.textContent !== (MARKET_LABEL[mk] || mk)) return false;
       // 交易中/休市随开盘收盘切换，但分组结构不动
-      const open = list.some((q) => isTrading(q.calendarMarket || q.market));
+      const open = list.some((q) => isTrading(calMarketOf(q)));
       const stateTxt = open ? '交易中' : '休市';
       if (stateEl.textContent !== stateTxt) stateEl.textContent = stateTxt;
       stateEl.classList.toggle('open', open);
@@ -580,7 +588,7 @@
         if (mk === 'FX') list.sort((a, b) => fxRank(a.key) - fxRank(b.key));
         // openMap：刷新时假日表还没加载完（首帧同步回填），直接用快照里的开盘状态，
         // 否则会先按本地时区降级判断、再被 patch 改回来——又是一次文案跳动。
-        const open = openMap ? !!openMap[mk] : list.some((q) => isTrading(q.calendarMarket || q.market));
+        const open = openMap ? !!openMap[mk] : list.some((q) => isTrading(calMarketOf(q)));
         const g = el('div', 'mkt');
         const h = el('div', 'mkt-hd');
         h.appendChild(el('span', 'mkt-name', MARKET_LABEL[mk] || mk));
@@ -703,6 +711,11 @@
       }
     }
 
+    // 行情对象统一带上日历市场（本地快照 quotes.json 与直连源都不带 calendarMarket）
+    quotes = quotes.map((q) => {
+      const cm = calMarketOf(q);
+      return q.calendarMarket === cm ? q : { ...q, calendarMarket: cm };
+    });
     quotesLoadOk = true;
     const statusOf = (q) => {
       if (!QS.quoteStatus) {
@@ -717,7 +730,7 @@
         sourceTime: q.updatedAt,
         now,
         fromLocal: !!q.__fromLocal,
-        market: q.calendarMarket || q.market,
+        market: calMarketOf(q),
         calendar: MARKET_CAL,
         priceSource: q.priceSource,
       });
@@ -807,7 +820,7 @@
       quotes.forEach((q) => {
         const mk = q.market;
         if (!(mk in groups)) groups[mk] = false;
-        if (isTrading(q.calendarMarket || q.market)) groups[mk] = true;
+        if (isTrading(calMarketOf(q))) groups[mk] = true;
       });
       sessionStorage.setItem(QUOTE_CACHE_KEY, JSON.stringify({ at: Date.now(), summary, groups, quotes: list }));
     } catch { /* 隐私模式 / 配额满：跳过，不影响页面 */ }
@@ -848,7 +861,7 @@
   function startQuotePolling() {
     const anyVenue = (v) =>
       (S.quotes || []).some((q) => q.market !== 'CRYPTO'
-        && quoteVenue(q.calendarMarket || q.market) === v);
+        && quoteVenue(calMarketOf(q)) === v);
     const cryptoOnly = () =>
       (S.quotes || []).some((q) => q.market === 'CRYPTO');
     let lastSlowAt = 0;
@@ -5374,7 +5387,7 @@
     const q = (S.quotes || []).find((x) => x.key === key);
     const m = QS.klineMarker({
       src, bars, period, now: Date.now(),
-      market: q ? (q.calendarMarket || q.market) : '',
+      market: q ? calMarketOf(q) : '',
       calendar: MARKET_CAL,
       // 本地日K 的生成时刻：用于判断「收盘后但文件仍是收盘前生成的」
       dataAt: bars && bars.__generatedAt,
@@ -5429,7 +5442,7 @@
     const QS = window.MacroQuoteStatus;
     const mk = QS && QS.klineMarker ? QS.klineMarker({
       src, bars, period, now: Date.now(),
-      market: q ? (q.calendarMarket || q.market) : '',
+      market: q ? calMarketOf(q) : '',
       calendar: MARKET_CAL,
       dataAt: bars.__generatedAt,
     }) : null;
@@ -5465,7 +5478,7 @@
       // 休市/延迟时不能把停在上一交易日的价格说成「实时」，也不能说成「今日」涨跌。
       const qst = QS && QS.quoteStatus ? QS.quoteStatus({
         sourceTime: q.updatedAt, now: Date.now(),
-        market: q.calendarMarket || q.market, calendar: MARKET_CAL,
+        market: calMarketOf(q), calendar: MARKET_CAL,
       }) : null;
       const rowK = qst && qst.state === 'holiday' ? '上一交易日涨跌' : '今日涨跌';
       const rowW = qst && qst.state === 'realtime' ? '实时' : '最新';
@@ -5686,7 +5699,7 @@
     const q = (S.quotes || []).find((x) => x.key === klineKey);
     if (!q) return;
     // 23/5：延长时段源本来就停在 16:00 ET，没必要 20 秒打一次源，按 60s 慢刷
-    const venue = quoteVenue(q.calendarMarket || q.market);
+    const venue = quoteVenue(calMarketOf(q));
     if (!venue) return;
     const everySec = venue === 'extended'
       ? (CFG.EXTENDED_KLINE_SECONDS || 60)

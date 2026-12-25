@@ -1,5 +1,18 @@
 # 更新日志
 
+## [3.18.4] - 2026-12-25
+
+### 修复：分组头与卡片状态口径分裂（DAX/CAC40、纳指期货 NQ）
+
+用户反馈「期货」分组头显示交易中但 NQ 卡片显示延迟，「欧洲」分组头显示休市但 DAX/CAC40 卡片显示延迟。排查确认有两处根因：一是前端 META 的 `calendarMarket`（DAX→DE、CAC40→FR）从未带到行情对象上，分组头与卡片都拿展示分组 `EU` 去查日历，判不到 DE/FR 假日；二是 `FUT`（CME 纳指期货）没有假日/提前收市表，12-25 圣诞被 `futuresSession` 当成普通交易日（extended）而卡片按陈旧时间标延迟。
+
+- **`assets/app.js`**：新增 `calMarketOf(q)`，统一从 `q.calendarMarket` 或 META 解析日历市场，并在行情组装后写回 `q.calendarMarket`；分组头、卡片状态、K 线弹窗、缓存快照、轮询全部改用同一入口。
+- **`assets/market.js`**：行情源构造器同步带出 `calendarMarket`；伦敦金图注保持「节假日/半日市可能提前冻结」说明。
+- **`assets/market-calendar.json`**：新增 `FUT` 表——2026-12-24 提前收市（13:15 ET，无夜盘）、2026-12-25 休市（日盘全天休市）、`holidayReopen.FUT["2026-12-25"]="17:00"`（美东 17:00 晚间同日重开）；`coverageByMarket` / `sources` / `gaps` 同步。
+- **`assets/quote-status.js`**：`futuresSession` 支持休市日 + `holidayReopen` 同日重开、半日市提前收盘；`futuresLastClose` / `lastSessionStartBefore` 按交易日历与提前收盘时刻回溯。
+- **测试**：`tests/market-session.test.mjs` 新增 FUT 12-24 提前收市、12-25 休市与 17:00 ET 重开、最近收盘 13:15 ET、DE/FR 卡片判休市与 `calMarketOf` 静态断言。
+- **缓存串**：`index.html` 相关资源（`app.js`/`quote-status.js`/`market.js`/`style.css`/`fed-chart.js`/`search-history.js`）统一升至 `20261225c`，`assets/app.js` 拉取日历改为 `market-calendar.json?v=20261225c`；`assets-version.lock.json` 同步。
+
 ## [3.18.3] - 2026-12-25
 
 ### 修复：休市日历补齐与节假日状态/展示（伦敦金、韩国等）
