@@ -6,84 +6,84 @@
     "consecutiveSkips": 0
   },
   "runner": "cloud",
-  "startedAt": "2026-12-25T10:38:40.241Z",
-  "durationMs": 10036,
+  "startedAt": "2026-12-25T10:53:16.370Z",
+  "durationMs": 11683,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 2848
+      "ms": 2879
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
       "ok": true,
       "count": 50,
-      "ms": 1112
+      "ms": 1420
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 2680
+      "ms": 1401
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 1192
+      "ms": 343
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 3585
+      "ms": 1647
     },
     {
       "id": "fed",
       "label": "美联储",
       "ok": true,
       "count": 20,
-      "ms": 1856
+      "ms": 364
     },
     {
       "id": "ecb",
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 3458
+      "ms": 627
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 5191
+      "ms": 5219
     }
   ],
   "quotes": 76,
-  "added": 12,
+  "added": 29,
   "news": {
     "cap": 1800,
     "capped": false,
-    "candidates": 7802,
-    "kept": 7802,
+    "candidates": 7831,
+    "kept": 7831,
     "evicted": 0,
-    "deduped": 325,
+    "deduped": 310,
     "days": [
       {
         "day": "2026-12-25",
-        "incoming": 264,
-        "candidates": 688,
-        "kept": 688,
+        "incoming": 266,
+        "candidates": 717,
+        "kept": 717,
         "evicted": 0,
-        "deduped": 252,
-        "added": 12
+        "deduped": 237,
+        "added": 29
       },
       {
         "day": "2026-12-24",
