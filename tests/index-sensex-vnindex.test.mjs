@@ -93,7 +93,7 @@ test('交易时段：印度 09:15-15:30 IST；越南 09:00-11:30 / 13:00-14:45 I
   assert.ok(lunch.card.includes('午间休市'), `越南午休文案不对：${lunch.card}`);
 });
 
-test('休市表：印度含 01-15 临时休市，越南含春节与国庆，均只覆盖 2026', () => {
+test('休市表：印度含 01-15 临时休市，越南含春节与国庆，均覆盖 2026/2027', () => {
   // 2.12.1：休市日**条数**不钉死——补 2027 覆盖、加临时休市都会让条数长大。
   // 真正要守的是「关键日子有 / 结算假日不许混进来 / 全部落在声明覆盖期内」。
   assert.ok(CAL.markets.IN.length >= 16, `印度休市日疑似被删：${CAL.markets.IN.length}`);
@@ -107,8 +107,14 @@ test('休市表：印度含 01-15 临时休市，越南含春节与国庆，均�
   for (const d of ['2026-01-02', '2026-02-16', '2026-02-20', '2026-08-31', '2026-09-02']) {
     assert.ok(CAL.markets.VN.includes(d), `越南缺休市日 ${d}`);
   }
-  assert.equal(CAL.coverageByMarket.IN.to, '2026-12-31');
-  assert.equal(CAL.coverageByMarket.VN.to, '2026-12-31');
+  assert.equal(CAL.coverageByMarket.IN.to, '2027-12-31');
+  assert.equal(CAL.coverageByMarket.VN.to, '2027-12-31');
+  for (const d of ['2027-01-26', '2027-03-26', '2027-10-29']) {
+    assert.ok(CAL.markets.IN.includes(d), `印度缺 2027 休市日 ${d}`);
+  }
+  for (const d of ['2027-01-01', '2027-02-04', '2027-02-10', '2027-04-16', '2027-05-03', '2027-09-03', '2027-11-24']) {
+    assert.ok(CAL.markets.VN.includes(d), `越南缺 2027 休市日 ${d}`);
+  }
 
   // 假日真的生效：印度排灯节、越南春节
   const inHoliday = QS.quoteStatus({

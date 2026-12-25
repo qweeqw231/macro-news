@@ -232,14 +232,45 @@ test('英股 2026-08-31 夏季银行假日：休市；2027-05-03 五月假日：
   assert.equal(QS.sessionAt('UK', BJ('2027-05-03T12:00:00'), CAL).phase, 'holiday');
 });
 
-test('假日表：逐市场覆盖终点不得早于 2026-12-31，KR 无官方表时保持空表', () => {
-  for (const m of ['JP', 'US', 'CN', 'HK', 'DE', 'FR', 'UK']) {
+test('假日表：逐市场覆盖终点不得早于 2026-12-31，KR 2026 已按 KRX 官方表补齐', () => {
+  for (const m of ['JP', 'US', 'CN', 'HK', 'DE', 'FR', 'UK', 'KR', 'IN', 'VN']) {
     const c = CAL.coverageByMarket && CAL.coverageByMarket[m];
     assert.ok(c, m + ' 缺少 coverageByMarket');
     assert.ok(c.to >= '2026-12-31', m + ' 覆盖终点过早：' + c.to);
   }
-  assert.equal((CAL.markets.KR || []).length, 0, 'KR 未取得官方完整表，不得编造');
-  assert.match(CAL.gaps.KR, /未能取得/);
+  assert.ok(CAL.markets.KR.includes('2026-12-25'), 'KR 缺圣诞休市');
+  assert.ok(CAL.markets.KR.includes('2026-12-31'), 'KR 缺年末休市');
+  assert.ok(CAL.markets.KR.includes('2026-06-03'), 'KR 缺地方选举临时休市');
+  assert.ok(CAL.markets.KR.includes('2026-07-17'), 'KR 缺制宪节');
+  assert.match(CAL.gaps.KR, /KRX/);
+});
+
+test('假日表：ETF / SGE 通过 aliases 复用 CN 休市日', () => {
+  assert.equal(CAL.aliases.ETF, 'CN');
+  assert.equal(CAL.aliases.SGE, 'CN');
+  const now = BJ('2026-10-01T10:30:00');
+  assert.equal(QS.sessionAt('ETF', now, CAL).phase, 'holiday');
+  assert.equal(QS.sessionAt('SGE', now, CAL).phase, 'holiday');
+  const r = QS.quoteStatus({
+    sourceTime: '2026-09-30T15:00:00+08:00', now, market: 'ETF', calendar: CAL,
+  });
+  assert.equal(r.state, 'holiday');
+});
+
+test('假日表：韩国 2026-12-25 圣诞休市（页面不再显示「昨日收盘 + 延迟」）', () => {
+  const now = BJ('2026-12-25T10:44:00');
+  assert.equal(QS.sessionAt('KR', now, CAL).phase, 'holiday');
+  const r = QS.quoteStatus({
+    sourceTime: '2026-12-24T14:29:59+08:00', now, market: 'KR', calendar: CAL,
+  });
+  assert.equal(r.state, 'holiday');
+  assert.equal(r.card, '休市 · 12-24 14:29');
+  const mk = QS.klineMarker({
+    src: '本地预生成', bars: [{ t: '2026-12-24' }], period: '1d', now,
+    market: 'KR', calendar: CAL, dataAt: '2026-12-24T14:30:00+08:00',
+  });
+  assert.equal(mk.state, 'holiday');
+  assert.equal(mk.full, '本地预生成 · 12-24 · 休市（上一交易日收盘） · 更新于 14:30');
 });
 
 test('假日表：所有日期都是工作日（周末不重复登记）', () => {

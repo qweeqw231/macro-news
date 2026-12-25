@@ -20,7 +20,9 @@
   let calendarPromise = null;
   function ensureCalendar() {
     if (!calendarPromise) {
-      calendarPromise = fetch('assets/market-calendar.json', { cache: 'default' })
+      // 日历是独立 JSON，不在 index.html 的 ?v= 清单里；带版本串 + no-cache 防止旧缓存
+      // 让新脚本继续按旧休市表判定（改 market-calendar.json 时同步此版本串）。
+      calendarPromise = fetch('assets/market-calendar.json?v=20261225b', { cache: 'no-cache' })
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => { MARKET_CAL = j; return j; })
         .catch(() => null);
@@ -5379,7 +5381,7 @@
     });
     box.className = 'km-meta ' +
       (m.state === 'realtime' ? 'state-ok'
-        : (m.state === 'local' || m.state === 'closed') ? 'state-local' : 'state-warn');
+        : (m.state === 'local' || m.state === 'closed' || m.state === 'holiday') ? 'state-local' : 'state-warn');
     box.innerHTML =
       `<span class="km-meta-full">${esc(m.full)}</span>` +
       `<span class="km-meta-short">${esc(m.short)}</span>`;
@@ -5460,9 +5462,16 @@
     if (q && Number.isFinite(q.price) && Number.isFinite(q.prevClose) && q.prevClose > 0) {
       const pct = (q.price / q.prevClose - 1) * 100;
       const at = q.updatedAt ? bjHm(q.updatedAt) : snapAt;
+      // 休市/延迟时不能把停在上一交易日的价格说成「实时」，也不能说成「今日」涨跌。
+      const qst = QS && QS.quoteStatus ? QS.quoteStatus({
+        sourceTime: q.updatedAt, now: Date.now(),
+        market: q.calendarMarket || q.market, calendar: MARKET_CAL,
+      }) : null;
+      const rowK = qst && qst.state === 'holiday' ? '上一交易日涨跌' : '今日涨跌';
+      const rowW = qst && qst.state === 'realtime' ? '实时' : '最新';
       rows.push(
-        '<div class="kl-row"><span class="kl-k">今日涨跌</span>' + pctCell(pct) +
-        `<span class="kl-b">实时 ${fmtNum(q.price, dec)} vs 上一交易日收盘 ${fmtNum(q.prevClose, dec)}` +
+        '<div class="kl-row"><span class="kl-k">' + rowK + '</span>' + pctCell(pct) +
+        `<span class="kl-b">${rowW} ${fmtNum(q.price, dec)} vs 上一交易日收盘 ${fmtNum(q.prevClose, dec)}` +
         `${at ? '（行情 ' + at + '）' : ''} · 与右侧缩略同口径</span></div>`
       );
     }

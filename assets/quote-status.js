@@ -182,7 +182,7 @@
     CMDTY: {
       tz: 'Asia/Shanghai', windows: [[360, 1740]],
       tail: 300, openWeekday: 1,
-      note: '24h 准连续：周一 06:00 开盘 → 周六 05:00 收盘（05:00-06:00 日间休市）',
+      note: '24h 准连续：周一 06:00 开盘 → 周六 05:00 收盘（05:00-06:00 日间休市）；全天休市沿用 UK 银行假日表',
     },
     // CRYPTO（比特币）：7×24 无休市，日切北京 08:00（= UTC 00:00，与本站新闻日一致）。
     //   · always:true 让 sessionAt 跳过「周末 → 休市」分支；没有它，周六周日会显示休市。
@@ -260,10 +260,15 @@
     return new Date(Date.UTC(a[0], a[1] - 1, a[2])).getUTCDay();
   }
 
+  function calKey(market, calendar) {
+    var a = calendar && calendar.aliases;
+    return (a && a[market]) || market;
+  }
+
   function holidaySet(market, calendar) {
     var cal = calendar || {};
     var cov = cal.coverage || {};
-    var arr = (cal.markets && cal.markets[market]) || [];
+    var arr = (cal.markets && cal.markets[calKey(market, calendar)]) || [];
     var set = {};
     // 超出表覆盖范围 ⇒ 不猜：返回空集合，只按交易时段显示“已收盘”
     if (!cov.from || !cov.to || String(cal.updatedAt || '').length === 0) return set;
@@ -284,7 +289,7 @@
   }
 
   function halfDayFor(market, date, calendar) {
-    var arr = (calendar && calendar.halfDays && calendar.halfDays[market]) || [];
+    var arr = (calendar && calendar.halfDays && calendar.halfDays[calKey(market, calendar)]) || [];
     for (var i = 0; i < arr.length; i++) {
       if (arr[i] && arr[i].date === date) return arr[i];
     }
@@ -556,6 +561,26 @@
     return null;
   }
 
+  /**
+   * 最近一个交易日的开盘时刻（UTC 毫秒）。
+   * 节假日当天源端常停在上一交易日（甚至提前收盘的末笔，早于模型里的 05:00 收盘），
+   * 只要源时间落在最近交易日时段内，就属于「休市」而不是「延迟」。
+   */
+  function lastSessionStartBefore(market, now, calendar) {
+    var cfg = cfgFor(market);
+    if (!cfg) return null;
+    var p = tzParts(now, cfg.tz);
+    for (var i = 0; i <= 14; i++) {
+      var date = shiftDate(p.date, -i);
+      if (!isTradingDay(market, date, calendar)) continue;
+      var wins = sessionWindows(market, date, calendar);
+      if (!wins.length) continue;
+      var start = zonedToUtc(date, wins[0][0], cfg.tz);
+      if (start <= Number(now)) return start;
+    }
+    return null;
+  }
+
   function classifySession(sourceTime, now, market, calendar) {
     var age = ageMs(sourceTime, now);
     var info = sessionAt(market, now, calendar);
@@ -601,6 +626,17 @@
         state: 'closed', phase: 'post', hasTime: true, ageMs: age,
         lastClose: lc, halfDay: true, maintenance: maint,
       };
+    }
+    // 节假日：源端停在最近一个交易日（含半日市提前收盘的末笔，可能早于模型收盘）
+    // ⇒ 归「休市」，不能把「海外休市」说成本站抓取延迟。
+    if (info.phase === 'holiday' && Number.isFinite(src)) {
+      var holStart = lastSessionStartBefore(market, now, calendar);
+      if (holStart != null && src >= holStart) {
+        return {
+          state: 'holiday', phase: info.phase, hasTime: true, ageMs: age, lastClose: lc,
+          halfDay: isHalfPost, maintenance: maint,
+        };
+      }
     }
     // 源时间达到/超过最近一次收盘 ⇒ 这是“收盘价”，不是“陈旧延迟”
     if (lc && Number.isFinite(src) && src >= lc.ms - 2 * 60 * 1000) {
@@ -1059,6 +1095,24 @@
           short: src + ' ' + clockText + ' · ' + periodLabel,
           closed: true,
         };
+      }
+      // 节假日当天：末根是上一交易日的收盘（如 12-25 圣诞，末根 12-24）⇒ 标「休市」，
+      // 避免「昨日收盘 · 本地快照」被误读成预生成任务没跑。
+      // 必须排在 closedDaily 之前：KR/CN 等交易所市场的 closedDaily 会回退到上一交易日。
+      if (phase && phase.phase === 'holiday' && cfg) {
+        for (var hi = 1; hi <= 14; hi++) {
+          var hd = shiftDate(mktToday, -hi);
+          if (!isTradingDay(opts.market, hd, opts.calendar)) continue;
+          if (bt.date === hd) {
+            return {
+              state: 'holiday',
+              full: src + ' · ' + clockText + ' · 休市（上一交易日收盘）' + genText,
+              short: src + ' ' + clockText + ' · 休市',
+              closed: true,
+            };
+          }
+          break;
+        }
       }
       // 3.1.1：日盘已收完（例如上海金 15:30 后、夜盘时段）⇒ 这根是定稿收盘，回到正常展示
       if (closedDaily && bt.date === closedDaily) {

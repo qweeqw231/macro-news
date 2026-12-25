@@ -220,6 +220,30 @@ test('CMDTY 与 K 线定稿口径一致：05:00 后状态不是 open，且上一
   assert.equal(lastClosedBarDate('CMDTY', after, CAL), '2026-11-17');
 });
 
+test('CMDTY 圣诞休市：源停在 12-25 02:45 的末笔，标「休市」而不是「延迟」', () => {
+  const now = Date.parse('2026-12-25T10:44:00+08:00');
+  assert.equal(QS.sessionAt('CMDTY', now, CAL).phase, 'holiday');
+  const r = QS.quoteStatus({
+    sourceTime: '2026-12-25T02:45:00+08:00', now, market: 'CMDTY', calendar: CAL,
+  });
+  assert.equal(r.state, 'holiday');
+  assert.equal(r.card, '休市 · 12-25 02:45');
+  assert.equal(r.footer, '行情 休市');
+
+  const mk = QS.klineMarker({
+    src: '本地预生成（近 4 年）', bars: [{ t: '2026-12-24' }], period: '1d', now,
+    market: 'CMDTY', calendar: CAL, dataAt: '2026-12-24T19:55:55.394Z',
+  });
+  assert.equal(mk.state, 'holiday');
+  assert.equal(mk.closed, true);
+  assert.equal(mk.full, '本地预生成 · 12-24 · 休市（上一交易日收盘） · 更新于 03:55');
+});
+
+test('CMDTY 圣诞后复盘：12-28 英国补假仍休市，12-29 恢复交易', () => {
+  assert.equal(QS.sessionAt('CMDTY', Date.parse('2026-12-28T10:00:00+08:00'), CAL).phase, 'holiday');
+  assert.equal(QS.sessionAt('CMDTY', Date.parse('2026-12-29T10:00:00+08:00'), CAL).phase, 'open');
+});
+
 test('降级表也必须认识 CMDTY（假日表加载失败时不能退回休市）', () => {
   const src = readFileSync(new URL('../assets/app.js', import.meta.url), 'utf8');
   assert.match(src, /CMDTY: \[6, 29\]/);

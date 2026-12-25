@@ -1,5 +1,25 @@
 # 更新日志
 
+## [3.18.3] - 2026-12-25
+
+### 修复：休市日历补齐与节假日状态/展示（伦敦金、韩国等）
+
+2026-12-25 圣诞海外休市，用户报伦敦金停在 02:45（约 8 小时前）、韩国仍显示昨日收盘。排查确认时区链路一致（均为北京时间/UTC 明确标注），根因是**假日表缺口**与**节假日展示顺序**：`CMDTY` 无休市表、`KR` 整表为空、`ETF/SGE` 未复用 `CN` 表；交易所市场的 `klineMarker` 又被 `closedDaily` 分支抢先，休市日仍显示「收盘（日线）」。
+
+- **`assets/market-calendar.json`**：
+  - `CMDTY`（伦敦金/银、布伦特）沿用 UK 银行假日表，2026/2027 各 8 天；
+  - `KR` 补 2026 官方 17 天（KRX Market Closing(Holiday)，含 06-03 地方选举临时休市、07-17 制宪节、12-25、12-31）与 2027 暂定 16 天；
+  - 补 `CN`（2027-12-23 上证函〔2026〕4229号，18 个工作日）、`FR`（Euronext 2027 官方表 3 天 + 12-24/31 半日市）、`IN`（NSE/CMTR/78111，2027 共 10 天）、`VN`（HOSE 2026-12-11 通知，2027 共 13 天）的 2027 表；
+  - 新增 `aliases: { ETF: CN, SGE: CN }`，`coverageByMarket` / `sources` / `gaps` 同步补齐并标明官方/暂定与剩余缺口。
+- **`assets/quote-status.js`**：
+  - `holidaySet` / `halfDayFor` 支持 `aliases`；
+  - 节假日当天源时间落在最近交易日时段内（含平安夜提前收盘末笔）统一判 `holiday`，不再误标「延迟」；
+  - `klineMarker` 节假日分支移到 `closedDaily` 之前，KR/CN 等交易所市场休市日显示「休市（上一交易日收盘）」。
+- **`assets/app.js` / `assets/market.js`**：K 线弹窗在休市/延迟时把「实时」改为「最新」、休市时把「今日涨跌」改为「上一交易日涨跌」；`xau`/`xag` 图注补充节假日/半日市可能提前冻结、当日无新 bar。
+- **缓存串**：`index.html` 同批资源先升至 `20261225a`（`app.js`/`style.css`/`fed-chart.js`/`search-history.js`/`market.js`/`quote-status.js`），随后 `quote-status.js` 因分支顺序修复、`app.js` 因假日表 JSON 加 `?v=20261225b` 与 `cache: 'no-cache'` 升至 `20261225b`；`assets-version.lock.json` 同步。
+- **测试**：`tests/market-session.test.mjs`、`tests/quote-status.test.mjs`、`tests/index-sensex-vnindex.test.mjs` 更新/新增 KR 圣诞休市、ETF/SGE alias、2027 覆盖断言；相关 83/83 通过，全量 786/787，唯一失败为既有的 `data/pboc` 日期断言（与本次无关）。
+- **已知缺口**：KR 2027 为暂定表（KRX 尚未发布合并表，待发布后复核），KRX 延后开盘（2027-01-04、CSAT 日）未建模；`CMDTY` 未单列半日市，平安夜/跨年仍按 05:00 收盘口径；`FUT`（CME 纳指期货 NQ）无 CME 假日/提前收市表，节假日可能显示「延迟/交易中」；`FX` 无交易所式假日表；`CRYPTO` 7×24 无需假日表；`SGE` 节前夜盘停市等细则未单列。
+
 ## [3.18.2] - 2026-12-23
 
 ### 修复：上海金 Au99.99 日 K 成交量图注过期

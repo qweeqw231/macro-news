@@ -130,12 +130,12 @@
     // 会话：FUT（周日 18:00 → 周五 17:00 ET，每日 17:00-18:00 结算暂停），与现货 US 正好错位。
     { key: 'nq',         secid: '103.NQ00Y', klineSecid: '103.NQ00Y', market: 'FUT', name: '纳指期货', klineNote: 'CME 纳指100期货当月连续（E-mini NQ）：仅分钟级（期货日 K 北京 07:00 切日、无成交量、换月跳空，不做日/周/月）。近 30 日基差 +0.27%±0.36%，换月日可超 2pp，与纳指100现指不是同一价格序列' },
     // 伦敦金：日/周/月 = 新浪外盘 XAU；分钟 = 东财 122.XAU（现货，同日收盘差 <0.1%）
-    { key: 'xau',        klineSecid: '122.XAU', emMinuteOnly: true, sinaGlobal: 'XAU', market: 'CMDTY', name: '伦敦金', klineNote: '日/周/月：新浪外盘 XAU；分钟：东财 122.XAU（黄金/美元·现货，同日收盘差 <0.1%）。报价源 04:55 冻结，官方 05:00 收盘' },
+    { key: 'xau',        klineSecid: '122.XAU', emMinuteOnly: true, sinaGlobal: 'XAU', market: 'CMDTY', name: '伦敦金', klineNote: '日/周/月：新浪外盘 XAU；分钟：东财 122.XAU（黄金/美元·现货，同日收盘差 <0.1%）。报价源通常 04:55 冻结、官方 05:00 收盘；节假日/半日市可能提前冻结，当日无新 bar' },
     { key: 'sge_au9999', secid: '118.AU9999', klineSecid: '118.AU9999', market: 'SGE',   name: '上海金Au99.99', klineNote: '成交量来自东财 118.AU9999，覆盖 2004 年起；仅 2004-10-09、2004-10-10 两根无成交量数据（不估算）' },
     // 伦敦银：新浪外盘 XAG（现货白银/美元，5187 根 / 2006 起）；东财 122.XAG 同一条线
     //   （末根差 0.03~0.12、年均差 <0.7%）且历史更长（8950 根 / 1992 起）⇒ 可作第二源
     //   ⚠ 腾讯的 hf_SI 是「纽约白银」（COMEX 期货），不是伦敦银，别用错
-    { key: 'xag',        klineSecid: '122.XAG', sinaGlobal: 'XAG', market: 'CMDTY', name: '伦敦银', klineNote: '现货白银（新浪外盘 XAG）：报价源在 04:55 冻结，与 05:00 官方收盘差通常 <0.1%' },
+    { key: 'xag',        klineSecid: '122.XAG', sinaGlobal: 'XAG', market: 'CMDTY', name: '伦敦银', klineNote: '现货白银（新浪外盘 XAG）：报价源通常在 04:55 冻结（节假日/半日市可能提前），与 05:00 官方收盘差通常 <0.1%' },
     // 布伦特原油：新浪外盘 OIL（ICE 布伦特连续，2587 根 / 2016 起）
     //   ⚠ 刻意不接东财 112.B00Y：实测两条线换月时基差跳到 6%（当月连续结算 vs 连续合约收盘）
     { key: 'brent',      sinaGlobal: 'OIL', market: 'CMDTY', name: '布伦特原油', klineNote: 'ICE 布伦特连续合约：与具体月份合约（如 12 月）存在约 4 美元基差，涨跌幅一致' },
