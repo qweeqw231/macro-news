@@ -271,7 +271,16 @@ test('data/pboc 产物：结构、主口径、事件口径与来源链接自洽'
   assert.equal(lv.rrr_large.value, 9);
   assert.equal(lv.rrr_small.value, 6);
   assert.equal(lv.rrr_large.since, '2025-05-15');
-  assert.equal(lv.lpr_1y.asOf, '2026-11-20');
+  // LPR 为月度报价，asOf 随最新报价滚动，不能写死绝对日期；只校验日期合法、
+  // 不早于 since、不超前，且相对当前时间处于合理新鲜度内（月度报价容差 45 天）。
+  const isIsoDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s)
+    && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+  const lprAsOf = lv.lpr_1y.asOf;
+  assert.ok(isIsoDate(lprAsOf), `lpr_1y.asOf 非法日期：${lprAsOf}`);
+  assert.ok(lprAsOf >= lv.lpr_1y.since, `lpr_1y.asOf ${lprAsOf} 早于 since ${lv.lpr_1y.since}`);
+  const lprAgeDays = (Date.now() - Date.parse(`${lprAsOf}T00:00:00Z`)) / 86400000;
+  assert.ok(lprAgeDays >= -1, `lpr_1y.asOf ${lprAsOf} 晚于当前日期`);
+  assert.ok(lprAgeDays <= 45, `lpr_1y.asOf ${lprAsOf} 已滞后 ${Math.floor(lprAgeDays)} 天，LPR 月度报价可能未更新`);
 
   assert.equal(ev.count, ev.events.length);
   assert.equal(idx.counts.events, ev.count);
