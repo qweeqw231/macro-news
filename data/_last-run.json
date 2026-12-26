@@ -2,71 +2,71 @@
   "localSync": {
     "result": "ff-only",
     "reason": "",
-    "at": "2026-12-26T15:54:22.758Z",
+    "at": "2026-12-26T17:54:26.248Z",
     "consecutiveSkips": 0
   },
-  "runner": "cloud",
-  "startedAt": "2026-12-26T17:53:24.853Z",
-  "durationMs": 17551,
+  "runner": "local",
+  "startedAt": "2026-12-26T17:54:26.536Z",
+  "durationMs": 6598,
   "sources": [
     {
       "id": "wallstreetcn",
       "label": "华尔街见闻",
       "ok": true,
       "count": 250,
-      "ms": 2822
+      "ms": 2505
     },
     {
       "id": "eastmoney",
       "label": "东方财富",
       "ok": true,
       "count": 50,
-      "ms": 1319
+      "ms": 209
     },
     {
       "id": "sina",
       "label": "新浪财经",
       "ok": true,
       "count": 50,
-      "ms": 1688
+      "ms": 281
     },
     {
       "id": "chinanews",
       "label": "中新网财经",
       "ok": true,
       "count": 30,
-      "ms": 512
+      "ms": 213
     },
     {
       "id": "pbc",
       "label": "中国人民银行",
       "ok": true,
       "count": 15,
-      "ms": 1993
+      "ms": 320
     },
     {
       "id": "fed",
       "label": "美联储",
       "ok": true,
       "count": 20,
-      "ms": 808
+      "ms": 791
     },
     {
       "id": "ecb",
       "label": "欧洲央行",
       "ok": true,
       "count": 15,
-      "ms": 1059
+      "ms": 791
     },
     {
       "id": "stats",
       "label": "国家统计局",
       "ok": true,
       "count": 25,
-      "ms": 6053
+      "ms": 1615
     }
   ],
-  "quotes": 58,
+  "quotes": 76,
   "added": 0,
   "news": {
     "cap": 1800,
@@ -131,6 +131,5 @@
         "added": 0
       }
     ]
-  },
-  "quoteError": "18/66 失败：东财批量失败：HTTP 502"
+  }
 }
