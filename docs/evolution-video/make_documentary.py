@@ -39,6 +39,11 @@ def build_ctx(sb, w, h):
     }
     fx.PARTICLES = fx.Particles(w, h, n=26)
     ctx["glows"] = fx.Glows(w, h)
+    marks_path = os.path.join(HERE, "assets", "version-marks.json")
+    if os.path.exists(marks_path):
+        ctx["version_marks"] = json.load(open(marks_path, encoding="utf-8"))
+    else:
+        ctx["version_marks"] = []
     for sc in sb["scenes"]:
         if sc.get("data"):
             timeline.load_commits(ctx, os.path.join(HERE, sc["data"]))

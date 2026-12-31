@@ -271,18 +271,20 @@ def sc_dual_device(ctx, sc, lt):
     return frame
 
 def sc_commit_timeline(ctx, sc, lt):
-    """GitHub 提交历史动态时间轴（真实每日提交数）"""
+    """GitHub 提交历史动态时间轴（真实每日提交数）
+    版本标签动画：中版本按时间依次露出，非重点短暂停留后淡去，重点保留；
+    标签三档错层避免重叠，计数块上移。"""
     w, h = ctx["w"], ctx["h"]
-    data = ctx["commits_per_day"]      # [(date, count)]
+    data = ctx["commits_per_day"]
     cum = ctx["commits_cum"]
-    total = cum[-1]
     frame = ctx["bg"].copy().convert("RGBA")
     over = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     dr = ImageDraw.Draw(over)
     x0, x1 = 140, w - 140
     y_base, y_top = h - 260, h - 560
     maxc = max(c for _, c in data)
-    reveal = fx.ease_io(min(1.0, lt / (sc["dur"] * 0.72)))
+    reveal_dur = sc["dur"] * 0.72
+    reveal = fx.ease_io(min(1.0, lt / reveal_dur))
     n = len(data)
     upto = max(1, int(n * reveal))
     bw = (x1 - x0) / n
@@ -290,23 +292,59 @@ def sc_commit_timeline(ctx, sc, lt):
         c = data[i][1]
         bh = int((c / maxc) ** 0.72 * (y_base - y_top))
         hue = fx.ACCENT_BRIGHT if c > maxc * 0.6 else fx.ACCENT
-        grow = fx.ease_out(min(1.0, max(0.0, (lt / (sc["dur"] * 0.72) * n - i)) * 2.2))
+        grow = fx.ease_out(min(1.0, max(0.0, (reveal * n - i)) * 2.2))
         bh2 = max(2, int(bh * grow))
         dr.rectangle([x0 + i * bw + 1, y_base - bh2, x0 + (i + 1) * bw - 1, y_base], fill=hue + (215,))
     dr.line([(x0, y_base), (x1, y_base)], fill=(70, 84, 102, 255), width=2)
-    # 里程碑标记
-    for mk in sc.get("markers", []):
-        dates = [d for d, _ in data]
-        if mk["date"] in dates:
-            i = dates.index(mk["date"])
-            if i <= upto:
-                mx = x0 + i * bw + bw / 2
-                dr.line([(mx, y_top - 46), (mx, y_base)], fill=(96, 154, 216, 90), width=1)
-                dr.text((mx, y_top - 64), mk["label"], font=fx.font(20, True), fill=(150, 200, 245, 255), anchor="mm")
+
+    # 版本里程碑：依次露出，非重点淡去，重点保留。
+    # 逐帧贪心布位：按标签实际宽度检查三档占用，放不下的非重点跳过（重点优先），确保不重叠。
+    marks = ctx.get("version_marks") or []
+    dates = [d for d, _ in data]
+    F_T = fx.font(20)
+    F_K = fx.font(24, True)
+    vis = []
+    for mk in marks:
+        if mk["date"] not in dates:
+            continue
+        di = dates.index(mk["date"])
+        if di > upto:
+            continue
+        ta = lt - (di / n) * reveal_dur
+        if ta < 0:
+            continue
+        if mk["key"]:
+            a = fx.ease_out(min(1.0, ta / 0.3))
+        else:  # 非重点：露出 0.7s 后 0.3s 淡去
+            a = fx.ease_out(min(1.0, ta / 0.25)) * (1.0 - fx.ease_io(max(0.0, (ta - 0.7) / 0.3)))
+        if a > 0.05:
+            vis.append((x0 + di * bw + bw / 2, mk, a))
+    vis.sort(key=lambda it: (0 if it[1]["key"] else 1, it[0]))
+    occupied = [[], [], []]
+    placed = []
+    for mx, mk, a in vis:
+        font_ = F_K if mk["key"] else F_T
+        hw = dr.textlength(mk["label"], font=font_) / 2 + 8
+        lv = -1
+        for L in range(3):
+            if all(mx + hw < s or mx - hw > e for (s, e) in occupied[L]):
+                lv = L
+                break
+        if lv < 0:
+            continue
+        occupied[lv].append((mx - hw, mx + hw))
+        placed.append((mx, mk, a, lv, font_))
+    for mx, mk, a, lv, font_ in placed:
+        ly = y_top - 56 - lv * 46
+        if mk["key"]:
+            dr.line([(mx, ly + 16), (mx, y_base)], fill=(96, 176, 240, int(110 * a)), width=1)
+            dr.text((mx, ly), mk["label"], font=font_, fill=(168, 210, 248, int(255 * a)), anchor="mm")
+        else:
+            dr.line([(mx, ly + 14), (mx, ly + 34)], fill=(110, 140, 178, int(130 * a)), width=1)
+            dr.text((mx, ly), mk["label"], font=font_, fill=(142, 168, 198, int(230 * a)), anchor="mm")
     shown = cum[upto - 1] if upto > 0 else 0
-    dr.text((w // 2, y_top - 140), f"{shown:,}", font=fx.font(96, True), fill=WHITE_TXT + (255,), anchor="mm")
-    dr.text((w // 2, y_top - 78), "次提交 · 91 天 · 没有一天停更", font=fx.font(26), fill=(150, 163, 180, 255), anchor="mm")
-    # 日期轴
+    dr.text((w // 2, y_top - 268), f"{shown:,}", font=fx.font(96, True), fill=WHITE_TXT + (255,), anchor="mm")
+    dr.text((w // 2, y_top - 196), "次提交 · 91 天 · 没有一天停更", font=fx.font(26), fill=(150, 176, 205, 255), anchor="mm")
     for idx in (0, n // 3, 2 * n // 3, n - 1):
         dr.text((x0 + idx * bw, y_base + 16), data[idx][0][5:], font=fx.font(18), fill=(110, 122, 140, 255), anchor="mm")
     frame.alpha_composite(over)
