@@ -1,5 +1,18 @@
 # 更新日志
 
+## [3.19.2] - 2026-12-31
+
+### 新增：采集链路状态灯——失败轮自己把红灯推上页脚，停摆不再「链路正常」
+
+3.19.1 事故的防复发收尾。当天 rollover 连挂 20+ 轮时「提交并推送」被跳过 ⇒ `data/` 没有任何新提交 ⇒ 页脚所有判据（`_last-run.json` / `latest.json` / 最新新闻时间）全部停在停摆前的样子，「● 链路正常」亮了 6 个半小时；同时新闻源是滚动窗口，停摆超过约 1 小时的快讯永久丢失（12-31 实测 10:00–10:30 半小时基线 56 条只补回 6 条）。两项增强：
+
+- **`data/_collect-status.json` + `scripts/collect-alarm.mjs`（新）**：collect.yml 每轮把链路状态落盘——成功轮在「提交并推送」**之前**写 ok 状态（随数据提交一起走，不产生额外提交）；失败轮统计 Actions runs 里最近连续 failure 轮数（+ 本轮），由新增的 `if: failure()` 步骤用 push-data.sh 单独推 `data/_collect-status.json`（自带 fetch+rebase 重试与并发去重，推成功顺带触发 Pages 部署，红灯 1–2 分钟内可见）。脚本自身永不失败（exit 0）：runs-api 不可用时保守写 `failures:1` 并注明。
+- **`assets/quote-status.js`：新增纯函数 `collectAlarmHealth(doc, now)`**（与 `klineFreshness` 同模式）：ok 且新鲜 → ok（页脚维持原判据）；`failures ≥2` → warn「采集连挂 N 轮」（≈30 分钟丢数据）；`failures ≥4` → bad「采集停摆 · 连挂 N 轮」（≈1 小时）；状态文件超过 75 分钟没更新 → bad「状态未知」（上报链路本身也停了）；文件缺失 → none（老缓存/首次部署前不凭空亮灯）。
+- **`assets/app.js` 页脚**：`renderFoot` 并行加载状态文件并入灯级判定（bad 不可被后续 warn 覆盖；warn 只在原判据还是 ok 时生效——与停摆/源故障/触顶各司其职）。
+- **`collect.yml`**：`采集`/`归档滚动交接` 两步加 id；新增「采集链路状态落盘」步（`if: always()`，读两步 outcome）与「推送链路状态（仅本轮失败时）」步。顺带澄清：rollover 的 search-history 重建产物在 CI 上「只算不推」（`.gitignore`，Pages 部署期现算）。
+- **测试**：新增 `tests/collect-alarm.test.mjs`（collectAlarmHealth 七组场景、parseOutcome 严格性、buildStatusDoc 成功/失败/API 降级、collect.yml 静态守卫、本机脚本不得碰状态文件）；全量 810 项通过。
+- **缓存串**：同批发布资源统一升至 `20261231a`（app.js / quote-status.js / style.css / fed-chart.js / search-history.js），`assets-version.lock.json` 同步。
+
 ## [3.19.1] - 2026-12-31
 
 ### 修复：归档滚动交接连环失败，采集链路停摆 6 小时（08:07–14:30+）

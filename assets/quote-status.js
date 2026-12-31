@@ -1291,6 +1291,35 @@
     return { level: mins > threshold ? 'bad' : 'ok', ageMin: mins, thresholdMin: threshold };
   }
 
+  /* 3.19.2：采集链路状态灯（data/_collect-status.json，collect.yml 每轮写入、失败轮单独推送）。
+   * 2026-12-31 事故：rollover 连挂 20+ 轮时推送被跳过 ⇒ data/ 无新提交 ⇒ 页脚其它判据
+   * 全部停在停摆前，「链路正常」亮了 6 个半小时。这个灯只信**失败轮自己推上来的**状态文件。
+   *
+   * 判据（15 分钟一轮）：
+   *   · ok:true     → ok（文件超过 75 分钟没动 = 状态上报本身也停了，按 bad 处理）；
+   *   · failures ≥4 → bad「采集停摆·连挂 N 轮」（≈ 1 小时丢数据）；
+   *   · failures ≥2 → warn「采集连挂 N 轮」（≈ 30 分钟丢数据，用户要求连挂 2 轮就告警）；
+   *   · failures 1  → warn「采集上一轮失败」（单轮也可能是抖动，但数据确实丢了一轮）；
+   *   · 文件缺失    → none（首次部署前 / 老缓存，页脚维持原有判据，不凭空亮灯）。
+   */
+  function collectAlarmHealth(doc, nowMs) {
+    var now = Number(nowMs) || Date.now();
+    if (!doc || typeof doc !== 'object') return { level: 'none', ageMin: null, failures: null };
+    var at = doc.at ? Date.parse(doc.at) : NaN;
+    if (!isFinite(at)) return { level: 'none', ageMin: null, failures: null };
+    var ageMin = Math.round(Math.max(0, (now - at) / 60000));
+    // 时间戳在未来超过 5 分钟 = 时钟或产物异常，同 klineFreshness 口径按异常处理
+    if ((now - at) / 60000 < -5) return { level: 'bad', text: '采集状态异常', ageMin: 0, failures: Number(doc.failures) || 0 };
+    var STALE_MIN = 75;   // 状态文件超过 75 分钟没更新 = 上报链路本身停了（正常 ≤ 20 分钟）
+    if (ageMin > STALE_MIN) return { level: 'bad', text: '采集状态未知 ' + ageMin + ' 分钟未上报', ageMin: ageMin, failures: null };
+    if (doc.ok === true) return { level: 'ok', ageMin: ageMin, failures: 0 };
+    var n = Number(doc.failures);
+    if (!isFinite(n) || n < 1) n = 1;
+    if (n >= 4) return { level: 'bad', text: '采集停摆 · 连挂 ' + n + ' 轮', ageMin: ageMin, failures: n };
+    if (n >= 2) return { level: 'warn', text: '采集连挂 ' + n + ' 轮', ageMin: ageMin, failures: n };
+    return { level: 'warn', text: '采集上一轮失败', ageMin: ageMin, failures: n };
+  }
+
   var API = {
     REALTIME_MAX_AGE_MS: REALTIME_MAX_AGE_MS,
     QUOTE_TOTAL_BUDGET_MS: QUOTE_TOTAL_BUDGET_MS,
@@ -1323,6 +1352,7 @@
     shortSource: shortSource,
     klineMarker: klineMarker,
     klineFreshness: klineFreshness,
+    collectAlarmHealth: collectAlarmHealth,
     mergeLiveHold: mergeLiveHold,
   };
 

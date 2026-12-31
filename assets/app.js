@@ -3442,6 +3442,22 @@
     return runMeta;
   }
 
+  // 3.19.2：采集链路状态（data/_collect-status.json，collect.yml 每轮写入、失败轮单独推送）。
+  //   2026-12-31 事故：rollover 连挂 20+ 轮时推送被跳过，data/ 没有任何新提交，
+  //   页脚其它判据全部停在停摆前 —— 这个文件是失败轮**自己**推上来的唯一信源。
+  //   文件缺失（3.19.2 前的缓存 / 首次部署前）按「无状态」处理，页脚维持原有判据。
+  let collectAlarmDoc;
+  async function loadCollectAlarm() {
+    if (collectAlarmDoc === undefined) {
+      try {
+        collectAlarmDoc = await jget('_collect-status.json', 'default');
+      } catch (e) {
+        collectAlarmDoc = null;   // 404 / 网络失败都不亮灯，交给原有判据
+      }
+    }
+    return collectAlarmDoc;
+  }
+
   // 早报状态（data/_briefing-status.json，2.2.1 起）：页脚用来显示「早报 09:02 / 补跑中 / 失败 / 今日未生成」。
   // 单文件、一天写 1~3 次；读不到（还没接入）按空处理，不影响页脚其它信息。
   //
@@ -3560,8 +3576,8 @@
     const box = $('#ftMeta');
     try {
       // 早报状态与采集概况并行取：前者是单独的小文件，失败不影响整行
-      const [{ last, total, days, dayList }, brief, hb] = await Promise.all([
-        loadRunMeta(), loadBriefStatus(), loadKlineHeartbeat(),
+      const [{ last, total, days, dayList }, brief, hb, alarmDoc] = await Promise.all([
+        loadRunMeta(), loadBriefStatus(), loadKlineHeartbeat(), loadCollectAlarm(),
       ]);
       // 字段形状要按实际产物校验：`macroOk` 是数组，而 `macroFail` 在无失败时写的是 `{}`，
       // 直接 forEach 会抛「is not a function」，把整行页脚变成错误信息。
@@ -3595,6 +3611,16 @@
         state = `归档触顶 · 淘汰 ${Number(newsMeta.evicted) || 0} 条`;
       }
 
+      // 3.19.2：采集链路状态灯——失败轮**自己推上来的** _collect-status.json。
+      //   优先级放在「归档触顶」之后、K 线哨兵之前：bad 不可被后续 warn 覆盖
+      //   （后面的赋值都带 level !== 'bad' 守卫），warn 只在当前还是 ok 时才生效。
+      const AL = window.MacroQuoteStatus || {};
+      const alarm = typeof AL.collectAlarmHealth === 'function'
+        ? AL.collectAlarmHealth(alarmDoc, Date.now())
+        : { level: 'none' };
+      if (alarm.level === 'bad' && level !== 'bad') { level = 'bad'; state = alarm.text; }
+      else if (alarm.level === 'warn' && level === 'ok') { level = 'warn'; state = alarm.text; }
+
       // K 线新鲜度哨兵（2026-11-19）：判据是心跳时间戳，而不是「运行是否 success」。
       //   心跳由 K 线 workflow 在推送前写入、与数据同一笔提交 ⇒ 推不上去就不会前进。
       //   阈值默认 90 分钟（心跳文件可覆盖）：cron 每 30 分钟一轮、单轮约 6 分钟，
@@ -3621,6 +3647,7 @@
       if (srcs.length) bits.push(`源 ${srcs.length - srcBad.length}/${srcs.length}`);
       if (capped) bits.push(`归档上限 ${newsMeta.cap || '?'}`);
       if (newsMin != null) bits.push('最新新闻 ' + agoText(newsMin));
+      if (alarm.level === 'warn' || alarm.level === 'bad') bits.push(alarm.text);
       if (kf.level !== 'none') bits.push(`K线任务 ${agoText(kf.ageMin)}`);
       // 与 #quoteTime 共用同一段三态文案，避免一处实时一处快照
       bits.push(S.quoteStatusText || '行情 未记录');
