@@ -610,6 +610,19 @@ if ($MinuteKline) {
     if ($LASTEXITCODE -ne 0) { Say "分钟K刷新返回非 0（$LASTEXITCODE），旧快照保留" }
 }
 
+# ---- 3c. 归档滚动交接（archive → history，与 collect.yml 第 5 步同一脚本）----
+# 3.19.1：本机推送前必须先跑，否则本机的旧 index.json / archive 会把 CI 已交接的日期
+#   「复活」：2026-12-31 事故——CI 上 10-02 已交接删除，本机 09:54 把未交接状态原样推回，
+#   之后每轮 CI 都在同一天摔倒（分片校验失败 → 第 5 步失败 → 推送被跳过 → 采集停摆）。
+# rollover 幂等且自校验（校验不过不写盘）；失败只告警不阻断本轮推送，
+# CI 存活时下一轮会重做同样的事。
+Say "归档滚动交接（archive → history）……"
+$rOut = & node scripts\archive-rollover.mjs 2>&1 | Out-String
+$rOut.TrimEnd() -split "`r?`n" | ForEach-Object { Say $_ }
+if ($LASTEXITCODE -ne 0) {
+    Say ("归档滚动交接返回非 0（{0}）：本轮照常推送已生成的数据，CI 下一轮会重试（幂等）" -f $LASTEXITCODE)
+}
+
 # ---- 4. 只暂存采集链路自己生成的文件（白名单）----
 # 注意：不要写成 `git add ... 2>&1 | Out-Null`。
 # PowerShell 5.1 下把原生命令的输出管道给 Out-Null 时，该命令可能根本不执行
@@ -626,7 +639,8 @@ if ($MinuteKline) {
 #   search.json 自 2.33.1 起不进 git（部署期由 scripts/build-search.mjs 现算），
 #   这里也一并移除；search-history/ 同理。
 #   briefings 只放行「今天/昨天」的单个已存在文件（2.4.2：publish 漏推时兜底）；
-#   **绝不整目录 add data/briefings**；history / snapshots / macro 不归本任务。
+#   **绝不整目录 add data/briefings**；3.19.1 起 history / search-history 归本任务
+#   （rollover 交接产物，见 3c 步）；snapshots / macro 仍不归本任务。
 $today = Get-Date -Format 'yyyy-MM-dd'
 $yesterday = (Get-Date).AddDays(-1).ToString('yyyy-MM-dd')
 $fixed = @(
@@ -635,6 +649,13 @@ $fixed = @(
 )
 # -u 只暂存「已跟踪文件」的修改，不会把未跟踪的意外新增文件扫进来
 $null = git add -u -- data/archive data/kline
+# 3.19.1：本机 rollover 的交接产物必须一起推，否则远端会出现
+#   「archive 已删、history 切片没更新」的中间态（归档里补进 history 的条目会丢）：
+#     · data/history/**：交接改写的切片（含 index.json；新交接日会新建切片文件，用整目录 add）
+#   ⚠ data/search-history/ 在 .gitignore 里（Pages 部署期由 build-search.mjs 现算、
+#     只进 artifact，不进 git），不能也不需要 add——这也是 2026-12-31 事故里
+#     rollover 的分片重建在 CI 上「白算」却 exit 6 炸掉整条链路的背景。
+$null = git add -- data/history
 # divlv.json 首次生成时还未被跟踪，-u 扫不到 ⇒ 单独放行这一个文件（不整目录 add）
 $divlv = 'data/kline/divlv.json'
 if (Test-Path $divlv) { $null = git add -- $divlv }

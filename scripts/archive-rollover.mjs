@@ -361,7 +361,9 @@ export function run({ root = ROOT, argv = process.argv.slice(2), now = Date.now(
     }
 
     // ② 合并（重叠日以 history 为准，只补不覆盖；两边最终都压成标题层）
-    const merged = mergeDaySlices(histItems, archDoc.items);
+    //    3.19.1：把 day 传进去——archive 补入的缺时间条目用新闻日锚点兜底 p，
+    //    否则缺 p 的条目会进搜索分片并被 validateChunk 判「field」（2026-12-31 事故）。
+    const merged = mergeDaySlices(histItems, archDoc.items, { day });
     const beforeMax = Math.max(histItems.length, archDoc.items.length);
     if (merged.items.length < beforeMax) {
       failed.push({
@@ -456,13 +458,18 @@ export function run({ root = ROOT, argv = process.argv.slice(2), now = Date.now(
     log(`[rollover] data/index.json ${ai.days} 天 · 共 ${ai.total} 条`);
 
     // ⑤ 重建搜索分片（按当前 archive ∪ history 的全集重算）
+    //    3.19.1：重建失败**降级为警告、不再阻断交接**——分片过期只影响「热窗之外的
+    //    历史检索」，而在这里返回非 0 会让 collect.yml 第 5 步失败 ⇒ 推送被跳过 ⇒
+    //    整条采集链路停摆（2026-12-31 事故：10-02 一条 ts=0 的条目让采集断了 6 小时，
+    //    且本机回退任务不断把未交接状态推回来，形成死循环）。
+    //    archive/两个索引的交接在上一步已经完成且自洽，先推出去，分片下一轮重试（幂等）。
     if (opts.searchIndex) {
       const rc = buildSearchHistory({ generatedAt, dataDir: path.join(root, 'data') });
       if (rc !== 0) {
-        errorLog(`[rollover] ⚠ search-history 重建失败（exit ${rc}），data/search-history 可能已过期`);
-        return rc;
+        errorLog(`[rollover] ⚠ search-history 重建失败（exit ${rc}）——交接继续（分片可能过期，下一轮采集会重试；也可手动 node scripts/build-search-history.mjs）`);
+      } else {
+        log('[rollover] data/search-history 分片已重建');
       }
-      log('[rollover] data/search-history 分片已重建');
     }
 
     // 并集必须与交接前逐日一致：少一天就是缺口，多一天说明并集本该有

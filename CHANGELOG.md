@@ -1,5 +1,21 @@
 # 更新日志
 
+## [3.19.1] - 2026-12-31
+
+### 修复：归档滚动交接连环失败，采集链路停摆 6 小时（08:07–14:30+）
+
+用户反馈首页「此刻盘面」停在 `行情 09:54`（当时已 12:19）。排查确认不是首页快照设计使然，而是**整条采集链路当天 08:07 起停摆**：collect.yml 第 5 步「归档滚动交接」连续 20+ 轮 failure，第 6 步「提交并推送」被跳过；线上 09:54 的数据是本机 120 分钟回退任务推的。Worker cron 正常（15 分钟一轮 dispatch 全部到达），失败从最后一轮成功（07:52）到第一轮失败（08:07）之间无任何代码提交——是**数据越过日期边界**触发的。
+
+- **根因**：12-31 起 `2026-10-02` 首次进入 90 天保留窗口的到期线（今日−89 = 10-03）。该日归档里有一条 `ts=0` 的条目（`15axcjb`，美联储执法公告，`time` 合法但秒级时间戳没写）。rollover 把它补入 history 切片后 `p` 缺失，`buildSearchHistory` 的 `toSearchItem` 产出 `ts:0`，`validateChunk` 按「id/title/ts 全真值」判 `'field'`（`src/search-history.mjs`）→ exit 6 → rollover 把分片重建失败当致命错误 → collect 第 5 步失败。
+- **死循环放大**：本机回退任务不知道远端已交接过 10-02，09:54 把旧版 history 切片 / archive / index.json 原样推回（`data/index.json` 在本机白名单里），把已交接日期「复活」⇒ 之后每轮 CI 都在同一天摔倒。
+- **`data/archive/2026-10-02.json`（数据修复）**：`15axcjb` 的 `ts` 从 `time` 字段补出（`0 → 1790954901`）。全量扫描 91 个归档日，ts 无效条目仅此一条。
+- **`scripts/news-db/history-slice.mjs`**：`archiveItemToSlice` 在 ts ≤ 0 但 `time` 合法时从 time 补出秒级 `p`；新增 `newsDayAnchorSec(day)`（新闻日 = 北京 08:00 起算的秒级锚点）；`mergeDaySlices` 新增 `{ day }` 参数，补入条目仍缺 `p` 时用新闻日锚点兜底——任何到期日都不可能再产出缺 `p` 的切片条目。
+- **`src/search-history.mjs`**：`validateChunk` 放宽 `ts` 要求（标题层条目允许没有发布时间，排序垫底即可），id/title 仍是硬要求。契约对齐：构建侧只按 id 过滤，校验侧不应强制 ts。
+- **`scripts/archive-rollover.mjs`**：search-history 重建失败**降级为警告、不再阻断交接**——分片过期只影响热窗外的历史检索，而在这里返回非 0 会让推送被跳过、整条链路停摆；交接（archive 删除 + 两个索引）已完成且自洽，先推出去，分片下一轮重试（幂等）。合并时把 `day` 传给 `mergeDaySlices`。顺带澄清：分片在 CI 上本来就是「只算不推」（`.gitignore` 掉的部署期产物），这次纯属白算着炸。
+- **`scripts/collect-and-push.ps1`**：推送前新增「3c. 归档滚动交接」步（与 CI 同一脚本，幂等）；白名单纳入 rollover 产物 `data/history/**`（新交接日会新建切片文件，用整目录 add）——archive 删除、index.json 更新与 history 切片改写从此同一次提交落地，杜绝「复活已交接日期」与「archive 已删、切片没更新」两种中间态。`data/search-history/` 在 `.gitignore` 里（Pages 部署期现算），明确**不**add。
+- **测试**：`tests/history-slice.test.mjs` 新增 `archiveItemToSlice` 的 time 兜底（含 ts 优先、双缺场景）与 `mergeDaySlices` 的新闻日锚点兜底（含不带 day 的旧行为兼容）；`tests/search-history.test.mjs` 新增 `validateChunk` 对 ts=0 的放行与 id/title 缺失的拒绝；`tests/collect-whitelist.test.mjs` 的两条静态守卫同步新设计（data/history 放行、search-history 依旧禁止）。全量 799 项测试通过（82 个文件）。
+- **已知影响**：08:07–修复推送之间采集的新闻在 CI 恢复后由下一轮 `--now` 幂等补齐；停摆期间本机回退任务每 2 小时推一次，快讯缺口约 30 分钟内可由本机补上。
+
 ## [3.19.0] - 2026-12-31
 
 ### 修复：上海金 Au99.99 三处时间口径打架、刷新在「实时/本地快照」间跳、本机日 K 兜底失效

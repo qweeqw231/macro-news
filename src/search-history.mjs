@@ -156,7 +156,11 @@ export function validateChunk(chunk) {
   if (chunk.n !== chunk.items.length) return 'count';
   const seen = new Set();
   for (const it of chunk.items) {
-    if (!it || !it.id || !it.title || !it.ts) return 'field';
+    // 3.19.1：ts 不再强制——标题层条目允许没有发布时间（ts:0，排序垫底即可），
+    //   强制 ts 会让归档里一条无时间戳的旧闻把整个分片判废（'field' ⇒ exit 6），
+    //   进而在 collect.yml 的归档交接步炸掉整条采集链路（2026-12-31 事故）。
+    //   id/title 仍是硬要求：没有 id 没法检索，没有 title 没法展示。
+    if (!it || !it.id || !it.title) return 'field';
     if (seen.has(it.id)) return 'duplicate';
     seen.add(it.id);
   }

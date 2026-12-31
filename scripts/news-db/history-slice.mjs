@@ -99,7 +99,12 @@ export function stripSliceSummary(it) {
  * 以及检索/列表必需字段（channel、official 标记、id）。读者点原文链接看全文。
  * 不改任何字段值，只压键名——交接仍能逐字段比对 title/url/channel/ts。
  *
- * @param {object} it archive 日文件里的一条（id/title/summary/content/url/channel/source/kind/ts）
+ * 3.19.1（2026-12-31）：ts ≤ 0 但带合法 time 的条目（2026-10-02 实测：美联储执法公告
+ *   `15axcjb` ts=0、time=2026-10-02T15:28:21Z），从 time 补出秒级 p——否则该条目
+ *   `p` 缺失，进搜索分片后被 validateChunk 判「field」⇒ build-search-history exit 6
+ *   ⇒ collect.yml 第 5 步（归档滚动交接）连续失败、采集停摆（2026-12-31 事故）。
+ *
+ * @param {object} it archive 日文件里的一条（id/title/summary/content/url/channel/source/kind/ts/time）
  */
 export function archiveItemToSlice(it) {
   const o = { i: it.id, t: String(it.title || '').replace(/\s+/g, ' ').trim() };
@@ -107,8 +112,19 @@ export function archiveItemToSlice(it) {
   if (it.channel) o.c = it.channel;
   if (it.source) o.o = it.source;
   if (it.kind === 'official') o.k = 'official';
-  if (Number(it.ts) > 0) o.p = Number(it.ts);
+  if (Number(it.ts) > 0) {
+    o.p = Number(it.ts);
+  } else {
+    const fromTime = Date.parse(it.time || '');
+    if (Number.isFinite(fromTime)) o.p = Math.floor(fromTime / 1000);
+  }
   return o;
+}
+
+/** 新闻日的起始锚点：北京 08:00 的秒级时间戳（新闻日 = 北京 08:00 → 次日 08:00） */
+export function newsDayAnchorSec(day) {
+  const ms = Date.parse(`${day}T08:00:00+08:00`);
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
 }
 
 /**
@@ -124,7 +140,7 @@ export function archiveItemToSlice(it) {
  * @returns {{items:Array, added:number, stripped:number}}
  *   added = 从 archive 补进来的条数；stripped = 旧 history 条目里被剥掉摘要的条数
  */
-export function mergeDaySlices(histItems = [], archItems = []) {
+export function mergeDaySlices(histItems = [], archItems = [], { day = '' } = {}) {
   // 历史条目全量保留（不因重复 id 丢条目，条数不变量优先）；
   // archive 只补 history 里没有的 id；archive 自己的重复 id 也逐条保留（真实归档里存在，
   // 2026-12 实测多天有 1~4 条重复），否则交接后会比 archive 少条并触发校验失败。
@@ -138,10 +154,15 @@ export function mergeDaySlices(histItems = [], archItems = []) {
     items.push(stripSliceSummary(x));
   }
   let added = 0;
+  // 3.19.1：archive 补入的条目必须有 p——缺 p 会带着 ts:0 进搜索分片，
+  //   validateChunk 判「field」⇒ rollover exit 6 ⇒ 采集停摆（2026-12-31 事故）。
+  //   兜底顺序：archiveItemToSlice 已尽量从 time 补；仍没有就用新闻日锚点（北京 08:00）。
+  const anchor = day ? newsDayAnchorSec(day) : 0;
   for (const raw of archItems) {
     const it = archiveItemToSlice(raw || {});
     if (!it.i) continue;
     if (histIds.has(it.i)) continue; // 重叠日以 history 为准，只补缺
+    if (!(Number(it.p) > 0) && anchor > 0) it.p = anchor;
     items.push(it);
     added++;
   }

@@ -37,7 +37,9 @@ test('采集脚本使用白名单：archive/kline 已跟踪修改 + 固定文件
 });
 
 test('检索索引不进 git：白名单不得再出现 search.json / search-history', () => {
-  // 2.33.1：search.json 与 search-history/* 改为 Pages 部署期生成（scripts/build-search.mjs）
+  // 2.33.1：search.json 与 search-history/* 改为 Pages 部署期生成（scripts/build-search.mjs，
+  //   只进 artifact），并已进 .gitignore。3.19.1 起本机 rollover 也**不推**它们——
+  //   CI rollover 的分片重建同样只算不推（2026-12-31 事故：白算的分片 exit 6 炸掉采集链路）。
   const commandLines = text
     .split(/\r?\n/)
     .filter((l) => !l.trim().startsWith('#'))
@@ -46,12 +48,16 @@ test('检索索引不进 git：白名单不得再出现 search.json / search-his
   assert.ok(!commandLines.includes('data/search-history'), '白名单不应提交 search-history');
 });
 
-test('采集脚本不提交历史切片 / 快照 / 宏观', () => {
+test('采集脚本提交 history 切片（rollover 产物），但不提交快照 / 宏观', () => {
   const commandLines = text
     .split(/\r?\n/)
     .filter((l) => !l.trim().startsWith('#'))
     .join('\n');
-  for (const forbidden of ['data/history', 'data/snapshots', 'data/macro']) {
+  // 3.19.1：本机推送前会跑归档滚动交接（3c 步）。archive 删除 + index.json 更新必须
+  //   与 history 切片改写**同一次提交**落地，否则「archive 已删、切片没更新」会让
+  //   archive-only 条目在远端丢失（条数不变量被破坏）。
+  assert.ok(commandLines.includes('git add -- data/history'), '缺少 rollover 产物 data/history 的暂存');
+  for (const forbidden of ['data/snapshots', 'data/macro']) {
     assert.ok(!commandLines.includes(forbidden), `命令里不应出现 ${forbidden}`);
   }
 });

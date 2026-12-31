@@ -14,6 +14,7 @@ import {
   archiveItemToSlice,
   stripSliceSummary,
   mergeDaySlices,
+  newsDayAnchorSec,
   selectDayItems,
   buildDayDoc,
   buildIndex,
@@ -135,6 +136,38 @@ test('mergeDaySlices：history 旧条目剥摘要、archive 补条目，条数�
   const dupOut = mergeDaySlices([], dupArch);
   assert.equal(dupOut.items.length, 3, '重复 id 的 archive 条目也要逐条保留');
   assert.deepEqual(dupOut.items.map((x) => x.i), ['d1', 'd1', 'd2']);
+});
+
+// 3.19.1：archive 里 ts 无效的条目不能以「缺 p」进入切片——2026-10-02 的 15axcjb
+//   （ts=0、time 合法）曾让搜索分片 validateChunk 判「field」，采集链路停摆 6 小时。
+test('archiveItemToSlice：ts ≤ 0 但 time 合法时从 time 补出秒级 p', () => {
+  const it = archiveItemToSlice({
+    id: '15axcjb', title: '美联储执法公告', ts: 0, time: '2026-10-02T15:28:21.470Z',
+    url: 'https://x/15axcjb', channel: '政策/利率', source: '美联储',
+  });
+  assert.equal(it.p, Math.floor(Date.parse('2026-10-02T15:28:21.470Z') / 1000));
+  assert.equal(it.p, 1790954901);
+  // ts 有效时优先用 ts，不看 time
+  const normal = archiveItemToSlice({ id: 'x', title: 't', ts: 1790973900, time: '1999-01-01T00:00:00Z' });
+  assert.equal(normal.p, 1790973900);
+  // ts 与 time 都没有 → 仍无 p（由 mergeDaySlices 的新闻日锚点兜底）
+  const bare = archiveItemToSlice({ id: 'y', title: 't' });
+  assert.equal(bare.p, undefined);
+});
+
+test('mergeDaySlices：带 day 时，缺 p 的补入条目用新闻日锚点（北京 08:00）兜底', () => {
+  const anchor = newsDayAnchorSec('2026-10-02');
+  assert.equal(anchor, Math.floor(Date.parse('2026-10-02T08:00:00+08:00') / 1000));
+  const out = mergeDaySlices(
+    [{ i: 'h1', t: '旧一', p: 1791000000 }],
+    [{ id: 'a1', title: '无时间戳', url: 'https://x/a1' }],
+    { day: '2026-10-02' },
+  );
+  assert.equal(out.added, 1);
+  assert.equal(out.items.find((x) => x.i === 'a1').p, anchor, '缺 p 的补入条目必须拿到新闻日锚点');
+  // 不带 day（旧行为兼容）时依旧不凭空造 p
+  const out2 = mergeDaySlices([], [{ id: 'a1', title: '无时间戳', url: 'https://x/a1' }]);
+  assert.equal(out2.items[0].p, undefined);
 });
 
 test('buildDayDoc：n 与 items 一致，空天不入选，输出为标题层', () => {

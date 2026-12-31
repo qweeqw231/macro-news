@@ -99,6 +99,16 @@ test('validateChunk：拒绝重复 id / 条数不一致 / 缺字段', () => {
   assert.equal(validateChunk({ ...ok, items: [{ id: 'a', ts: 1 }, { id: 'a', ts: 2 }] , n: 2 }), 'field');
   const dup = { ...ok, n: 2, items: [{ id: 'a', ts: 1, title: 't' }, { id: 'a', ts: 2, title: 'u' }] };
   assert.equal(validateChunk(dup), 'duplicate');
+  // 3.19.1：ts 不再是硬要求——标题层条目允许没有发布时间（2026-12-31 事故：
+  //   一条 ts=0 的旧闻把 2026-10 整个分片判废，采集链路停摆 6 小时）。
+  //   id / title 仍然缺一不可。
+  assert.equal(
+    validateChunk({ ...ok, items: [{ id: 'a', ts: 0, title: '无时间戳' }], n: 1 }),
+    '',
+    'ts=0 但 id/title 齐全的条目必须放行',
+  );
+  assert.equal(validateChunk({ ...ok, items: [{ id: '', ts: 1, title: 't' }], n: 1 }), 'field');
+  assert.equal(validateChunk({ ...ok, items: [{ id: 'a', ts: 1, title: '' }], n: 1 }), 'field');
 });
 
 test('mergeResults：近期在前、历史追加、id/url 去重（web 与 src 行为一致）', () => {
