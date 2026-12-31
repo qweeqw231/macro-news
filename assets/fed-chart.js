@@ -244,6 +244,33 @@
         this.reset();
       });
 
+      // —— 触摸手势（3.19.3，与 kline.js 手机端同一套语义）——
+      //   此前没有任何 touch 绑定：手机上双指被浏览器拿去做**页面缩放**（整张卡片放大）、
+      //   单指只能滚动页面，时间窗口动不了、历史看不了（2026-12-31 真机反馈）。
+      const TG = (typeof window !== 'undefined' && window.MacroTouchGestures) || null;
+      if (TG) {
+        TG.bind(this.canvas, {
+          // 单指平移：与桌面拖拽（surface mousedown → _onDocMove）同一方向约定
+          onPan: (dx) => {
+            const g = this._geom();
+            this.t1 = this._clampT1(this.t1 - (dx / g.plotW) * this.span);
+            this._notifyView();
+            this.render();
+          },
+          // 双指缩放：锚点固定在双指中点（与滚轮同一 zoomTo 路径）
+          onPinch: (factor, clientX) => {
+            const rect = this.canvas.getBoundingClientRect();
+            const plotW = Math.max(1, rect.width - PAD.l - PAD.r);
+            const anchor = Math.max(0, Math.min(1, (clientX - rect.left - PAD.l) / plotW));
+            this.zoomTo(this._targetSpan(factor), anchor, false);
+          },
+          // 单击：把明细浮窗钉在点击的时点上（触屏没有 hover，模拟一次 move）
+          onTap: (x, y) => this._onMove({ clientX: x, clientY: y, target: this.canvas }),
+          // 双击回最新
+          onDoubleTap: () => this.reset(),
+        });
+      }
+
       window.addEventListener('resize', () => this.render());
     }
 

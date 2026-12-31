@@ -257,6 +257,30 @@
       };
 
       this.canvas.addEventListener('dblclick', () => this.reset());
+
+      // —— 触摸手势（3.19.3，与 fed-chart 同构）：单指平移窗口、双指缩放跨度、
+      //   双击回最新、单击钉明细。此前手机上双指被浏览器拿去做页面缩放（整卡放大）、
+      //   单指只能滚动页面，时间窗口动不了（2026-12-31 真机反馈）。
+      const TG = (typeof window !== 'undefined' && window.MacroTouchGestures) || null;
+      if (TG) {
+        TG.bind(this.canvas, {
+          onPan: (dx) => {
+            const g = this._geom();
+            this.t1 = this._clampT1(this.t1 - (dx / g.plotW) * this.span);
+            this._notifyView();
+            this.render();
+          },
+          onPinch: (factor, clientX) => {
+            const rect = this.canvas.getBoundingClientRect();
+            const plotW = Math.max(1, rect.width - PAD.l - PAD.r);
+            const anchor = Math.max(0, Math.min(1, (clientX - rect.left - PAD.l) / plotW));
+            this.zoomTo(this._targetSpan(factor), anchor, false);
+          },
+          onTap: (x, y) => this._onMove({ clientX: x, clientY: y, target: this.canvas }),
+          onDoubleTap: () => this.reset(),
+        });
+      }
+
       window.addEventListener('resize', () => this.render());
     }
 

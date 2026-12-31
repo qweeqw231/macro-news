@@ -1,5 +1,22 @@
 # 更新日志
 
+## [3.19.4] - 2026-12-31
+
+### 修复：手机端抽屉图表的触摸手势——时间窗口动不了、区间 chips 被盖
+
+3.19.3 dvh 修复后的真机复查（用户反馈）：手机端 ①宏观折线图无法双指缩放/单指平移；②两个政策利率抽屉里双指被浏览器拿去**缩放整张卡片**、无法移动时间窗口看历史；③「1年 / 3年 / 5年 / 全部」区间行被裁一半、无法选择切换。
+
+- **根因**：kline.js 自己实现了完整触摸手势（手机上一直好用），但 macro-chart / fed-chart / pboc-chart 三张自绘 canvas **没有任何 touch 绑定**——双指被浏览器接管做页面缩放，单指只能滚动页面。
+- **`assets/touch-gestures.js`（新）**：把手势判定抽成共享层（UMD，逻辑对齐 kline.js 验证过的实现）——单指平移增量（onPan）、双指缩放倍率与中点锚（onPinch）、单击（onTap，位移 <10px 且 <300ms）、双击（onDoubleTap，间隔 <320ms 且位移 <32px）；touch 事件全部 `passive:false` + preventDefault，不交给浏览器。
+- **三张图接线（语义与各自桌面交互完全一致）**：
+  - `macro-chart.js`：单指平移 → `panBy`（px → 条数换算，方向与桌面拖拽一致）；双指 → `zoomBy(factor, 中点锚)`；双击回最新。
+  - `fed-chart.js` / `pboc-chart.js`：单指平移 → `t1 -= (dx/plotW)·span`（与桌面拖拽 `_onDocMove` 同一方向约定，`_notifyView` 联动会议列表可见数）；双指 → `zoomTo(_targetSpan(factor), 中点锚)`；单击 → 模拟一次 move（明细浮窗钉在时点上，触屏无 hover）；双击 → `reset()` 回最新。
+- **`assets/style.css`**：`.km-canvas canvas { touch-action: none }` —— 手势归图表，浏览器不再拿双指缩放整页/整卡（桌面鼠标不受影响）。
+- **区间行被裁（chips 不可选）**：fed / 人行抽屉打开时此前恢复**卡片内滚动位置**——滚到中部时 sticky 头部正好盖住「1年/3年/5年/全部」行（sticky 参照盒顶），chips 只露一半、上半点击无反应。`restoreFedScroll` / `restorePbocScroll` 不再恢复滚动位置：区间照常恢复（`saved.range`），视口统一回顶，chips 永远可见可点。
+- **接线顺序**：`touch-gestures.js` 在 macro-chart / fed-chart / pboc-chart 之前加载（index.html）。
+- **测试**：全量 810 项通过；缓存串同批资源统一升至 `20261231c`（含 macro-chart / pboc-chart，此前分别停在 20261214a / 20261220a）。
+- **真机待确认**：dvh + 触摸手势的实际手感（模拟环境无法复现动态视口与真实触摸）。
+
 ## [3.19.3] - 2026-12-31
 
 ### 修复：手机端抽屉顶部被裁 / 关闭按钮不可达，深链被顶栏遮挡，首页报告直达归档

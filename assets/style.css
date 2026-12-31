@@ -192,6 +192,11 @@ body { overflow-wrap: break-word; }
   color: var(--ink-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
+/* 3.19.3：抽屉图表的触摸手势（单指平移 / 双指缩放）归图表自己，
+   不交给浏览器页面缩放与滚动 —— 此前手机上双指会把整张卡片放大。
+   桌面鼠标不受 touch-action 影响。 */
+.km-canvas canvas { touch-action: none; }
+
 /* ---------- 卡片复制按钮（3.13.0） ----------
    为什么是右下角：右上角是 .q-px 现价（right 对齐，压上去比压名字更糟），
    名称在上方且带 ellipsis，右下角离名字最远。

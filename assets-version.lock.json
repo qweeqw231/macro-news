@@ -2,8 +2,8 @@
   "note": "由 scripts/asset-version-guard.mjs --write 生成：每个 index.html 引用的 assets/ 资源的缓存串与本文件指纹。sha256_16 取内容 sha256 的前 16 位；内容变了就必须同步改 index.html 的 ?v=。",
   "assets": {
     "assets/app.js": {
-      "v": "20261231b",
-      "sha256_16": "536689794cca5fca"
+      "v": "20261231c",
+      "sha256_16": "8a070adc400a07bb"
     },
     "assets/archive-time.js": {
       "v": "20261123c",
@@ -22,8 +22,8 @@
       "sha256_16": "d1ae75e0a27e0912"
     },
     "assets/fed-chart.js": {
-      "v": "20261231b",
-      "sha256_16": "1808871fc67959bf"
+      "v": "20261231c",
+      "sha256_16": "389e3e5a22429971"
     },
     "assets/fuse.min.js": {
       "v": "20261113c",
@@ -54,8 +54,8 @@
       "sha256_16": "65c5d08382375af0"
     },
     "assets/macro-chart.js": {
-      "v": "20261214a",
-      "sha256_16": "9607c20e460302b9"
+      "v": "20261231c",
+      "sha256_16": "964cb2dd4ff24309"
     },
     "assets/macro.js": {
       "v": "20261218a",
@@ -70,20 +70,24 @@
       "sha256_16": "d24943aa0bfc1e2b"
     },
     "assets/pboc-chart.js": {
-      "v": "20261220a",
-      "sha256_16": "f51d3a743c5d6791"
+      "v": "20261231c",
+      "sha256_16": "f6cfd03e2463273d"
     },
     "assets/quote-status.js": {
       "v": "20261231a",
       "sha256_16": "808948e766a75a05"
     },
     "assets/search-history.js": {
-      "v": "20261231b",
+      "v": "20261231c",
       "sha256_16": "3d6381fc99228e2e"
     },
     "assets/style.css": {
-      "v": "20261231b",
-      "sha256_16": "b43bbd640185904a"
+      "v": "20261231c",
+      "sha256_16": "e62faf21dcd14371"
+    },
+    "assets/touch-gestures.js": {
+      "v": "20261231c",
+      "sha256_16": "4e7b96619b0dc63b"
     }
   }
 }

@@ -300,6 +300,38 @@
         this.offset = 0;
         this.render();
       });
+
+      // —— 触摸手势（3.19.3，与 kline.js 手机端同一套语义）——
+      //   此前没有任何 touch 绑定：手机上双指被浏览器拿去做页面缩放（整张卡片放大）、
+      //   单指只能滚动页面，时间窗口完全动不了（2026-12-31 真机反馈）。
+      const TG = (typeof window !== 'undefined' && window.MacroTouchGestures) || null;
+      if (TG) {
+        TG.bind(cvs, {
+          // 单指平移：方向与桌面拖拽（_startDrag/_moveDrag）一致——向左拖看更早
+          onPan: (dx) => {
+            if (!this.bars.length) return;
+            const rect = cvs.getBoundingClientRect();
+            const pad = this._pad();
+            const bw = Math.max(1, rect.width - pad.l - pad.r) / this._barsShown();
+            this.panBy(Math.round(-dx / bw));
+          },
+          // 双指缩放：锚点固定在双指中点（与滚轮同一 zoomBy 路径）
+          onPinch: (factor, clientX) => {
+            if (!this.bars.length) return;
+            const rect = cvs.getBoundingClientRect();
+            const pad = this._pad();
+            const anchor = Math.max(0, Math.min(1, (clientX - rect.left - pad.l) / Math.max(1, rect.width - pad.l - pad.r)));
+            this.zoomBy(factor, anchor);
+          },
+          // 双击回最新（触屏上 dblclick 不可靠，手势层自己判定）
+          onDoubleTap: () => {
+            if (!this.bars.length) return;
+            this.offset = 0;
+            this.hover = -1;
+            this.render();
+          },
+        });
+      }
     }
 
     _startDrag(clientX) {

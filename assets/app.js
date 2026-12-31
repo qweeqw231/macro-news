@@ -5038,8 +5038,11 @@
     const box = document.querySelector('#fedModal .km-box');
     const saved = uiState && uiState.fed;
     if (!box || !saved) return;
-    const max = Math.max(0, box.scrollHeight - box.clientHeight);
-    box.scrollTop = Math.min(max, Math.max(0, Number(saved.scroll) || 0));
+    // 3.19.3：不再恢复卡片内滚动位置——恢复到中部时 sticky 头部正好盖住
+    //   「1年 / 3年 / 5年 / 全部」区间行（sticky 参照盒顶），手机上表现为
+    //   chips 被裁一半、上半点击无反应（2026-12-31 真机反馈）。
+    //   区间由 saved.range 恢复，视口统一回顶；会议列表从头部往下翻。
+    return;
   }
 
   // 3.9.5：hash 与弹窗状态对齐（前进/后退、手改地址、切回宏观页都走这里）。
@@ -5285,8 +5288,8 @@
     const box = document.querySelector('#pbocModal .km-box');
     const saved = uiState && uiState.pboc;
     if (!box || !saved) return;
-    const max = Math.max(0, box.scrollHeight - box.clientHeight);
-    box.scrollTop = Math.min(max, Math.max(0, Number(saved.scroll) || 0));
+    // 3.19.3：同 restoreFedScroll——不恢复滚动位置，区间照常恢复，视口回顶。
+    return;
   }
 
   async function openPboc(opts) {
