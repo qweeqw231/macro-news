@@ -192,6 +192,13 @@ body { overflow-wrap: break-word; }
   color: var(--ink-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
+/* 3.19.4：.km-box 是 flex column + max-height + overflow-y:auto 的滚动容器 ——
+   flex 收缩算法不感知容器的滚动溢出，内容超高时会把**直接子项压扁**：
+   .km-periods（overflow-x:auto 的滚动盒）自动最小高度是 0，手机上被压成
+   一条滚动条，「1年/3年/5年/全部」整个消失（2026-12-31 真机复现）。
+   直接子项一律禁止收缩，超高交给容器的 overflow-y 滚动。 */
+.km-box > * { flex-shrink: 0; }
+
 /* 3.19.3：抽屉图表的触摸手势（单指平移 / 双指缩放）归图表自己，
    不交给浏览器页面缩放与滚动 —— 此前手机上双指会把整张卡片放大。
    桌面鼠标不受 touch-action 影响。 */
