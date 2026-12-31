@@ -199,6 +199,29 @@ def sc_split_rebuild(ctx, sc, lt):
     p = (lt - (ts - T / 2)) / T
     return fx.unfold_transition(fa, fb, max(0.05, min(0.95, p)), ctx["bg"], cols=10, rows=6)
 
+def sc_story(ctx, sc, lt):
+    """通用两段式：asset（第一版状态）→ asset2（演进后状态），中间 unfold 过渡。
+    镜头路径 path1/path2 各自插值。"""
+    frac = lt / sc["dur"]
+    img_page = load_shot(ctx, sc["asset"])
+    img_drawer = load_shot(ctx, sc["asset2"])
+    switch = sc.get("switch", 0.42)
+    T = sc.get("tw", 0.9)
+    p1 = sc.get("path1", [{"t": 0, "z": 1.0, "f": [0.5, 0.5]}, {"t": 1, "z": 1.1, "f": [0.5, 0.5]}])
+    p2 = sc.get("path2", [{"t": 0, "z": 1.0, "f": [0.5, 0.5]}, {"t": 1, "z": 1.08, "f": [0.5, 0.5]}])
+    half = T / sc["dur"]
+    if frac < switch - half / 2:
+        z, f0, f1 = fx.path_at(p1, frac / max(1e-6, switch - half / 2))
+        return _content(ctx, img_page, z, (f0, f1))
+    if frac > switch + half / 2:
+        u = (frac - switch - half / 2) / max(1e-6, 1 - switch - half / 2)
+        z, f0, f1 = fx.path_at(p2, u)
+        return _content(ctx, img_drawer, z, (f0, f1))
+    fa = _content(ctx, img_page, p1[-1]["z"], tuple(p1[-1]["f"])).convert("RGB")
+    fb = _content(ctx, img_drawer, p2[0]["z"], tuple(p2[0]["f"])).convert("RGB")
+    p = (frac - switch + half / 2) / (T / sc["dur"])
+    return fx.unfold_transition(fa, fb, max(0.05, min(0.95, p)), ctx["bg"], cols=8, rows=5)
+
 def sc_responsive(ctx, sc, lt):
     """视口逐渐收窄：多档真实宽度截图交叉过渡，卡片宽度随档位收缩"""
     w, h = ctx["w"], ctx["h"]
@@ -394,6 +417,7 @@ RENDERERS = {
     "device_slide": sc_device_slide,
     "split_rebuild": sc_split_rebuild,
     "fed_story": sc_fed_story,
+    "story": sc_story,
     "responsive": sc_responsive,
     "dual_device": sc_dual_device,
     "commit_timeline": sc_commit_timeline,

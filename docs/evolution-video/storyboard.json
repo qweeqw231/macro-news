@@ -44,7 +44,8 @@
       "scenes": [
         "s_feed",
         "s_v2_dual_in",
-        "s_archive"
+        "s_archive",
+        "s_briefing"
       ]
     },
     {
@@ -208,7 +209,7 @@
       "id": "s_feed",
       "type": "cards_flow",
       "asset": "21-v2-feed.png",
-      "dur": 7.5,
+      "dur": 5.0,
       "transition_in": {
         "type": "cross",
         "dur": 0.625
@@ -225,7 +226,7 @@
       "type": "device_slide",
       "asset": "04-2.0.0-home.png",
       "asset_mobile": "05-2.0.0-mobile.png",
-      "dur": 10.0,
+      "dur": 7.5,
       "transition_in": {
         "type": "cross",
         "dur": 0.625
@@ -243,7 +244,7 @@
       "type": "split_rebuild",
       "asset": "22-v2-archive.png",
       "asset2": "06-3.0.0-archive.png",
-      "dur": 7.5,
+      "dur": 5.0,
       "transition_in": {
         "type": "unfold",
         "dur": 1.25
@@ -253,6 +254,61 @@
         "ver": "v3.0",
         "date": "2026.11.23",
         "desc": "归档重构：数百张日卡平铺 → 年 / 月 / 周 / 日四层时间轴钻取",
+        "chip": true
+      }
+    },
+    {
+      "id": "s_briefing",
+      "type": "story",
+      "asset": "25-v2.5-brief.png",
+      "asset2": "26-latest-periodic.png",
+      "dur": 7.5,
+      "transition_in": {
+        "type": "unfold",
+        "dur": 1.25
+      },
+      "switch": 0.42,
+      "tw": 0.9,
+      "path1": [
+        {
+          "t": 0,
+          "z": 1.0,
+          "f": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "t": 1,
+          "z": 1.18,
+          "f": [
+            0.5,
+            0.4
+          ]
+        }
+      ],
+      "path2": [
+        {
+          "t": 0,
+          "z": 1.0,
+          "f": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "t": 1,
+          "z": 1.08,
+          "f": [
+            0.5,
+            0.45
+          ]
+        }
+      ],
+      "caption": {
+        "ver": "v2.2 → v3.0",
+        "date": "2026.11.02 / 11.23",
+        "desc": "早报诞生：点开当日归档即读自动整理的宏观纪事 · 日报拓展出周报 / 月报 / 年报",
         "chip": true
       }
     },

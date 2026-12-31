@@ -17,6 +17,8 @@
 | `render/music.py` | 程序化配乐（BPM 96 A 小调，逐幕增强，场景起点 = 重拍 + 钟声） |
 | `make_reference_panels.py` | 七张视觉规范参照图生成（01-07，全部现行 Logo + 真实素材） |
 | `reference/` | 七张参照图成品（Visual Design System v1.0 验收物） |
+| `make_cover.py` / `cover.png` | 封面生成与成品（已以 attached_pic 内嵌进 mp4） |
+| `assets/shots/25,26` | 早报展开（v2.5）与周期报告面板（v3.20）新场景素材 |
 | `assets/shots/*.png` | 24 张版本截图（真实提交渲染） |
 | `assets/commits-per-day.txt` | 91 天每日提交数（git 导出） |
 
