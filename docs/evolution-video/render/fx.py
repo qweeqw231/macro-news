@@ -1,18 +1,20 @@
 # -*- coding: utf-8 -*-
-"""fx.py · 基础视觉特效：背景/粒子/扫描线/字幕/设备模型/瓦片转场"""
+"""fx.py · 基础视觉特效：背景/粒子/扫描线/字幕/设备模型/转场"""
 import math
+import os
 import random
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-# ---------- 调色（源自站点深色体系） ----------
-BG_TOP = (13, 18, 26)
-BG_BOT = (22, 30, 42)
-GRID = (24, 31, 42)
+# ---------- 调色（Visual Design System v1.0：#061326 → #0C2340 深蓝黑体系） ----------
+BG_TOP = (6, 19, 38)
+BG_BOT = (12, 35, 64)
+GRID = (26, 46, 76)
 ACCENT = (74, 123, 181)
-ACCENT_BRIGHT = (96, 154, 216)
+ACCENT_BRIGHT = (96, 176, 240)
 WHITE = (238, 243, 249)
-GRAY = (150, 163, 180)
+GRAY = (150, 176, 205)
 DIM = (105, 118, 136)
+LOGO_DARK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "assets", "brand", "logo-dark-512.png")
 
 def ease_io(t):
     t = max(0.0, min(1.0, t))
@@ -287,7 +289,29 @@ def make_act_title(text):
         dr.text((82, 148), sub, font=font(42), fill=(172, 188, 208, 255))
     return ov
 
-def make_watermark(text):
-    ov = Image.new("RGBA", (260, 40), (0, 0, 0, 0))
-    ImageDraw.Draw(ov).text((0, 4), text, font=font(22), fill=(92, 104, 122, 200))
+def brand_lockup(w, logo_h=120):
+    """品牌组合：新 Logo + MACRO·NEWS / PERSONAL MACRO RESEARCH（RGBA）"""
+    W = int(w * 0.62)
+    ov = Image.new("RGBA", (W, int(logo_h * 2.6)), (0, 0, 0, 0))
+    if os.path.exists(LOGO_DARK):
+        logo = Image.open(LOGO_DARK).convert("RGBA")
+        lh = int(logo_h * 1.7)
+        logo = logo.resize((lh, lh), Image.LANCZOS)
+        ov.alpha_composite(logo, (W // 2 - lh // 2, 0))
+    dr = ImageDraw.Draw(ov)
+    cy = int(logo_h * 1.85)
+    dr.text((W // 2, cy), "MACRO · NEWS", font=font(int(logo_h * 0.52), True),
+            fill=(240, 246, 252, 255), anchor="mm")
+    dr.text((W // 2, cy + int(logo_h * 0.44)), "PERSONAL MACRO RESEARCH", font=font(int(logo_h * 0.26)),
+            fill=(150, 176, 205, 255), anchor="mm")
+    return ov
+
+def make_watermark(text, logo_h=26):
+    w = 300
+    ov = Image.new("RGBA", (w, 40), (0, 0, 0, 0))
+    if os.path.exists(LOGO_DARK):
+        logo = Image.open(LOGO_DARK).convert("RGBA")
+        logo = logo.resize((logo_h, logo_h), Image.LANCZOS)
+        ov.alpha_composite(logo, (0, (40 - logo_h) // 2))
+    ImageDraw.Draw(ov).text((logo_h + 8, 4), text, font=font(22), fill=(120, 150, 190, 210))
     return ov

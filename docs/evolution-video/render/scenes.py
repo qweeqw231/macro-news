@@ -35,7 +35,7 @@ def _content(ctx, rgb_img, z=1.0, f=(0.5, 0.5), alpha=1.0):
     return frame
 
 def sc_title(ctx, sc, lt):
-    """片头：标题 + 提交计数滚动"""
+    """片头：品牌组合（新 Logo）+ 标题 + 提交计数滚动"""
     w, h = ctx["w"], ctx["h"]
     frame = ctx["bg"].copy().convert("RGBA")
     over = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -43,16 +43,18 @@ def sc_title(ctx, sc, lt):
     a1 = fx.ease_out(lt / 0.9)
     a2 = fx.ease_out(max(0.0, (lt - 0.6) / 0.9))
     if a1 > 0:
-        col = tuple(int(c * a1) + int((1 - a1) * b) for c, b in zip(WHITE_TXT, BG_TXT))
-        dr.text((w // 2, h // 2 - 96), ctx["meta"]["title"], font=fx.font(84, True), fill=col, anchor="mm")
+        lockup = fx.brand_lockup(w, logo_h=92)
+        lockup.putalpha(lockup.split()[3].point(lambda v: int(v * a1)))
+        frame.alpha_composite(lockup, (w // 2 - lockup.size[0] // 2, 96))
     if a2 > 0:
-        gcol = tuple(int(c * a2) for c in (150, 163, 180))
-        dr.line([(w // 2 - 230, h // 2 - 14), (w // 2 + 230, h // 2 - 14)], fill=fx.ACCENT + (int(220 * a2),), width=3)
-        dr.text((w // 2, h // 2 + 46), "2026.10.02 — 2026.12.31 · v0.1 → v3.19.5", font=fx.font(40), fill=gcol, anchor="mm")
-        # 提交计数滚动
+        a_title = int(255 * a2)
+        col = tuple(int(c * a2) for c in WHITE_TXT)
+        dr.text((w // 2, 620), ctx["meta"]["title"], font=fx.font(76, True), fill=col, anchor="mm")
+        dr.line([(w // 2 - 230, 700), (w // 2 + 230, 700)], fill=fx.ACCENT_BRIGHT + (int(220 * a2),), width=3)
+        dr.text((w // 2, 760), "2026.10.02 — 2026.12.31 · v0.1 → v3.20.0", font=fx.font(40), fill=(150, 176, 205, int(255 * a2)), anchor="mm")
         target = ctx["meta"]["commits"]
         shown = int(target * fx.ease_out(min(1.0, lt / 3.2)))
-        dr.text((w // 2, h // 2 + 130), f"{shown:,} 次真实提交 · 每一帧都来自仓库", font=fx.font(28), fill=(110, 122, 140, int(255 * a2)), anchor="mm")
+        dr.text((w // 2, 850), f"{shown:,} 次真实提交 · 每一帧都来自仓库", font=fx.font(28), fill=(110, 132, 160, int(255 * a2)), anchor="mm")
     d2 = ImageDraw.Draw(over)
     fx.data_streaks(d2, w, h, lt)
     frame.alpha_composite(over)
@@ -339,8 +341,11 @@ def sc_stats(ctx, sc, lt):
                 fill=tuple(int(c * qa) for c in (226, 236, 246)), anchor="mm")
     ca = fx.ease_out(max(0.0, (lt - 3.6) / 0.9))
     if ca > 0:
-        dr.text((w // 2, h // 2 + 236), sc["closing"], font=fx.font(24),
-                fill=tuple(int(c * ca) for c in (120, 134, 152)), anchor="mm")
+        logo = Image.open(fx.LOGO_DARK).convert("RGBA").resize((86, 86), Image.LANCZOS)
+        logo.putalpha(logo.split()[3].point(lambda v: int(v * ca)))
+        frame.alpha_composite(logo, (w // 2 - 43, h // 2 + 190))
+        dr.text((w // 2, h // 2 + 310), sc["closing"], font=fx.font(24),
+                fill=tuple(int(c * ca) for c in (120, 150, 186)), anchor="mm")
     frame.alpha_composite(over)
     return frame
 

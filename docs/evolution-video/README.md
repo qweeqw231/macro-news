@@ -15,6 +15,8 @@
 | `render/scenes.py` | 九类场景渲染器（showcase 推拉镜头 / cards_flow 卡片流动 / device_slide 手机滑入 / split_rebuild 分解重组 / responsive 视口收窄 / dual_device 双端 / commit_timeline 提交热力轴 / stats / title） |
 | `render/timeline.py` | 时间轴与全局合成（转场调度、字幕、幕标签、进度条） |
 | `render/music.py` | 程序化配乐（BPM 96 A 小调，逐幕增强，场景起点 = 重拍 + 钟声） |
+| `make_reference_panels.py` | 七张视觉规范参照图生成（01-07，全部现行 Logo + 真实素材） |
+| `reference/` | 七张参照图成品（Visual Design System v1.0 验收物） |
 | `assets/shots/*.png` | 24 张版本截图（真实提交渲染） |
 | `assets/commits-per-day.txt` | 91 天每日提交数（git 导出） |
 
@@ -47,6 +49,12 @@ python make_documentary.py --preview --from 30 --to 40
 ```
 
 依赖：`python -m pip install pillow numpy imageio imageio-ffmpeg`（字体使用系统微软雅黑）。
+
+## 3.20.0 视觉切换记录（2026-12-31）
+
+- 背景色板切换为规范色 `#061326 → #0C2340`（网格 `#1A2E4C`），与 og.png / 官网深色物料统一。
+- 片头品牌组合（新 Logo 辉光版 + MACRO·NEWS / PERSONAL MACRO RESEARCH）、片尾 Logo 收束、右上水印全部接入 `assets/brand/logo-dark-512.png`。
+- 版本字幕 v3.19.5 → v3.20.0（品牌资产升级中版本）。
 
 ## 第二轮精修记录（2026-12-31）
 
