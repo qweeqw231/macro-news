@@ -641,6 +641,48 @@
     return frag;
   }
 
+  // ---------- 直连实时值「上一次成功」保留 ----------
+  // 东财批量是 sge_au9999 / nq / ndx / 外盘美元对等标的的唯一直连实时源。它一旦超过 1.2s 预算，
+  // runQuoteBudget 改用腾讯批次，而腾讯没有这些代码 ⇒ 这些标的整张跌回 quotes.json（几小时前）
+  // 并标成「本地快照」。这里记住每个标的上一次成功的直连值（含源时间）：
+  //   · 本轮缺直连真值就用它补位，状态按源时间如实判定（≤5 分钟仍「实时」，更久变「延迟 · HH:MM」）；
+  //   · 存 sessionStorage ⇒ 刷新后仍保留；东财恢复后下一轮直连真值立刻覆盖（自愈）。
+  const LIVE_GOOD_KEY = 'macroNewsLiveQuotes.v1';
+  let liveGood = {};
+  try { liveGood = JSON.parse(sessionStorage.getItem(LIVE_GOOD_KEY) || '{}') || {}; } catch { liveGood = {}; }
+  function saveLiveGood() {
+    try { sessionStorage.setItem(LIVE_GOOD_KEY, JSON.stringify(liveGood)); } catch { /* 隐私模式 / 配额满 */ }
+  }
+  /** 记录本轮直连成功的值（源时间不倒退才覆盖，避免备源较旧的时间戳把新值顶掉）。 */
+  function rememberLive(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    let changed = false;
+    if (window.MarketData && Array.isArray(window.MarketData.META)) {
+      const known = new Set(window.MarketData.META.map((m) => m.key));
+      Object.keys(liveGood).forEach((k) => {
+        if (!known.has(k)) { delete liveGood[k]; changed = true; }
+      });
+    }
+    list.forEach((q) => {
+      if (!q || !q.key) return;
+      const nt = Date.parse(q.updatedAt || '');
+      if (!Number.isFinite(nt)) return;
+      const prev = liveGood[q.key];
+      const pt = prev ? Date.parse(prev.updatedAt || '') : NaN;
+      if (Number.isFinite(pt) && nt < pt) return;
+      if (prev && prev.updatedAt === q.updatedAt && prev.price === q.price) return;
+      liveGood[q.key] = {
+        key: q.key, name: q.name, market: q.market,
+        ...(q.calendarMarket ? { calendarMarket: q.calendarMarket } : {}),
+        price: q.price, open: q.open, high: q.high, low: q.low,
+        prevClose: q.prevClose, changePct: q.changePct, volume: q.volume,
+        updatedAt: q.updatedAt, source: q.source,
+      };
+      changed = true;
+    });
+    if (changed) saveLiveGood();
+  }
+
   async function renderQuotes() {
     const box = $('#quotes');
     const now = Date.now();
@@ -669,6 +711,7 @@
       }
     } catch (e) { /* 本地快照不可用 */ }
 
+    const localMap = new Map((localQuotes || []).map((q) => [q.key, q]));
     if (!live) {
       if (!localQuotes) {
         quotesLoadOk = false;
@@ -681,7 +724,6 @@
       // 印度收盘后东财 f124 仍停在 17:45（价格其实已是收盘价），
       // 若直接用 live，卡片会一直标「盘中值」。本机 quotes.json 里的 dailyK
       // 定稿 asOf 更晚时用它覆盖价格与状态。
-      const localMap = new Map((localQuotes || []).map((q) => [q.key, q]));
       quotes = live.map((q) => {
         const loc = localMap.get(q.key);
         if (loc && loc.priceSource === 'dailyK') {
@@ -710,6 +752,10 @@
         if (extra.length) quotes = [...quotes, ...extra];
       }
     }
+    // 直连本轮有结果 → 记下各标的最新直连值；再给「本轮缺直连真值」的标的补上次成功值
+    // （东财超时 → 腾讯备源没有 sge / nq / 外盘美元对 ⇒ 不再跌回 quotes.json 的旧快照）。
+    if (live) rememberLive(live);
+    if (QS.mergeLiveHold) quotes = QS.mergeLiveHold(quotes, liveGood);
 
     // 行情对象统一带上日历市场（本地快照 quotes.json 与直连源都不带 calendarMarket）
     quotes = quotes.map((q) => {
@@ -736,18 +782,19 @@
       });
     };
 
-    // 全局状态只看直连主数据；组合类的本地快照按卡片单独标，不把全局拉成“本地”。
+    // 全局状态只看直连主数据（含本轮补位的上次直连值）；组合类的本地快照按卡片单独标，不把全局拉成“本地”。
+    const liveNow = quotes.filter((q) => !q.__fromLocal);
     let globalStatus;
-    if (live && QS.aggregateStatus) {
+    if (liveNow.length && QS.aggregateStatus) {
       // 2.4.1：按市场交易时段/假日聚合，不再用“跨市场最旧时间”拖垮全局标题
       globalStatus = QS.aggregateStatus(
-        live.map((q) => ({ state: statusOf(q).state, sourceTime: q.updatedAt })),
+        liveNow.map((q) => ({ state: statusOf(q).state, sourceTime: q.updatedAt })),
         now
       );
-    } else if (live) {
-      const liveTimes = live.map((q) => q.updatedAt).filter(Boolean);
-      const allHaveTime = liveTimes.length === live.length;
-      const states = live.map((q) => statusOf(q).state);
+    } else if (liveNow.length) {
+      const liveTimes = liveNow.map((q) => q.updatedAt).filter(Boolean);
+      const allHaveTime = liveTimes.length === liveNow.length;
+      const states = liveNow.map((q) => statusOf(q).state);
       const worst = QS.worstState ? QS.worstState(states) : (states.includes('delayed') ? 'delayed' : 'realtime');
       // 全局取“最差”那一档：延迟时用最旧源时间，避免 max(源时间) 把全局误判成实时
       const msList = liveTimes.map((t) => Date.parse(t)).filter(Number.isFinite);
@@ -5453,7 +5500,10 @@
     //   会把它刷成当下，内容却可能还是上一交易日收盘 ⇒ 只有「在途」分支敢把它当快照，
     //   并且必须同时给出「已滞后多久」；其余分支一律称「文件写入」，避免旧内容被标成新时刻。
     const dataAtMs = bars.__generatedAt ? Date.parse(bars.__generatedAt) : Number(fetchedAt || Date.now());
-    const snapAt = bjHm(Number.isFinite(dataAtMs) ? dataAtMs : Date.now());
+    const snapMs = Number.isFinite(dataAtMs) ? dataAtMs : Date.now();
+    // 快照不是今天的（如昨夜 22:49 的夜盘快照）必须带日期，否则「快照 22:49」会被读成比今天的 09:54 更晚
+    const bjMd = (v) => new Date(v + 8 * 3600 * 1000).toISOString().slice(5, 10);
+    const snapAt = bjMd(snapMs) === bjMd(Date.now()) ? bjHm(snapMs) : `${bjMd(snapMs)} ${bjHm(snapMs)}`;
     const written = bars.__generatedAt ? bjHm(bars.__generatedAt) : '';
     let state;
     if (live) {

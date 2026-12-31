@@ -111,6 +111,48 @@
     return out;
   }
 
+  /**
+   * 直连备源缺了某些标的（东财批量超时 → 腾讯批次没有这些代码）时，
+   * 用「上一次成功取到的直连值」补位，不让卡片跌回 quotes.json 的旧快照并标成「本地快照」。
+   *   · 只补本轮没有直连真值的标的（quotes 中带 __fromLocal，或本轮完全缺失）；
+   *   · 上一次直连值不比本地快照旧才用（本地快照更新鲜——如收盘后新写入的定稿——保留本地）；
+   *   · 补位项带 __held:true / __fromLocal:false，状态仍按它自己的 updatedAt 如实判定
+   *     （5 分钟内「实时」，更久自动变「延迟 · HH:MM」）；直连恢复后由真值覆盖。
+   * @param {Array} quotes 本轮行情（含 __fromLocal 标记）
+   * @param {Object} good 上一次成功的直连值表：key → quote（必须带 updatedAt）
+   * @returns {Array}
+   */
+  function mergeLiveHold(quotes, good) {
+    var src = Array.isArray(quotes) ? quotes : [];
+    var gmap = good && typeof good === 'object' ? good : {};
+    var heldOf = function (g) {
+      var o = {};
+      Object.keys(g).forEach(function (k) { o[k] = g[k]; });
+      o.__fromLocal = false;
+      o.__held = true;
+      return o;
+    };
+    var out = src.map(function (q) {
+      if (!q || !q.__fromLocal) return q;
+      var g = gmap[q.key];
+      if (!g) return q;
+      var gt = Date.parse(g.updatedAt || '');
+      if (!isFinite(gt)) return q;
+      var lt = Date.parse(q.updatedAt || '');
+      if (isFinite(lt) && lt > gt) return q;
+      return heldOf(g);
+    });
+    var seen = {};
+    out.forEach(function (q) { if (q && q.key) seen[q.key] = true; });
+    Object.keys(gmap).forEach(function (key) {
+      if (seen[key]) return;
+      var g = gmap[key];
+      if (!g || !isFinite(Date.parse(g.updatedAt || ''))) return;
+      out.push(heldOf(g));
+    });
+    return out;
+  }
+
   // =============== 交易时段 / 假日（2.4.1 第四态） ===============
   //
   // ⚠ 一律用 IANA 时区换算（Intl），不写死 +08:00：美/欧有夏令时，
@@ -1071,7 +1113,10 @@
       var genText = '';
       if (Number.isFinite(genMs)) {
         var gp = bjParts(genMs);
-        genText = ' · 更新于 ' + gp.hh + ':' + gp.mm;
+        // 快照不是今天写的（如上海金昨夜 22:49 的夜盘快照）必须带日期：
+        // 只写 HH:MM 会让人误以为它比今天的 09:54 更晚。
+        var genDay = gp.y + '-' + gp.m + '-' + gp.d;
+        genText = ' · 更新于 ' + (genDay === today ? '' : gp.m + '-' + gp.d + ' ') + gp.hh + ':' + gp.mm;
       }
       // 2.9.0：当日 bar 不一定是收盘价。
       //   · 该市场还在盘中（open/lunch/pre）→ 这根 bar 只是盘中值；
@@ -1278,6 +1323,7 @@
     shortSource: shortSource,
     klineMarker: klineMarker,
     klineFreshness: klineFreshness,
+    mergeLiveHold: mergeLiveHold,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

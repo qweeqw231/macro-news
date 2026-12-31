@@ -1,5 +1,21 @@
 # 更新日志
 
+## [3.19.0] - 2026-12-31
+
+### 修复：上海金 Au99.99 三处时间口径打架、刷新在「实时/本地快照」间跳、本机日 K 兜底失效
+
+用户反馈同一标的卡片刷新一次换一套值（`766.00 / 10:53 · 实时` ↔ `761.54 / 本地快照 · 12-31 09:54`），日 K 弹窗头部 `更新于 22:49` 看起来比 `09:54` 更晚，却又标「在途·未定稿（已滞后 12 小时 4 分）」。排查确认三处时间是三条链路、且价格并不矛盾（同为东财 `118.AU9999`，`prevClose 765.53`，只是 09:54 / 10:53 / 12-30 22:49 三个时点）：`22:49` 实为**前夜 22:49 的夜盘快照**（`data/kline/sge_au9999.json` 的 `generatedAt`），`12-31` 是末根 bar 的归属交易日而非快照日期；「在途」判的是 bar 未收完而非快照新旧。
+
+- **根因 1（实时 ↔ 本地快照来回跳）**：东财批量（`ulist.np`，sge/nq/ndx/外盘美元对的唯一直连实时源）预算 1.2s，实测 302 跳转链路 1.5–3.3s；超时后 `runQuoteBudget` 退到腾讯备源，而 `TX_CODE` 没有这些代码 ⇒ `renderQuotes` 把 `quotes.json` 里多出来的标的以 `__fromLocal` 拼回，整张卡跌回几小时前的快照并标「本地快照」。
+- **根因 2（22:49 看着更晚）**：`klineMarker` 与 `renderKlineLast` 的「更新于 / 快照」只写 `HH:MM`，跨天时省掉日期，与头部展示的 bar 日期 `12-31` 拼在一起就误读成「今天 22:49」。
+- **根因 3（本机兜底没兜住）**：`collect-and-push.ps1` 用 `data/kline/*.json` 的最新 `LastWriteTime` 判新鲜度；`git pull`、每小时在写的 `_heartbeat.json` 与 `xau/xag/brent` 不停刷新 mtime ⇒ 永远判「0 小时前刷过、跳过」。Actions 侧东财被限流（`data/kline/min/_status.json` 09:25 记录 `throttleHit: true`、`emRequests 5 / emFailures 5`）导致上海金日 K 停在 12-30 22:49 的夜盘快照时，本机没有补刷。
+- **`assets/quote-status.js`**：新增并导出纯函数 `mergeLiveHold(quotes, good)` —— 本轮缺直连真值的标的用上次成功的直连值补位（带 `__held:true`、`__fromLocal:false`），本地快照更新鲜时保留本地；`klineMarker` 的 `更新于` 在快照非今天时带日期（`更新于 12-30 22:49`）。
+- **`assets/app.js`**：`renderQuotes` 用 `sessionStorage`（`macroNewsLiveQuotes.v1`）记住各标的上一次成功的直连值（源时间不倒退才覆盖），本轮先 `rememberLive(live)` 再 `QS.mergeLiveHold`；状态仍按源时间如实判（≤5 分钟 `HH:MM · 实时`，更久 `HH:MM · 延迟`）；全局聚合改按合并后非本地项计算。刷新、轮询、切页后保留该值，东财恢复后下一轮直连真值自动覆盖（自愈）。`renderKlineLast` 的 `快照` 跨天时带日期。
+- **`scripts/collect-and-push.ps1`**：日 K 新鲜度改为只读 `data/kline/<key>.json` 内容里的 `generatedAt`（排除 `_heartbeat/_status/_full`、`_1w/_1M` 与 `divlv`）：末根日期 ≥ 今天（北京）的在途标的 `generatedAt` 超阈值即陈旧，只补刷这些标的（`--kline-only <keys>`）；已收盘标的的合法陈旧不触发；全部日 K 都过期才全量补刷；`-KlineStaleHours <= 0` 保持每轮全量。用夹具验证 mtime 新鲜/内容陈旧、合法陈旧、链路停摆、阈值 0 四场景，并对真实数据扫描只挑出 `sge_au9999`。
+- **缓存串**：同批 `20261225c` 资源（`app.js`/`quote-status.js`/`market.js`/`style.css`/`fed-chart.js`/`search-history.js`）统一升至 `20261225d`，`assets-version.lock.json` 同步。
+- **测试**：`tests/quote-status.test.mjs` 新增 `mergeLiveHold` 五组场景（超时降级、直连恢复、完全缺失、本地更新鲜/跨天双向、无源时间）；`tests/refresh-restore.test.mjs`、`tests/collect-sync.test.mjs` 加静态守卫；`tests/market-session.test.mjs` 跨天断言同步。移动仿真 390×844×3：拦截东财后卡片保留 `768.10 / 11:42 · 实时`（不回 `761.54 本地快照`），超 5 分钟降为 `11:38 · 延迟`，放开拦截一轮轮询后自愈到 `767.90 / 11:43 · 实时`；全量 797/797 通过（82 个测试文件）。
+- **未改动**：`quotes.json` 仍随服务端采集周期刷新；东财被限流期间 Actions 侧上海金日 K 仍可能滞后，但现在本机会按内容 `generatedAt` 补刷。
+
 ## [3.18.4] - 2026-12-25
 
 ### 修复：分组头与卡片状态口径分裂（DAX/CAC40、纳指期货 NQ）

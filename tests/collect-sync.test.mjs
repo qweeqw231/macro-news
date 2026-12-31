@@ -223,3 +223,15 @@ test('3.2.0：sync-close 单实例锁，休眠补跑不并发 fetch', () => {
   assert.match(CLOSE, /另一个 sync-close 实例正在执行/);
   assert.match(CLOSE, /ReleaseMutex/);
 });
+
+test('3.7.4：日K 新鲜度按内容 generatedAt 判，排除 _heartbeat 等 mtime 干扰', () => {
+  const start = SCRIPT.indexOf('3.7.4：新鲜度必须看');
+  const end = SCRIPT.indexOf('# ---- 2b.', start);
+  assert.ok(start > 0 && end > start, '找不到新鲜度判据块');
+  const gate = SCRIPT.slice(start, end);
+  assert.doesNotMatch(gate, /LastWriteTime/, '不得再按 mtime 判新鲜度');
+  assert.match(gate, /ConvertFrom-Json/);
+  assert.match(gate, /generatedAt/);
+  assert.match(gate, /-notmatch '\^_'/, '必须排除 _heartbeat/_status 等下划线文件');
+  assert.match(gate, /--kline-only \$onlyArg/, '陈旧标的应只补刷这些标的');
+});

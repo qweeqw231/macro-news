@@ -270,7 +270,7 @@ test('假日表：韩国 2026-12-25 圣诞休市（页面不再显示「昨日�
     market: 'KR', calendar: CAL, dataAt: '2026-12-24T14:30:00+08:00',
   });
   assert.equal(mk.state, 'holiday');
-  assert.equal(mk.full, '本地预生成 · 12-24 · 休市（上一交易日收盘） · 更新于 14:30');
+  assert.equal(mk.full, '本地预生成 · 12-24 · 休市（上一交易日收盘） · 更新于 12-24 14:30');
 });
 
 test('假日表：所有日期都是工作日（周末不重复登记）', () => {

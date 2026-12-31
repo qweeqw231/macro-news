@@ -120,3 +120,13 @@ test('要闻流快照：存整份列表，归档天与搜索结果不入缓存',
   assert.match(save, /S\.items\.map\(/);
   assert.match(save, /qMeta: feedMetaText\(\)/, '母集说明按数据算，别抄 DOM 里的旧值');
 });
+
+test('直连值保留：东财缺该标的时补位上次直连值，刷新/轮询后可自愈', () => {
+  assert.match(APP, /const LIVE_GOOD_KEY = 'macroNewsLiveQuotes\.v1'/);
+  assert.match(APP, /sessionStorage\.getItem\(LIVE_GOOD_KEY\)/);
+  assert.ok(APP.includes('if (live) rememberLive(live);'), 'renderQuotes 要记下本轮直连值');
+  assert.ok(APP.includes('if (QS.mergeLiveHold) quotes = QS.mergeLiveHold(quotes, liveGood);'), 'renderQuotes 要补位上次直连值');
+  const rememberAt = APP.indexOf('if (live) rememberLive(live);');
+  const statusAt = APP.indexOf('const statusOf = (q) => {', rememberAt);
+  assert.ok(rememberAt > 0 && statusAt > rememberAt, '补位必须在状态判定之前');
+});

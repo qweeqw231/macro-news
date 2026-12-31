@@ -520,14 +520,69 @@ if ($needCollect) {
 #   本机任务至少能把日 K 顶到「几天内」的新鲜度。
 if (-not $NoKline) {
     $klineDir = Join-Path $root 'data\kline'
-    $newest = Get-ChildItem $klineDir -Filter '*.json' -File -ErrorAction SilentlyContinue |
-        Sort-Object LastWriteTime -Descending |
-        Select-Object -First 1
-    $ageHours = if ($newest) { [math]::Round(((Get-Date) - $newest.LastWriteTime).TotalHours, 1) } else { 999 }
-    if ($KlineStaleHours -gt 0 -and $ageHours -lt $KlineStaleHours) {
-        Say "日/周/月K 快照还新鲜（$ageHours 小时前刷过，阈值 $KlineStaleHours 小时），跳过"
+    # 3.7.4：新鲜度必须看**文件内容里的 generatedAt**，不能看 mtime ——
+    #   git pull / 同步会刷新 mtime（xau/xag/brent 每小时在动、_heartbeat.json 每轮都写），
+    #   旧判据「最新 mtime 距今 < 阈值」于是永远为真 ⇒ Actions 被东财限流时本机一次都不会补刷
+    #   （2026-12-31 事故：sge_au9999 日 K 冻在 12-30 22:49 的夜盘快照，本机 09:54 却报「0 小时前刷过」跳过）。
+    # 判据：
+    #   ① 只看日 K 快照 <key>.json（排除 _heartbeat/_status/_full、周/月 _1w/_1M 与单独导出的 divlv）；
+    #   ② 末根 bar 日期 ≥ 今天（北京时间）= 这根还在途，generatedAt 超过阈值即判陈旧 ⇒ 只补刷这些标的；
+    #   ③ 所有日 K 的 generatedAt 都超过阈值 = 整条链路停摆 ⇒ 全量补刷（保留原兜底语义）。
+    $runAll = ($KlineStaleHours -le 0)
+    $staleKeys = New-Object System.Collections.ArrayList
+    $newestGen = $null
+    $newestFile = ''
+    if (-not $runAll) {
+        $todayBj = (Get-Date).ToUniversalTime().AddHours(8).ToString('yyyy-MM-dd')
+        $dailyFiles = Get-ChildItem $klineDir -Filter '*.json' -File -ErrorAction SilentlyContinue |
+            Where-Object {
+                $_.Name -notmatch '^_' -and
+                $_.Name -notmatch '_(1w|1M|full)\.json$' -and
+                $_.Name -ne 'divlv.json'
+            }
+        foreach ($f in $dailyFiles) {
+            $doc = $null
+            try { $doc = Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json } catch { continue }
+            if ($null -eq $doc) { continue }
+            $gen = $null
+            if ($doc.generatedAt) {
+                try { $gen = [DateTimeOffset]::Parse([string]$doc.generatedAt).UtcDateTime } catch { $gen = $null }
+            }
+            if ($null -eq $gen) { $gen = [DateTime]::MinValue }
+            if ($null -eq $newestGen -or $gen -gt $newestGen) { $newestGen = $gen; $newestFile = $f.Name }
+            $ageHours = ((Get-Date).ToUniversalTime() - $gen).TotalHours
+            $lastDate = ''
+            if ($doc.bars -and $doc.bars.Count -gt 0) {
+                $lb = $doc.bars[$doc.bars.Count - 1]
+                if ($lb -is [string]) { $lastDate = $lb }
+                elseif ($lb -is [array]) { if ($lb.Count -gt 0) { $lastDate = [string]$lb[0] } }
+                elseif ($null -ne $lb.t) { $lastDate = [string]$lb.t }
+            }
+            if ($lastDate.Length -ge 10) { $lastDate = $lastDate.Substring(0, 10) }
+            if ($lastDate -ge $todayBj -and $ageHours -ge $KlineStaleHours) {
+                [void]$staleKeys.Add([System.IO.Path]::GetFileNameWithoutExtension($f.Name))
+                Say ("  K线陈旧（在途末根 $lastDate，内容 generatedAt 距今 {0} 小时）：{1}" -f [math]::Round($ageHours, 1), $f.Name)
+            }
+        }
+    }
+    $newestAge = 999
+    if ($null -ne $newestGen -and $newestGen -gt [DateTime]::MinValue) {
+        $newestAge = [math]::Round(((Get-Date).ToUniversalTime() - $newestGen).TotalHours, 1)
+    }
+    if (-not $runAll -and $staleKeys.Count -eq 0 -and $newestAge -lt $KlineStaleHours) {
+        Say ("日/周/月K 快照还新鲜（最新内容 generatedAt 在 {0} 小时前〔{1}〕，阈值 {2} 小时），跳过" -f $newestAge, $newestFile, $KlineStaleHours)
+    } elseif (-not $runAll -and $staleKeys.Count -gt 0) {
+        $onlyArg = ($staleKeys -join ',')
+        Say ("补刷陈旧日K（{0} 个标的：{1}；本机可能被东财限流，失败则保留旧快照）……" -f $staleKeys.Count, $onlyArg)
+        $kOut = & node src\collect.mjs --kline-only $onlyArg 2>&1 | Out-String
+        $kOut.TrimEnd() -split "`r?`n" | ForEach-Object { Say $_ }
+        if ($LASTEXITCODE -ne 0) { Say "K线刷新返回非 0（$LASTEXITCODE），旧快照保留" }
     } else {
-        Say "刷新日/周/月K（21 标的 × 3 周期；本机可能被东财限流，失败则保留旧快照）……"
+        if ($runAll) {
+            Say "刷新日/周/月K（-KlineStaleHours<=0：每轮都刷；本机可能被东财限流，失败则保留旧快照）……"
+        } else {
+            Say ("日/周/月K 内容均已过期（最新 generatedAt 也在 {0} 小时前〔{1}〕，链路可能停摆）——补刷全部标的……" -f $newestAge, $newestFile)
+        }
         $kOut = & node src\collect.mjs --kline-only 2>&1 | Out-String
         $kOut.TrimEnd() -split "`r?`n" | ForEach-Object { Say $_ }
         if ($LASTEXITCODE -ne 0) { Say "K线刷新返回非 0（$LASTEXITCODE），旧快照保留" }

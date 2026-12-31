@@ -258,3 +258,69 @@ test('worstState：local > delayed > realtime', () => {
   assert.equal(QS.worstState(['realtime', 'local']), 'local');
   assert.equal(QS.worstState([]), 'realtime');
 });
+
+// ---------- 3.7.4：直连超时（腾讯备源没有该代码）→ 保留上一次成功的直连值 ----------
+const sgeLocal = { key: 'sge_au9999', name: '上海金Au99.99', market: 'SGE', price: 761.54,
+  prevClose: 765.53, changePct: -0.52, updatedAt: '2026-12-31T09:54:19+08:00', __fromLocal: true };
+const sgeHeld = { key: 'sge_au9999', name: '上海金Au99.99', market: 'SGE', price: 766.00,
+  prevClose: 765.53, changePct: 0.06, updatedAt: '2026-12-31T10:53:00+08:00', source: 'eastmoney' };
+
+test('直连超时降级：本地快照被上次直连值补位，不再标「本地快照」', () => {
+  const out = QS.mergeLiveHold([sgeLocal], { sge_au9999: sgeHeld });
+  const q = out.find((x) => x.key === 'sge_au9999');
+  assert.equal(q.price, 766.00);
+  assert.equal(q.updatedAt, '2026-12-31T10:53:00+08:00');
+  assert.equal(q.__fromLocal, false);
+  assert.equal(q.__held, true);
+  // 状态按源时间如实判定：刚取到 2 分钟 → 实时 + 时间；20 分钟 → 延迟 + 时间
+  const soon = QS.quoteStatus({ sourceTime: q.updatedAt, now: Date.parse('2026-12-31T10:55:00+08:00'), market: 'SGE', calendar: CAL });
+  assert.equal(soon.state, 'realtime');
+  assert.equal(soon.card, '10:53 · 实时');
+  const later = QS.quoteStatus({ sourceTime: q.updatedAt, now: Date.parse('2026-12-31T11:20:00+08:00'), market: 'SGE', calendar: CAL });
+  assert.equal(later.state, 'delayed');
+  assert.equal(later.card, '10:53 · 延迟');
+});
+
+test('直连恢复自愈：本轮已有真值时不覆盖', () => {
+  const fresh = { ...sgeHeld, price: 767.1, updatedAt: '2026-12-31T11:07:00+08:00', __fromLocal: false };
+  const out = QS.mergeLiveHold([fresh], { sge_au9999: sgeHeld });
+  const q = out.find((x) => x.key === 'sge_au9999');
+  assert.equal(q.price, 767.1);
+  assert.equal(q.updatedAt, '2026-12-31T11:07:00+08:00');
+  assert.ok(!q.__held);
+});
+
+test('本轮完全缺失该标的（东财失败 + 本地快照也没读到）→ 追加补位', () => {
+  const out = QS.mergeLiveHold([{ key: 'sh_comp', price: 3200, updatedAt: '2026-12-31T10:53:00+08:00' }], { sge_au9999: sgeHeld });
+  assert.equal(out.length, 2);
+  const q = out.find((x) => x.key === 'sge_au9999');
+  assert.equal(q.__held, true);
+  assert.equal(q.__fromLocal, false);
+});
+
+test('本地快照更新鲜时保留本地（收盘定稿 / 跨天）', () => {
+  // 同日：本地 15:30 定稿晚于上次直连 15:00 → 用本地
+  const localNewer = { ...sgeLocal, updatedAt: '2026-12-30T15:30:00+08:00', price: 765.53 };
+  const oldGood = { ...sgeHeld, updatedAt: '2026-12-30T15:00:00+08:00' };
+  let out = QS.mergeLiveHold([localNewer], { sge_au9999: oldGood });
+  assert.equal(out[0].price, 765.53);
+  assert.equal(out[0].__fromLocal, true);
+  // 跨天：上次直连是昨天 14:00，本地快照是今天 09:54 → 本地胜
+  const goodYesterday = { ...sgeHeld, updatedAt: '2026-12-30T14:00:00+08:00' };
+  out = QS.mergeLiveHold([sgeLocal], { sge_au9999: goodYesterday });
+  assert.equal(out[0].price, 761.54);
+  assert.equal(out[0].__fromLocal, true);
+  // 跨天反向：上次直连是今天 10:53，本地快照还是昨天 15:30 → 上次直连胜
+  const localYesterday = { ...sgeLocal, updatedAt: '2026-12-30T15:30:00+08:00' };
+  out = QS.mergeLiveHold([localYesterday], { sge_au9999: sgeHeld });
+  assert.equal(out[0].price, 766.00);
+  assert.equal(out[0].__held, true);
+});
+
+test('上次直连值没有源时间 / 空缓存时不补位（宁可留给本地快照）', () => {
+  const noTime = { ...sgeHeld, updatedAt: null };
+  let out = QS.mergeLiveHold([sgeLocal], { sge_au9999: noTime });
+  assert.equal(out[0].__fromLocal, true);
+  out = QS.mergeLiveHold([sgeLocal], null);
+  assert.equal(out[0].__fromLocal, true);
+});
