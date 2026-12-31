@@ -145,7 +145,7 @@ node --test "tests/*.test.mjs"                                # 全量测试
 - JSON-LD：只有 `WebSite`，**故意不写 `SearchAction`** —— 站内检索由 JS 渲染在 `#view-feed` 里，
   不是 URL 可寻址的入口，写进去等于给爬虫一个假地址
 
-分享卡片图是站内自己生成的 `assets/og.png`（1200×630，配色取自 `style.css` 的 `:root` 令牌），
+分享卡片图是 `assets/og.png`（1200×630，3.20.0 起改为品牌深色风格：`#061326→#0C2340` 渐变 + 新版 Logo，配色遵循 `docs/design/VISUAL_DESIGN_SYSTEM.md`），
 **不引外链图片**。`og:image` / `og:url` 必须是绝对地址——相对路径在微信 / Slack / X 的抓取器里取不到。
 
 `robots.txt`：全站 `Allow`，并指向 `sitemap.xml`。

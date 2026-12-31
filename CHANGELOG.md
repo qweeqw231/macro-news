@@ -1,5 +1,19 @@
 # 更新日志
 
+## [3.20.0] - 2026-12-31
+
+### 新增：3.x 品牌资产升级 —— 新版 Logo 与 Visual Design System v1.0
+
+品牌视觉整体升级（用户可见的中版本变化）：新版蓝色地球 + 白色上升折线 Logo 正式资产化，站点、分享卡片与后续物料统一；沉淀《Macro-News Visual Design System v1.0》作为年度视频、版本发布视频与产品演示的长期视觉约束。
+
+- **`assets/brand/`（新）**：`logo.svg`（矢量正版·深底）/ `logo-dark.svg`（辉光版）/ `logo-light.svg`（浅底）/ `logo-mark.svg`（页头 22px 小尺寸专用）/ `favicon.svg` + `logo-512/256.png`、`favicon-32/16.png` 导出。矢量几何由确认稿程序化提取（边界泛洪分离底纹 → 轮廓追踪 → RDP 简化），真透明背景。
+- **旧版图标归档**：`assets/icon.svg` → `assets/brand/legacy/icon-v1-20261002.svg`（不删除历史文件）。
+- **`index.html`**：favicon 与页头 logo-mark 替换为新版；缓存串升 `20261231e → 20261231h`（`asset-version-guard` 同步记录）。
+- **`assets/og.png`（重建）**：社交分享卡片改为品牌深色风格（`#061326→#0C2340` + 低密度网格 + 冷蓝光效），左上为新版 Logo，文案与 `og:description` 对齐（78 个行情标的 / 22 张宏观卡片）。
+- **`docs/design/VISUAL_DESIGN_SYSTEM.md`（新）**：背景/文字四级系统/页面安全区/移动端设备规范/转场与音频（BPM 96 节拍锁定）/宏观可视化内容红线（禁止投资组合、收益率、资产配置饼图等）。
+- **`docs/evolution-video/`（新）**：2026 年度产品演进纪录片工程——分镜配置、模块化渲染代码（fx/scenes/timeline/music）、素材清单与 24 张历史版本截图；生成视频不入库，仅保留可重复执行代码。
+- **测试**：814/814 通过（`asset-version-guard` 静态守卫同步新资产登记）。
+
 ## [3.19.6] - 2026-12-31
 
 ### 修复：行情/宏观的阅读位置被销毁——刷新回顶、开抽屉时背景也被拽回顶
