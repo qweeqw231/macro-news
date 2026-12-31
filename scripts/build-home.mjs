@@ -336,7 +336,11 @@ function renderReports(d) {
   const rows = d.picked2.map(({ t, r }) => {
     const w = r.window || {};
     const range = w.from && w.to ? `${md(w.from)} ~ ${md(w.to)}` : '';
-    return `      <a class="hm-rep" href="#view-archive"><span class="hm-rep-tag">${esc(d.types[t])}</span><span class="hm-rep-t">${esc(r.title)}</span><span class="hm-rep-d">${esc(range)}</span></a>`;
+    // 3.19.3：深链到归档页的周期报告分组（#periodic-week/month/year）——此前写死
+    //   #view-archive，落地后周期报告面板折叠着，用户要自己翻。归档页的 hashchange /
+    //   renderArchive 已支持：从其它视图点锚点 → 切归档 → 展开面板滚到对应分组，
+    //   最新一期（即这里展示的那份）在分组最上面。 reports 数量统计见下方 hm-rep 合计行。
+    return `      <a class="hm-rep" href="#periodic-${t}"><span class="hm-rep-tag">${esc(d.types[t])}</span><span class="hm-rep-t">${esc(r.title)}</span><span class="hm-rep-d">${esc(range)}</span></a>`;
   }).join('\n');
   return `
     <section class="hm-card hm-reports" aria-label="最新周期报告">

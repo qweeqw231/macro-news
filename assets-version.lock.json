@@ -2,8 +2,8 @@
   "note": "由 scripts/asset-version-guard.mjs --write 生成：每个 index.html 引用的 assets/ 资源的缓存串与本文件指纹。sha256_16 取内容 sha256 的前 16 位；内容变了就必须同步改 index.html 的 ?v=。",
   "assets": {
     "assets/app.js": {
-      "v": "20261231a",
-      "sha256_16": "2af6f864a7c33358"
+      "v": "20261231b",
+      "sha256_16": "536689794cca5fca"
     },
     "assets/archive-time.js": {
       "v": "20261123c",
@@ -22,7 +22,7 @@
       "sha256_16": "d1ae75e0a27e0912"
     },
     "assets/fed-chart.js": {
-      "v": "20261231a",
+      "v": "20261231b",
       "sha256_16": "1808871fc67959bf"
     },
     "assets/fuse.min.js": {
@@ -78,12 +78,12 @@
       "sha256_16": "808948e766a75a05"
     },
     "assets/search-history.js": {
-      "v": "20261231a",
+      "v": "20261231b",
       "sha256_16": "3d6381fc99228e2e"
     },
     "assets/style.css": {
-      "v": "20261231a",
-      "sha256_16": "d45b21072cca1bc9"
+      "v": "20261231b",
+      "sha256_16": "b43bbd640185904a"
     }
   }
 }

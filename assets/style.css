@@ -177,7 +177,11 @@ body { overflow-wrap: break-word; }
 .q-chg .down, .q-px.down { color: var(--down); }
 .q-time {
   margin-top: 0.12rem; font-family: var(--sans); font-size: 0.64rem;
-  color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* 3.19.3：单行 ellipsis 会把「午间收市 · 12-31 11:30」截成「…12-31 1」——
+     状态与时间是这张卡唯一的新鲜度证据，放宽到两行。 */
+  color: var(--ink-faint);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .q-time.state-ok { color: var(--down); }
 .q-time.state-warn { color: var(--warm); }
@@ -912,6 +916,10 @@ body.kline-open { overflow: hidden; }
   border-radius: 8px;
   width: min(980px, 100%);
   max-height: 92vh;
+  /* 3.19.3：vh 按大视口计算，Android Chrome 地址栏显示时可见高度更小，
+     底部对齐的抽屉顶端会被顶出屏幕（sticky 关闭按钮跟着不可达）。
+     dvh 跟随动态视口；老浏览器不认识就留在上一行 vh。 */
+  max-height: 92dvh;
   display: flex; flex-direction: column;
   /* 顶部内边距交给 .km-hd（见下）：sticky 吸顶会停在「容器顶 + padding-top」处，
      留在这里会在吸顶时漏出一条透底带。 */
@@ -1152,7 +1160,8 @@ body.kline-open { overflow: hidden; }
 @media (max-width: 640px) {
   .kline-modal { padding: 0; align-items: flex-end; }
   .km-box {
-    max-height: 94vh; border-radius: 10px 10px 0 0;
+    max-height: 94vh; max-height: 94dvh; /* 3.19.3：dvh 跟随地址栏动态视口，防顶部被裁（见基础规则） */
+    border-radius: 10px 10px 0 0;
     padding: 0 .9rem calc(1rem + env(safe-area-inset-bottom));
     overflow-y: auto; overscroll-behavior: contain;
   }
@@ -1190,6 +1199,10 @@ body.kline-open { overflow: hidden; }
   border-radius: 8px;
   width: min(760px, 100%);
   max-height: 92vh;
+  /* 3.19.3：vh 按大视口计算，Android Chrome 地址栏显示时可见高度更小，
+     底部对齐的抽屉顶端会被顶出屏幕（sticky 关闭按钮跟着不可达）。
+     dvh 跟随动态视口；老浏览器不认识就留在上一行 vh。 */
+  max-height: 92dvh;
   display: flex; flex-direction: column;
   padding: 1.1rem 1.35rem 1rem;
   box-shadow: 0 12px 28px rgba(0,0,0,.16);
@@ -1253,7 +1266,8 @@ body.kline-open { overflow: hidden; }
 @media (max-width: 640px) {
   .reader-modal { padding: 0; align-items: flex-end; }
   .rd-box {
-    max-height: 94vh; border-radius: 10px 10px 0 0;
+    max-height: 94vh; max-height: 94dvh; /* 3.19.3：同 .km-box */
+    border-radius: 10px 10px 0 0;
     padding: .9rem 1rem calc(1rem + env(safe-area-inset-bottom));
   }
   .rd-title { font-size: 1.1rem; }
@@ -1263,7 +1277,7 @@ body.kline-open { overflow: hidden; }
    ⚠ 必须放在 K 线/阅读器的**基础规则之后**，否则同优先级下会被 height:440px 覆盖。 */
 @media (max-height: 560px) {
   .kline-modal, .reader-modal { padding: 0.6rem; }
-  .km-box, .rd-box { max-height: 96vh; overflow-y: auto; }
+  .km-box, .rd-box { max-height: 96vh; max-height: 96dvh; overflow-y: auto; }
   .km-canvas { height: 200px; }
   .km-periods, .km-ma {
     flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch;
@@ -1456,7 +1470,11 @@ body.kline-open { overflow: hidden; }
 /* 直接把 #view-home 当链接打开时（分享出去的首页地址），浏览器会按 fragment 把区块顶端
    对齐到视口顶端，于是 sticky 顶栏压住 kicker 与半个标题。scroll-margin-top 让这段
    自带的滚动也留出顶栏高度，与 app.js 的 alignToView（区块顶 - 72）保持同一个数。 */
-#view-home { scroll-margin-top: 72px; }
+/* 3.19.3：从只给 #view-home 泛化到**所有视图**——直接打开 #view-feed 时搜索框、
+   #view-macro 时「宏观指标」标题、#view-sources 时来源表标题同样被 sticky 顶栏盖住
+   （浏览器原生 fragment 滚动把区块顶端对齐到视口顶端）。72 = 顶栏实测高度，
+   与 app.js 的 alignToView（区块顶 - 72）同一个数。 */
+.view { scroll-margin-top: 72px; }
 .hm-kicker {
   font-family: var(--sans); font-size: 0.72rem; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--warm); margin: 0 0 0.5rem;
@@ -1618,7 +1636,7 @@ body.kline-open { overflow: hidden; }
 }
 .gp-day:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .gp-day.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-.gp-day:disabled { color: var(--ink-faint); border-color: var(--rule); background: var(--code-bg); cursor: not-allowed; }
+.gp-day:disabled { color: var(--ink-faint); border-color: var(--rule); border-style: dashed; background: var(--code-bg); cursor: not-allowed; }
 /* 日期选择与两侧按钮同高：三者是同一个「日切换」控件组（§7.4） */
 .gp-date {
   font-family: var(--sans); font-size: 0.82rem; min-height: 40px; padding: 0 0.45rem;

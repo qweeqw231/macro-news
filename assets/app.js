@@ -1008,7 +1008,7 @@
     renderDayNav();        // 跨日出口跟着列表一起更新（搜索态与空列表会自行隐藏）
     const list = visible.slice(0, S.shown);
     if (!list.length) {
-      const msg = S.q ? '没有匹配的条目'
+      const msg = S.q ? '没有匹配的条目——换个更短的关键词试试，或在上方点「在历史分片中搜索」'
         : (S.filter === 'all' ? '暂无数据，请先运行采集脚本' : '该频道暂无条目');
       box.appendChild(el('div', 'empty', msg));
       $('#moreBtn').hidden = true;
@@ -2424,6 +2424,10 @@
   }
 
   // 展开面板并滚到某一类型分组；补偿值取时间尺实际高度（审计 P1-7：写死 72/136 会被遮住 96/134px）
+  // 3.19.3：跨视图锚点的中转站——首页「最新周期报告」用 #periodic-week/month/year 链接，
+  //   从其它视图点击时先记到这里，等 renderArchive 落地后展开（见 hashchange 的锚点分支）。
+  let pendingPeriodicFocus = null;
+
   function focusPeriodicGroup(type) {
     const panel = $('#periodicPanel');
     const sec = document.getElementById('periodic-' + type);
@@ -3380,6 +3384,13 @@
       renderHistPanel(hist, list);
       setArchHash(r);
       renderArchiveChrome();
+      // 3.19.3：跨视图锚点在此消费——分组元素由 renderPeriodicPanel 刚建好，
+      //   展开面板 + 滚到分组顶部（最新一期在最上面）。索引缺失等异常由 focus 内部兜住。
+      if (pendingPeriodicFocus) {
+        const type = pendingPeriodicFocus;
+        pendingPeriodicFocus = null;
+        try { focusPeriodicGroup(type); } catch { /* 保持面板默认折叠 */ }
+      }
       syncStickyOffset();   // 时间尺高度随面包屑换行变化：锚点补偿要跟着更新
       // 渲染 + 恢复期间先别让 toggle 触发的 saveUI 写回（见 saveUI 顶部注释）
       archRestoring = true;
@@ -5969,6 +5980,12 @@
         if (S.view === 'archive') {
           focusPeriodicGroup(anch[1]);
           if (archRoute) history.replaceState(null, '', AT.archiveHash(archRoute));
+        } else {
+          // 3.19.3：从其它视图（首页「最新周期报告」）点锚点——此前这里什么都不做，
+          //   点击毫无反应。先切归档，renderArchive 落地后展开对应分组并滚到位
+          //   （hash 由 showView 规范成 #archive/...，刷新不会掉回锚点）。
+          pendingPeriodicFocus = anch[1];
+          showView('archive');
         }
         return;
       }
