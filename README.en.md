@@ -874,11 +874,11 @@ Similarity is lineage, not copying. **mcf's `--mcf-*` tokens and this site's gen
 | `assets/kline.js` | Chart-specific colors: `UP=#d93025` / `DOWN=#1a9e5f` (brighter than the CSS tokens: thin lines and candles need it on paper), `MA_COLOR` (5/10/20/30/60/120/250), axis gray `#8a8a8a` |
 | `assets/app.js` | Page rendering: only adds class names to elements (`.up` / `.down` / `.ft-state`); all colors are left to style.css |
 | `assets/market.js` | Quote / K-line fetching, no colors (charts are drawn by kline.js) |
-| `assets/icon.svg` | Site icon: accent stroke + warm-brown polyline + paper-white background (sync this when changing the accent/paper color) |
+| `assets/brand/` | Brand assets v2: `logo.svg` (canonical·dark bg) / `logo-light.svg` (light bg·header) / `favicon.svg` + PNG exports; legacy icon archived under `brand/legacy/` |
 
 **Color-change recipe (touch only these places; do not globally replace color values)**:
 
-1. Change the accent: `--accent` + `--accent-soft` (style.css), then sync the `icon.svg` stroke;
+1. Change the accent: `--accent` + `--accent-soft` (style.css); brand icon colors live in the `assets/brand/logo.svg` gradient defs;
    if you want MA lines to follow, also change `MA_COLOR[10]` in `kline.js`.
 2. Change the paper color: adjust `--bg` / `--surface` / `--code-bg` / `--rule` / `--rule-strong` **together**,
    otherwise dividers will "float" above the background.
@@ -952,7 +952,7 @@ Fetch infrastructure `src/em.mjs`: host mirrors, 90ms global rate limit, exponen
 ```
 macro-news/
 ├── index.html / .nojekyll / start.cmd
-├── assets/            style.css · app.js · market.js · kline.js · fuse.min.js · icon.svg
+├── assets/            style.css · app.js · market.js · kline.js · fuse.min.js · brand/ (new brand assets)
 ├── data/              collection output (committed; Pages reads it directly)
 │   ├── quotes.json · latest.json · search.json · index.json · _last-run.json
 │   ├── snapshots/     point-in-time snapshots (authoritative closing prices)

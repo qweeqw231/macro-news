@@ -967,11 +967,11 @@ node scripts/ops-stats.mjs --no-network    # 只看本机台账
 | `assets/kline.js` | 图表专用色：`UP=#d93025` / `DOWN=#1a9e5f`（比 CSS 令牌更亮：细线与蜡烛在纸面上才看得清）、`MA_COLOR`（5/10/20/30/60/120/250）、坐标轴灰 `#8a8a8a` |
 | `assets/app.js` | 页面渲染：只给元素加类名（`.up` / `.down` / `.ft-state`），颜色全部交给 style.css |
 | `assets/market.js` | 行情 / K 线取数，不涉及颜色（图表由 kline.js 画） |
-| `assets/icon.svg` | 站点图标：主色描边 + 暖棕折线 + 纸白底（换主色/纸色时同步这里） |
+| `assets/brand/` | 品牌资产 v2：`logo.svg`（正版·深底）/ `logo-light.svg`（浅底·页头）/ `favicon.svg` + PNG 导出；旧版归档于 `brand/legacy/` |
 
 **换色 recipe（只动这几处，别全局替换色值）**：
 
-1. 换主色：`--accent` + `--accent-soft`（style.css），再同步 `icon.svg` 描边；
+1. 换主色：`--accent` + `--accent-soft`（style.css）；品牌图标色值见 `assets/brand/logo.svg` 渐变定义；
    `kline.js` 的 `MA_COLOR[10]` 若想让均线跟着变，也在这里改。
 2. 换纸色：`--bg` / `--surface` / `--code-bg` / `--rule` / `--rule-strong` **一起调**，
    否则分割线会「浮」在底色上。
@@ -1052,7 +1052,7 @@ NQ 的「当天」bar 实际覆盖北京 07:00 → 次日 06:00，直接挂上�
 ```
 macro-news/
 ├── index.html / .nojekyll / start.cmd
-├── assets/            style.css · app.js · market.js · kline.js · fuse.min.js · icon.svg
+├── assets/            style.css · app.js · market.js · kline.js · fuse.min.js · brand/（新版品牌资产）
 ├── data/              采集产物（入库，Pages 直接读）
 │   ├── quotes.json · latest.json · search.json · index.json · _last-run.json
 │   ├── snapshots/     时点快照（权威收盘价）
