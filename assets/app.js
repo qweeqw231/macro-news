@@ -1995,6 +1995,28 @@
   let alignRO = null;
   let alignState = null;
 
+  // 3.19.6：背景滚动锁。抽屉（K线/宏观图/政策利率）打开时 body 加 kline-open（overflow:hidden）
+  //   锁住背景页面；overflow 切换可能引起滚动重置，且开合抽屉会触发布局变化——
+  //   开/关时都把窗口滚动位置按原值钉回去，关抽屉后停掉自动对齐
+  //   （alignState.userMoved = true），避免 ResizeObserver 把人拽回区块顶。
+  let bgScrollBeforeLock = null;
+  function lockBgScroll() {
+    bgScrollBeforeLock = window.scrollY;
+    document.body.classList.add('kline-open');
+    if (window.scrollY !== bgScrollBeforeLock) {
+      window.scrollTo({ top: bgScrollBeforeLock, behavior: 'auto' });
+    }
+  }
+  function unlockBgScroll() {
+    document.body.classList.remove('kline-open');
+    const y = bgScrollBeforeLock;
+    bgScrollBeforeLock = null;
+    if (y != null && Math.abs(window.scrollY - y) > 1) {
+      window.scrollTo({ top: y, behavior: 'auto' });
+    }
+    if (alignState) alignState.userMoved = true;
+  }
+
   function initAlign() {
     // 用户自己滚了 → 本次视图的自动纠偏停手（否则布局一变就把人拽回去）
     const onUser = () => { if (alignState) alignState.userMoved = true; };
@@ -2003,6 +2025,8 @@
     window.addEventListener('keydown', onUser);
 
     alignRO = new ResizeObserver(() => {
+      // 3.19.6：抽屉打开期间背景锁定，不做自动对齐（此前开卡片时背景会被拽回区块顶）
+      if (document.body.classList.contains('kline-open')) return;
       const st = alignState;
       if (!st || st.userMoved) return;
       const y = Math.max(0, st.sec.getBoundingClientRect().top + window.scrollY - 72);
@@ -3948,7 +3972,7 @@
     // 别先显示代码或空白再跳一次（2.7.1）。
     const saved = uiState && uiState.kline && uiState.kline.key === key ? uiState.kline : null;
     $('#klineModal').hidden = false;
-    document.body.classList.add('kline-open');
+    lockBgScroll();
     $('#kmName').textContent = q ? q.name : (saved && saved.name ? saved.name : key);
     $('#kmPrice').textContent = q ? fmtNum(q.price, decOf(key)) : (saved && saved.price ? saved.price : '');
     $('#kmPrice').className = 'km-price ' + ((q?.changePct || 0) >= 0 ? 'up' : 'down');
@@ -4009,7 +4033,7 @@
   function closeKline() {
     clearTimeout(klineTimer);
     $('#klineModal').hidden = true;
-    document.body.classList.remove('kline-open');
+    unlockBgScroll();
     saveUI();
   }
 
@@ -4648,7 +4672,7 @@
     macroItem = null;
     macroBars = [];
     $('#macroModal').hidden = false;
-    document.body.classList.add('kline-open');
+    lockBgScroll();
     $('#mmName').textContent = idxItem ? idxItem.name : key;
     $('#mmValue').textContent = idxItem && idxItem.latest
       ? window.MacroData.fmtValue(idxItem.latest.v, idxItem) : '';
@@ -4681,7 +4705,7 @@
     macroTopicDocs = [];
     macroPeriod = 'D';
     $('#macroModal').hidden = false;
-    document.body.classList.add('kline-open');
+    lockBgScroll();
     $('#mmName').textContent = tp.title;
     $('#mmValue').textContent = '';
     $('#mmAsOf').textContent = '';
@@ -4733,7 +4757,7 @@
 
   function closeMacro() {
     $('#macroModal').hidden = true;
-    document.body.classList.remove('kline-open');
+    unlockBgScroll();
     saveUI();
   }
 
@@ -5093,7 +5117,7 @@
     // 从卡片点开 = 从头看；恢复（刷新/前进）才沿用上次的滚动位置
     const cardEl = document.querySelector('#fedModal .km-box');
     if (cardEl && !o.restore) cardEl.scrollTop = 0;
-    document.body.classList.add('kline-open');
+    lockBgScroll();
     const idx = fedIndexDoc;
     $('#fdName').textContent = (idx && idx.name) || '联邦基金利率';
     $('#fdValue').textContent = idx && idx.latest ? pct2(idx.latest.v) : '';
@@ -5149,7 +5173,7 @@
     $('#fedModal').hidden = true;
     // 3.9.7：悬停卡片可能被固定着，关详情时一并清掉，下次打开不该弹回上一场的卡片
     if (fdChart && fdChart.unpin) fdChart.unpin();
-    document.body.classList.remove('kline-open');
+    unlockBgScroll();
     // 3.9.5：关掉详情就回到宏观列表的地址。replaceState 不新增历史条目，
     //   配合 openFed 的 pushState，「后退 = 关闭 / 前进 = 再开」正好一一对应。
     if (!o.silent && fedDetailFromHash()) history.replaceState(null, '', '#view-macro');
@@ -5313,7 +5337,7 @@
     $('#pbocModal').hidden = false;
     const cardEl = document.querySelector('#pbocModal .km-box');
     if (cardEl && !o.restore) cardEl.scrollTop = 0;
-    document.body.classList.add('kline-open');
+    lockBgScroll();
     const idx = pbIndexDoc;
     $('#pbName').textContent = (idx && idx.name) || '中国人民银行政策利率';
     if (idx && idx.main) {
@@ -5378,7 +5402,7 @@
     if (modal) modal.hidden = true;
     if (pbCharts.policy && pbCharts.policy.unpin) pbCharts.policy.unpin();
     if (pbCharts.rrr && pbCharts.rrr.unpin) pbCharts.rrr.unpin();
-    document.body.classList.remove('kline-open');
+    unlockBgScroll();
     if (!o.silent && pbocDetailFromHash()) history.replaceState(null, '', '#view-macro');
     saveUI();
   }
@@ -6029,6 +6053,15 @@
       initialView = viewFromHash() || (uiState && uiState.view) || null;
     }
     if (initialView) showView(initialView, true);
+    // 3.19.6：同视图刷新时恢复阅读位置——此前只有要闻流有恢复，行情/宏观等
+    //   刷新后会被 alignToView 拉回区块顶（用户滚动状态被销毁，2026-12-31 反馈）。
+    //   恢复后停掉 ResizeObserver 自动对齐：内容高度回稳前别把人拽走；
+    //   归档页例外——它有按路由的滚动恢复（routeStates），走自己的机制。
+    if (initialView && initialView !== 'archive' && uiState && uiState.view === initialView &&
+        Number.isFinite(uiState.y) && uiState.y > 0) {
+      window.scrollTo({ top: uiState.y, behavior: 'auto' });
+      if (alignState) alignState.userMoved = true;
+    }
     $('#moreBtn').onclick = () => { S.shown += PAGE; renderFeed(); };
     $('#q').addEventListener('input', (e) => onSearchInput(e.target.value));
     $('#qClear').onclick = () => { $('#q').value = ''; onSearchInput(''); };

@@ -1,5 +1,20 @@
 # 更新日志
 
+## [3.19.6] - 2026-12-31
+
+### 修复：行情/宏观的阅读位置被销毁——刷新回顶、开抽屉时背景也被拽回顶
+
+用户反馈：行情或宏观向下滚动一段后**刷新**，页面回到该视图顶端；打开卡片时半透明遮罩后的**背景也在顶端**。阅读操作痕迹没有保留。
+
+- **根因**：滚动保存（saveUI 的 `uiState.y`）一直在做，但**恢复只有要闻流有**（paintFeedFromCache）；行情/宏观在 boot 时走 `showView → alignToView` 被拉回区块顶。且 ResizeObserver 的自动对齐在 `userMoved=false`（刷新后没人滚过）时，只要布局一变就会把页面拽回区块顶——连浏览器原生的滚动恢复都会被它覆盖。
+- **boot 恢复（app.js）**：同视图刷新（`uiState.view === initialView`）时恢复 `window.scrollTo(uiState.y)`，并置 `alignState.userMoved = true` 停掉 RO 自动对齐——内容高度回稳前别把人拽走。归档页例外：它有按路由的滚动恢复（routeStates），走自己的机制。
+- **ResizeObserver 守卫（app.js）**：抽屉打开期间（`body.kline-open`）不做自动对齐——此前开卡片触发布局变化时 RO 会把背景拽回区块顶。
+- **背景滚动锁统一（app.js）**：5 处 `classList.add('kline-open')` / 4 处 `remove` 统一收进 `lockBgScroll() / unlockBgScroll()`——开时把窗口滚动按原值钉回（防 overflow 切换重置），关时恢复并停掉自动对齐。`body.kline-open { overflow:hidden }` 的锁本身保留（320px 背景滑动修复不回退）。
+- **测试**：新增 `tests/restore-scroll.test.mjs`（boot 恢复、RO 守卫、lock/unlock 完成度、既有锁不回退四组静态断言）；全量 814 项通过。
+- **缓存串**：app.js / style.css / fed-chart.js / search-history.js 统一升至 `20261231e`。
+
+## [3.19.5] - 2026-12-31
+
 ## [3.19.5] - 2026-12-31
 
 ### 修复：手机端政策利率抽屉的「1年/3年/5年/全部」区间行整个消失（被压成一条）
