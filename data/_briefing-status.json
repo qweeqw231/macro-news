@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-31T09:04:14+08:00",
+  "updatedAt": "2026-12-31T09:55:59+08:00",
   "days": {
     "2026-12-18": {
       "date": "2026-12-18",
@@ -316,18 +316,24 @@
     },
     "2026-12-31": {
       "date": "2026-12-31",
-      "status": "failed",
+      "status": "done",
       "stage": "publish",
-      "startedAt": "2026-12-31T09:04:14+08:00",
-      "endedAt": "2026-12-31T09:04:14+08:00",
-      "exitCode": 1,
+      "startedAt": "2026-12-31T09:55:59+08:00",
+      "endedAt": "2026-12-31T09:55:59+08:00",
+      "exitCode": 0,
       "candidates": 120,
-      "items": 0,
-      "source": "",
-      "reason": "索引自检未通过（day-missing）：data/index.json 里没有 2026-12-31 这一行 —— 本地 checkout 落后于采集器？请先 git fetch origin main && git merge --ff-only origin main 再发布",
-      "durationMs": 18,
-      "generator": "publish",
-      "attempt": 1
+      "items": 10,
+      "source": "ai",
+      "reason": "已存在 AI 早报，未覆盖",
+      "durationMs": 20,
+      "generator": "existing",
+      "attempt": 1,
+      "backfill": false,
+      "backfillKind": "",
+      "backfilledAt": "",
+      "pushed": null,
+      "pushError": "",
+      "pushAt": ""
     }
   }
 }
