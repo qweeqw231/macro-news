@@ -1,0 +1,539 @@
+{
+  "video": {
+    "w": 1920,
+    "h": 1080,
+    "fps_preview": 30,
+    "fps_final": 60,
+    "bpm": 96,
+    "bar_sec": 2.5
+  },
+  "meta": {
+    "title": "宏观资讯台 · 2026 年度产品演进",
+    "year": "2026",
+    "version_now": "v3.19.5",
+    "date_range": "2026.10.02 — 12.31",
+    "commits": 11333,
+    "versions": 209,
+    "entries": 448,
+    "tests": 810,
+    "views": 8,
+    "days": 91,
+    "assets_js": 22
+  },
+  "shot_dir": "assets/shots",
+  "acts": [
+    {
+      "id": 0,
+      "label": "",
+      "scenes": [
+        "intro"
+      ]
+    },
+    {
+      "id": 1,
+      "label": "第一幕 · 起点",
+      "scenes": [
+        "s_v01",
+        "s_board",
+        "s_v100"
+      ]
+    },
+    {
+      "id": 2,
+      "label": "第二幕 · 信息组织",
+      "scenes": [
+        "s_feed",
+        "s_v2_dual_in",
+        "s_archive"
+      ]
+    },
+    {
+      "id": 3,
+      "label": "第三幕 · 研究能力",
+      "scenes": [
+        "s_fed",
+        "s_graph",
+        "s_macro_cards"
+      ]
+    },
+    {
+      "id": 4,
+      "label": "第四幕 · 成熟",
+      "scenes": [
+        "s_responsive",
+        "s_dual_device"
+      ]
+    },
+    {
+      "id": 5,
+      "label": "第五幕 · 现在与数据",
+      "scenes": [
+        "s_latest",
+        "s_commits",
+        "s_stats"
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "intro",
+      "type": "title",
+      "dur": 5.0,
+      "transition_in": null,
+      "caption": {
+        "ver": "",
+        "date": "",
+        "desc": ""
+      }
+    },
+    {
+      "id": "s_v01",
+      "type": "showcase",
+      "asset": "01-v0.1-home.png",
+      "dur": 5.0,
+      "transition_in": {
+        "type": "unfold",
+        "dur": 1.25
+      },
+      "path": [
+        {
+          "t": 0,
+          "z": 1.06,
+          "f": [
+            0.5,
+            0.45
+          ]
+        },
+        {
+          "t": 1,
+          "z": 1.0,
+          "f": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "caption": {
+        "ver": "v0.1",
+        "date": "2026.10.02",
+        "desc": "宏观资讯台上线：要闻流 + 全文检索，静态站零后端",
+        "chip": true
+      }
+    },
+    {
+      "id": "s_board",
+      "type": "showcase",
+      "asset": "02-10月-行情看板.png",
+      "dur": 7.5,
+      "transition_in": {
+        "type": "cross",
+        "dur": 0.625
+      },
+      "path": [
+        {
+          "t": 0,
+          "z": 1.0,
+          "f": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "t": 0.35,
+          "z": 2.6,
+          "f": [
+            0.32,
+            0.24
+          ]
+        },
+        {
+          "t": 0.62,
+          "z": 2.4,
+          "f": [
+            0.5,
+            0.24
+          ]
+        },
+        {
+          "t": 1,
+          "z": 1.0,
+          "f": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "caption": {
+        "ver": "v0.2",
+        "date": "2026.10.02",
+        "desc": "17 指数行情看板，浏览器直连东方财富实时行情",
+        "chip": true
+      }
+    },
+    {
+      "id": "s_v100",
+      "type": "showcase",
+      "asset": "03-1.0.0-home.png",
+      "dur": 5.0,
+      "transition_in": {
+        "type": "unfold",
+        "dur": 1.25
+      },
+      "path": [
+        {
+          "t": 0,
+          "z": 1.04,
+          "f": [
+            0.5,
+            0.4
+          ]
+        },
+        {
+          "t": 1,
+          "z": 1.0,
+          "f": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "caption": {
+        "ver": "v1.0",
+        "date": "2026.10.05",
+        "desc": "首个正式版：GitHub Actions 5 分钟自动采集 · K 线实时化 · 站内阅读",
+        "chip": true
+      }
+    },
+    {
+      "id": "s_feed",
+      "type": "cards_flow",
+      "asset": "21-v2-feed.png",
+      "dur": 7.5,
+      "transition_in": {
+        "type": "cross",
+        "dur": 0.625
+      },
+      "caption": {
+        "ver": "v2.x",
+        "date": "2026.10",
+        "desc": "信息组织：分类筛选 · 全文检索 · 滚动快照里的宏观世界",
+        "chip": true
+      }
+    },
+    {
+      "id": "s_v2_dual_in",
+      "type": "device_slide",
+      "asset": "04-2.0.0-home.png",
+      "asset_mobile": "05-2.0.0-mobile.png",
+      "dur": 10.0,
+      "transition_in": {
+        "type": "cross",
+        "dur": 0.625
+      },
+      "mobile_enter_t": 0.3,
+      "caption": {
+        "ver": "v2.0",
+        "date": "2026.10.31",
+        "desc": "多端适配：手机底部常驻导航 · 底部抽屉 · 刘海屏安全区",
+        "chip": true
+      }
+    },
+    {
+      "id": "s_archive",
+      "type": "split_rebuild",
+      "asset": "22-v2-archive.png",
+      "asset2": "06-3.0.0-archive.png",
+      "dur": 7.5,
+      "transition_in": {
+        "type": "unfold",
+        "dur": 1.25
+      },
+      "split_t": 0.42,
+      "caption": {
+        "ver": "v3.0",
+        "date": "2026.11.23",
+        "desc": "归档重构：数百张日卡平铺 → 年 / 月 / 周 / 日四层时间轴钻取",
+        "chip": true
+      }
+    },
+    {
+      "id": "s_fed",
+      "type": "fed_story",
+      "asset": "07-3.8.0-macro.png",
+      "dur": 7.5,
+      "transition_in": {
+        "type": "cross",
+        "dur": 0.625
+      },
+      "path": [
+        {
+          "t": 0,
+          "z": 1.0,
+          "f": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "t": 0.3,
+          "z": 2.3,
+          "f": [
+            0.5,
+            0.22
+          ]
+        },
+        {
+          "t": 0.6,
+          "z": 2.2,
+          "f": [
+            0.55,
+            0.24
+          ]
+        },
+        {
+          "t": 1,
+          "z": 1.0,
+          "f": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "caption": {
+        "ver": "v3.8",
+        "date": "2026.12.12",
+        "desc": "联邦基金利率：三段长历史 + 目标区间 + FOMC 134 场事件层",
+        "chip": true
+      },
+      "asset2": "07b-3.8.0-fed-drawer.png"
+    },
+    {
+      "id": "s_graph",
+      "type": "showcase",
+      "asset": "08-3.10.0-graph.png",
+      "dur": 5.0,
+      "transition_in": {
+        "type": "unfold",
+        "dur": 1.25
+      },
+      "path": [
+        {
+          "t": 0,
+          "z": 1.0,
+          "f": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "t": 0.42,
+          "z": 1.42,
+          "f": [
+            0.5,
+            0.3
+          ]
+        },
+        {
+          "t": 1,
+          "z": 1.0,
+          "f": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "caption": {
+        "ver": "v3.10",
+        "date": "2026.12.12",
+        "desc": "热点·传导图谱：13 主题 × 39 事件 × 16 标的，按新闻日归档",
+        "chip": true
+      }
+    },
+    {
+      "id": "s_macro_cards",
+      "type": "showcase",
+      "asset": "09-3.16.0-macro.png",
+      "dur": 5.0,
+      "transition_in": {
+        "type": "cross",
+        "dur": 0.625
+      },
+      "path": [
+        {
+          "t": 0,
+          "z": 1.0,
+          "f": [
+            0.3,
+            0.5
+          ]
+        },
+        {
+          "t": 1,
+          "z": 1.2,
+          "f": [
+            0.7,
+            0.35
+          ]
+        }
+      ],
+      "caption": {
+        "ver": "v3.16",
+        "date": "2026.12.17",
+        "desc": "中美宏观指标卡片：20 项指标 · 一致预期与前值修正事件层",
+        "chip": true
+      }
+    },
+    {
+      "id": "s_responsive",
+      "type": "responsive",
+      "dur": 10.0,
+      "assets": [
+        "24-latest-home.png",
+        "16-latest-1280.png",
+        "17-latest-1024.png",
+        "18-latest-768.png",
+        "19-latest-640.png",
+        "20-latest-430.png"
+      ],
+      "step_hold": 1.3,
+      "step_fade": 0.36,
+      "transition_in": {
+        "type": "unfold",
+        "dur": 1.25
+      },
+      "caption": {
+        "ver": "v3.x",
+        "date": "2026.11-12",
+        "desc": "响应式收窄：导航折叠 · 卡片重排 · 320~1024 五档宽度实测",
+        "chip": true
+      }
+    },
+    {
+      "id": "s_dual_device",
+      "type": "dual_device",
+      "asset": "12-latest-market.png",
+      "asset_mobile": "15-latest-mobile.png",
+      "dur": 5.0,
+      "transition_in": {
+        "type": "cross",
+        "dur": 0.625
+      },
+      "caption": {
+        "ver": "v3.19",
+        "date": "2026.12",
+        "desc": "一次构建，桌面与移动双端同源可用",
+        "chip": true
+      }
+    },
+    {
+      "id": "s_latest",
+      "type": "showcase",
+      "asset": "24-latest-home.png",
+      "dur": 5.0,
+      "transition_in": {
+        "type": "cross",
+        "dur": 0.625
+      },
+      "path": [
+        {
+          "t": 0,
+          "z": 1.18,
+          "f": [
+            0.5,
+            0.3
+          ]
+        },
+        {
+          "t": 1,
+          "z": 1.0,
+          "f": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "caption": {
+        "ver": "v3.19.5",
+        "date": "2026.12.31",
+        "desc": "今天：工作日 1300+ 条宏观新闻，压成一份读得完的早报",
+        "chip": true
+      }
+    },
+    {
+      "id": "s_commits",
+      "type": "commit_timeline",
+      "dur": 7.5,
+      "transition_in": {
+        "type": "unfold",
+        "dur": 1.25
+      },
+      "data": "assets/commits-per-day.txt",
+      "markers": [
+        {
+          "date": "2026-10-05",
+          "label": "v1.0"
+        },
+        {
+          "date": "2026-10-31",
+          "label": "v2.0"
+        },
+        {
+          "date": "2026-11-23",
+          "label": "v3.0"
+        },
+        {
+          "date": "2026-12-12",
+          "label": "v3.8 / v3.10"
+        },
+        {
+          "date": "2026-12-17",
+          "label": "v3.16"
+        },
+        {
+          "date": "2026-12-31",
+          "label": "v3.19.5"
+        }
+      ],
+      "caption": {
+        "ver": "91 天",
+        "date": "2026.10-12",
+        "desc": "11,333 次提交 · 每天都在修改、推翻、重构与新增",
+        "chip": false
+      }
+    },
+    {
+      "id": "s_stats",
+      "type": "stats",
+      "dur": 7.5,
+      "transition_in": {
+        "type": "cross",
+        "dur": 0.625
+      },
+      "stats": [
+        {
+          "num": "209",
+          "label": "个正式版本"
+        },
+        {
+          "num": "11,333",
+          "label": "次提交"
+        },
+        {
+          "num": "810",
+          "label": "项自动化测试"
+        },
+        {
+          "num": "78 + 21",
+          "label": "行情标的 / 宏观卡片"
+        }
+      ],
+      "quote": "从新闻聚合，到个人宏观研究基础设施",
+      "closing": "MACRO · NEWS — 2026 · 下一阶段，继续演进",
+      "caption": {
+        "ver": "",
+        "date": "",
+        "desc": ""
+      }
+    }
+  ]
+}
