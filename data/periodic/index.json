@@ -1,7 +1,7 @@
 {
   "schema": "macro-news/periodic-index@1",
-  "generatedAt": "2027-01-01T17:06:37.944+08:00",
-  "count": 194,
+  "generatedAt": "2027-01-01T18:05:04.463+08:00",
+  "count": 195,
   "reports": [
     {
       "type": "month",
@@ -20,6 +20,24 @@
       "backfillAt": "2027-01-01T17:05:00+08:00",
       "itemCount": 10,
       "file": "periodic/2026-12.json"
+    },
+    {
+      "type": "year",
+      "id": "2026",
+      "title": "2026 年宏观年报：增长放缓、价格转正与政策换锚",
+      "summary": "2026年是增长放缓、价格转正与政策框架换锚并存的一年。增长预期目标定为4.5%－5%，前三季度GDP增速回落至4.6%，消费与投资持续偏弱、房地产开发投资降幅",
+      "window": {
+        "from": "2026-01-01",
+        "to": "2026-12-31",
+        "fromAt": "2026-01-01T08:00:00+08:00",
+        "toAt": "2027-01-01T08:00:00+08:00",
+        "days": 365
+      },
+      "generatedAt": "2027-01-01T18:05:04+08:00",
+      "backfill": true,
+      "backfillAt": "2027-01-01T18:05:04+08:00",
+      "itemCount": 10,
+      "file": "periodic/2026.json"
     },
     {
       "type": "week",
