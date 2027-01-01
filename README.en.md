@@ -15,6 +15,14 @@ Automated collection and archive of global macro news: **rates · FX · policy �
 
 **Reading guide**: §1 is the global map; §2–3 are **specifications (facts)**; §4 is the data contract; §5–7 cover usage / deployment / troubleshooting; **design rationale is concentrated in §8** and kept apart from operational steps. History and abandoned approaches are at the end.
 
+## 2026 Annual Product Evolution Video
+
+[![Macro News · 2026 Annual Product Evolution](docs/evolution-video/cover.png)](https://www.bilibili.com/video/BV1Gn2ezSEdM/)
+
+A 100-second documentary (1080p / 60fps) rendered from real repository commits and historical page snapshots: from the v0.1 news feed to the v3.20 personal macro research infrastructure, covering the morning briefing, four-level archive, hot-topic transmission graph, responsive/mobile adaptation and the 91-day commit timeline.
+
+[Watch on Bilibili (BV1Gn2ezSEdM)](https://www.bilibili.com/video/BV1Gn2ezSEdM/) · [Post](https://t.bilibili.com/1288286646042624024) · [Visual Design System v1.0](docs/design/VISUAL_DESIGN_SYSTEM.md) · [Seven reference boards](docs/evolution-video/reference/) · [Video pipeline & storyboard](docs/evolution-video/README.md)
+
 ---
 
 ## 1. What it is
@@ -30,9 +38,19 @@ The site has <!--doc:views-->7<!--/doc:views--> tabs (top on desktop/tablet, bot
 | Archive | Lists item counts by day; click a day to see everything for that day |
 | Sources | Status / item count / elapsed time / errors for the <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
 
+### Interface at a glance
+
+| Home (v3.20) | Macro · Fed funds drawer (FOMC event layer) |
+|---|---|
+| ![Home](docs/evolution-video/assets/shots/24-latest-home.png) | ![Fed funds drawer](docs/evolution-video/assets/shots/07b-3.8.0-fed-drawer.png) |
+| Hot-topic transmission graph | Archive · periodic reports & timeline |
+| ![Transmission graph](docs/evolution-video/assets/shots/08-3.10.0-graph.png) | ![Archive & periodic reports](docs/evolution-video/assets/shots/26-latest-periodic.png) |
+
 The collection summary (last collection time / new items / quote items / total in the database) is rendered in the **footer** and stays visible in every view.
 
 ### Multi-device and responsive layout
+
+![Mobile: persistent bottom navigation and single-column cards](docs/evolution-video/assets/shots/15-latest-mobile.png)
 
 | Width | Navigation | Layout |
 |---|---|---|

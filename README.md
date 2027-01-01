@@ -19,6 +19,14 @@
 
 **读法**：第 1 节是全局地图；第 2~3 节是**规格（事实）**；第 4 节是数据契约；第 5~7 节是使用/部署/排障；**设计原因集中在第 8 节**，不和操作步骤混在一起。历史与被弃用的方案放最后。
 
+## 2026 年度产品演进视频
+
+[![宏观资讯台 · 2026 年度产品演进](docs/evolution-video/cover.png)](https://www.bilibili.com/video/BV1Gn2ezSEdM/)
+
+以仓库真实提交与历史版本页面逐版渲染的 100 秒产品纪录片（1080p / 60fps）：从 v0.1 要闻流到 v3.20 宏观研究基础设施，涵盖早报诞生、四层归档、热点传导图谱、多端适配与 91 天提交热力轴。
+
+[B 站观看（BV1Gn2ezSEdM）](https://www.bilibili.com/video/BV1Gn2ezSEdM/) · [发布动态](https://t.bilibili.com/1288286646042624024) · [视觉规范 v1.0](docs/design/VISUAL_DESIGN_SYSTEM.md) · [七张规范参照图](docs/evolution-video/reference/) · [视频工程与分镜](docs/evolution-video/README.md)
+
 ---
 
 ## 1. 它是什么
@@ -35,12 +43,22 @@
 | 归档 | 按天列出条目数，点某天看当天全部；周报 / 月报 / 年报在同一页展开 |
 | 来源 | <!--doc:newsSources-->8<!--/doc:newsSources--> 个新闻源的状态 / 条数 / 耗时 / 错误 |
 
+### 界面一览
+
+| 首页（v3.20） | 宏观 · 联邦基金利率抽屉（FOMC 事件层） |
+|---|---|
+| ![首页](docs/evolution-video/assets/shots/24-latest-home.png) | ![联邦基金利率抽屉](docs/evolution-video/assets/shots/07b-3.8.0-fed-drawer.png) |
+| 热点·传导图谱 | 归档 · 周期报告与时间轴 |
+| ![热点传导图谱](docs/evolution-video/assets/shots/08-3.10.0-graph.png) | ![归档与周期报告](docs/evolution-video/assets/shots/26-latest-periodic.png) |
+
 首页**只对「第一次打开裸域名」生效**，带 hash 的深链永远直达目标视图、不会先闪首页；
 判定规则与内容来源见 [`docs/home.md`](docs/home.md)。
 
 采集概况（最近一次采集时间 / 新增条数 / 行情项数 / 库内总计）渲染在**页脚**，任何视图下都可见。
 
 ### 多端与响应式
+
+![手机端：底部常驻导航与单列卡片](docs/evolution-video/assets/shots/15-latest-mobile.png)
 
 | 宽度 | 导航 | 布局 |
 |---|---|---|
