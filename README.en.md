@@ -15,13 +15,11 @@ Automated collection and archive of global macro news: **rates · FX · policy �
 
 **Reading guide**: §1 is the global map; §2–3 are **specifications (facts)**; §4 is the data contract; §5–7 cover usage / deployment / troubleshooting; **design rationale is concentrated in §8** and kept apart from operational steps. History and abandoned approaches are at the end.
 
-## 2026 Annual Product Evolution Video
+## System overview
 
-[![Macro News · 2026 Annual Product Evolution](docs/evolution-video/cover.png)](https://www.bilibili.com/video/BV1Gn2ezSEdM/)
+![Macro News system overview](docs/architecture.png)
 
-A 100-second documentary (1080p / 60fps) rendered from real repository commits and historical page snapshots: from the v0.1 news feed to the v3.20 personal macro research infrastructure, covering the morning briefing, four-level archive, hot-topic transmission graph, responsive/mobile adaptation and the 91-day commit timeline.
-
-[Watch on Bilibili (BV1Gn2ezSEdM)](https://www.bilibili.com/video/BV1Gn2ezSEdM/) · [Post](https://t.bilibili.com/1288286646042624024) · [Visual Design System v1.0](docs/design/VISUAL_DESIGN_SYSTEM.md) · [Seven reference boards](docs/evolution-video/reference/) · [Video pipeline & storyboard](docs/evolution-video/README.md)
+Scheduled collection writes JSON → `data/` plus morning briefings, periodic reports and search shards → a 7-tab static site → desktop / tablet / phone. The table above organizes **pages by function**; the journey below organizes **screenshots by user path**.
 
 ---
 
@@ -38,13 +36,21 @@ The site has <!--doc:views-->7<!--/doc:views--> tabs (top on desktop/tablet, bot
 | Archive | Lists item counts by day; click a day to see everything for that day |
 | Sources | Status / item count / elapsed time / errors for the <!--doc:newsSources-->8<!--/doc:newsSources--> news sources |
 
-### Interface at a glance
+### User journey: from opening to research
 
-| Home (v3.20) | Macro · Fed funds drawer (FOMC event layer) |
+Numbered in the order a reader enters the product. Every image is a real page; secondary interaction states (drawers / folded blocks) stay inside their parent step.
+
+| 1 · Home — positioning, four key numbers, today's briefing (v3.20) | 2 · News feed — search, channel filters, full-text reader |
 |---|---|
-| ![Home](docs/evolution-video/assets/shots/24-latest-home.png) | ![Fed funds drawer](docs/evolution-video/assets/shots/07b-3.8.0-fed-drawer.png) |
-| Hot-topic transmission graph | Archive · periodic reports & timeline |
+| ![Home](docs/evolution-video/assets/shots/24-latest-home.png) | ![News feed](docs/evolution-video/assets/shots/11-latest-feed.png) |
+| 3 · Markets — 78 instruments with freshness lights (v3.20) | 4 · Macro — 22 cards; policy-rate cards open long histories and event layers |
+| ![Markets](docs/evolution-video/assets/shots/12-latest-market.png) | ![Macro indicators](docs/evolution-video/assets/shots/09-3.16.0-macro.png) |
+|  | Secondary state: fed funds drawer (three-segment history since 1954 + 134 FOMC events, v3.8) |
+|  | ![Fed funds drawer](docs/evolution-video/assets/shots/07b-3.8.0-fed-drawer.png) |
+| 5 · Transmission graph — themes, event nodes, transmission links (v3.10) | 6 · Archive & periodic reports — year/month/week/day, 190 reports (v3.20) |
 | ![Transmission graph](docs/evolution-video/assets/shots/08-3.10.0-graph.png) | ![Archive & periodic reports](docs/evolution-video/assets/shots/26-latest-periodic.png) |
+|  | Secondary state: "today's morning briefing" fold inside a day card (v2.5) |
+|  | ![Morning briefing expanded](docs/evolution-video/assets/shots/25-v2.5-brief.png) |
 
 The collection summary (last collection time / new items / quote items / total in the database) is rendered in the **footer** and stays visible in every view.
 
@@ -66,6 +72,16 @@ The collection summary (last collection time / new items / quote items / total i
 - The gesture hint at the bottom-left of the canvas switches by pointer type: on touch it only says "one-finger drag · two-finger zoom" and never mentions "wheel / Ctrl".
 - Landscape / short windows (height ≤560px): the K-line canvas is compressed to 200px and the modal scrolls; when a phone in landscape is wider than 640px it uses the top tabs.
 - The search placeholder switches by width: ≤640px uses a short version (so the placeholder is not truncated); desktop uses the full version.
+
+---
+
+## Annual video and visual design
+
+[![Macro News · 2026 Annual Product Evolution](docs/evolution-video/cover.png)](https://www.bilibili.com/video/BV1Gn2ezSEdM/)
+
+A 100-second documentary (1080p / 60fps) rendered from real repository commits and historical page snapshots: from the v0.1 news feed to the v3.20 personal macro research infrastructure, covering the morning briefing, four-level archive, hot-topic transmission graph, responsive/mobile adaptation and the 91-day commit timeline.
+
+[Watch on Bilibili (BV1Gn2ezSEdM)](https://www.bilibili.com/video/BV1Gn2ezSEdM/) · [Post](https://t.bilibili.com/1288286646042624024) · [Visual Design System v1.0](docs/design/VISUAL_DESIGN_SYSTEM.md) · [Seven reference boards](docs/evolution-video/reference/) · [Video pipeline & storyboard](docs/evolution-video/README.md)
 
 ---
 

@@ -19,13 +19,11 @@
 
 **读法**：第 1 节是全局地图；第 2~3 节是**规格（事实）**；第 4 节是数据契约；第 5~7 节是使用/部署/排障；**设计原因集中在第 8 节**，不和操作步骤混在一起。历史与被弃用的方案放最后。
 
-## 2026 年度产品演进视频
+## 系统全貌
 
-[![宏观资讯台 · 2026 年度产品演进](docs/evolution-video/cover.png)](https://www.bilibili.com/video/BV1Gn2ezSEdM/)
+![宏观资讯台系统全貌](docs/architecture.png)
 
-以仓库真实提交与历史版本页面逐版渲染的 100 秒产品纪录片（1080p / 60fps）：从 v0.1 要闻流到 v3.20 宏观研究基础设施，涵盖早报诞生、四层归档、热点传导图谱、多端适配与 91 天提交热力轴。
-
-[B 站观看（BV1Gn2ezSEdM）](https://www.bilibili.com/video/BV1Gn2ezSEdM/) · [发布动态](https://t.bilibili.com/1288286646042624024) · [视觉规范 v1.0](docs/design/VISUAL_DESIGN_SYSTEM.md) · [七张规范参照图](docs/evolution-video/reference/) · [视频工程与分镜](docs/evolution-video/README.md)
+定时采集写 JSON → `data/` 与早报 / 周期报告 / 检索分片 → 7 个页签的纯静态站 → 桌面 / 平板 / 手机。下图按**使用动线**展示真实页面，上表按**页面构成**列出功能，两者互补。
 
 ---
 
@@ -43,13 +41,21 @@
 | 归档 | 按天列出条目数，点某天看当天全部；周报 / 月报 / 年报在同一页展开 |
 | 来源 | <!--doc:newsSources-->8<!--/doc:newsSources--> 个新闻源的状态 / 条数 / 耗时 / 错误 |
 
-### 界面一览
+### 使用动线：从打开到研究
 
-| 首页（v3.20） | 宏观 · 联邦基金利率抽屉（FOMC 事件层） |
+按读者进入产品的顺序编号；每张图均为真实页面，二级交互态（抽屉 / 展开块）附在所属步骤内。
+
+| 1 · 首页入口 — 定位、四个关键数字、今日早报摘要（v3.20） | 2 · 要闻流 — 搜索、频道筛选与全文阅读 |
 |---|---|
-| ![首页](docs/evolution-video/assets/shots/24-latest-home.png) | ![联邦基金利率抽屉](docs/evolution-video/assets/shots/07b-3.8.0-fed-drawer.png) |
-| 热点·传导图谱 | 归档 · 周期报告与时间轴 |
+| ![首页](docs/evolution-video/assets/shots/24-latest-home.png) | ![要闻流](docs/evolution-video/assets/shots/11-latest-feed.png) |
+| 3 · 行情 — 78 个标的的报价与状态灯（v3.20） | 4 · 宏观 — 22 张卡片；点政策利率卡展开长历史与事件层 |
+| ![行情](docs/evolution-video/assets/shots/12-latest-market.png) | ![宏观指标](docs/evolution-video/assets/shots/09-3.16.0-macro.png) |
+|  | 二级交互：联邦基金利率抽屉（1954 年以来三段历史 + FOMC 134 场事件层，v3.8） |
+|  | ![联邦基金利率抽屉](docs/evolution-video/assets/shots/07b-3.8.0-fed-drawer.png) |
+| 5 · 热点传导图谱 — 主题热度、事件节点与传导关系（v3.10） | 6 · 归档与周期报告 — 年 / 月 / 周 / 日分层，190 期周期报告（v3.20） |
 | ![热点传导图谱](docs/evolution-video/assets/shots/08-3.10.0-graph.png) | ![归档与周期报告](docs/evolution-video/assets/shots/26-latest-periodic.png) |
+|  | 二级交互：点开某日归档的「当日早报」折叠块（v2.5） |
+|  | ![当日早报展开](docs/evolution-video/assets/shots/25-v2.5-brief.png) |
 
 首页**只对「第一次打开裸域名」生效**，带 hash 的深链永远直达目标视图、不会先闪首页；
 判定规则与内容来源见 [`docs/home.md`](docs/home.md)。
@@ -75,6 +81,16 @@
 - 画布左下角手势提示按指针类型切换：触屏只说「单指拖动 · 双指缩放」，不出现「滚轮 / Ctrl」。
 - 横屏 / 矮窗口（高度 ≤560px）：K 线画布压到 200px，弹窗可滚动；手机横屏宽度 >640 时使用顶部页签。
 - 搜索框提示按宽度切换：≤640px 用短文案（避免 placeholder 被截断），桌面用完整文案。
+
+---
+
+## 年度视频与视觉规范
+
+[![宏观资讯台 · 2026 年度产品演进](docs/evolution-video/cover.png)](https://www.bilibili.com/video/BV1Gn2ezSEdM/)
+
+以仓库真实提交与历史版本页面逐版渲染的 100 秒产品纪录片（1080p / 60fps）：从 v0.1 要闻流到 v3.20 宏观研究基础设施，涵盖早报诞生、四层归档、热点传导图谱、多端适配与 91 天提交热力轴。
+
+[B 站观看（BV1Gn2ezSEdM）](https://www.bilibili.com/video/BV1Gn2ezSEdM/) · [发布动态](https://t.bilibili.com/1288286646042624024) · [视觉规范 v1.0](docs/design/VISUAL_DESIGN_SYSTEM.md) · [七张规范参照图](docs/evolution-video/reference/) · [视频工程与分镜](docs/evolution-video/README.md)
 
 ---
 
