@@ -1,23 +1,21 @@
 {
-  "generatedAt": "2027-01-02T05:56:08.642Z",
-  "durationMs": 437970,
-  "ok": 72,
-  "failed": 1,
+  "generatedAt": "2027-01-02T06:54:59.052Z",
+  "durationMs": 381421,
+  "ok": 73,
+  "failed": 0,
   "throttleHit": false,
-  "emRequests": 51,
-  "emFailures": 17,
+  "emRequests": 35,
+  "emFailures": 1,
   "fallbackCount": 0,
   "fallbacks": [],
   "sourceSwitches": 0,
   "sourceSwitchList": [],
-  "failures": [
-    "audusd/1m: 只取到 15 根"
-  ],
+  "failures": [],
   "rejected": [],
   "periodList": [
     "5m",
     "30m",
-    "1m"
+    "60m"
   ],
   "perTarget": {
     "kospi/5m": {
@@ -128,12 +126,6 @@
       "unchanged": true,
       "lastOkAt": 1798842056770
     },
-    "n225/5m": {
-      "status": "ok",
-      "bars": 2000,
-      "changed": true,
-      "lastOkAt": 1798869035008
-    },
     "usdkrw/5m": {
       "status": "ok",
       "bars": 2000,
@@ -164,11 +156,17 @@
       "unchanged": true,
       "lastOkAt": 1798860021820
     },
+    "n225/5m": {
+      "status": "ok",
+      "bars": 2000,
+      "changed": true,
+      "lastOkAt": 1798872642895
+    },
     "btc/5m": {
       "status": "ok",
       "bars": 2000,
       "changed": true,
-      "lastOkAt": 1798869086726
+      "lastOkAt": 1798872647673
     },
     "kospi/30m": {
       "status": "ok",
@@ -272,12 +270,6 @@
       "unchanged": true,
       "lastOkAt": 1798856565775
     },
-    "ukx/30m": {
-      "status": "ok",
-      "bars": 1600,
-      "changed": true,
-      "lastOkAt": 1798869182349
-    },
     "cac40/30m": {
       "status": "ok",
       "bars": 1600,
@@ -289,12 +281,6 @@
       "bars": 770,
       "unchanged": true,
       "lastOkAt": 1798856579294
-    },
-    "nq/30m": {
-      "status": "ok",
-      "bars": 1477,
-      "changed": true,
-      "lastOkAt": 1798869196816
     },
     "xag/30m": {
       "status": "ok",
@@ -314,148 +300,161 @@
       "unchanged": true,
       "lastOkAt": 1798860155779
     },
+    "ukx/30m": {
+      "status": "ok",
+      "bars": 1600,
+      "unchanged": true,
+      "lastOkAt": 1798869182349
+    },
+    "nq/30m": {
+      "status": "ok",
+      "bars": 1477,
+      "changed": true,
+      "lastOkAt": 1798872771786
+    },
     "btc/30m": {
       "status": "ok",
       "bars": 1600,
       "changed": true,
-      "lastOkAt": 1798869232146
+      "lastOkAt": 1798872776539
     },
-    "n225/1m": {
+    "kospi/60m": {
       "status": "ok",
-      "bars": 1440,
+      "bars": 488,
       "unchanged": true,
-      "lastOkAt": 1798631601853
+      "lastOkAt": 1798624392431
     },
-    "kospi/1m": {
+    "dax/60m": {
       "status": "ok",
-      "bars": 1440,
+      "bars": 594,
       "unchanged": true,
-      "lastOkAt": 1798631607405
+      "lastOkAt": 1798654987701
     },
-    "dax/1m": {
+    "gbpcny/60m": {
       "status": "ok",
-      "bars": 1440,
+      "bars": 1200,
       "unchanged": true,
-      "lastOkAt": 1798707231855
+      "lastOkAt": 1798730720871
     },
-    "sge_au9999/1m": {
+    "krwcny/60m": {
       "status": "ok",
-      "bars": 1440,
+      "bars": 1200,
       "unchanged": true,
-      "lastOkAt": 1798707246789
+      "lastOkAt": 1798730725867
     },
-    "jpycny/1m": {
+    "jpycny/60m": {
       "status": "ok",
-      "bars": 1440,
+      "bars": 1200,
       "unchanged": true,
-      "lastOkAt": 1798727069296
+      "lastOkAt": 1798730732234
     },
-    "gbpusd/1m": {
+    "audcny/60m": {
       "status": "ok",
-      "bars": 1440,
+      "bars": 1200,
       "unchanged": true,
-      "lastOkAt": 1798761267172
+      "lastOkAt": 1798730738035
     },
-    "usdcad/1m": {
+    "sox/60m": {
       "status": "ok",
-      "bars": 1440,
+      "bars": 473,
       "unchanged": true,
-      "lastOkAt": 1798761271820
+      "lastOkAt": 1798764853664
     },
-    "usdjpy/1m": {
+    "ukx/60m": {
       "status": "ok",
-      "bars": 1440,
-      "unchanged": true,
-      "lastOkAt": 1798761281707
-    },
-    "usdchf/1m": {
-      "status": "ok",
-      "bars": 1440,
-      "unchanged": true,
-      "lastOkAt": 1798761292653
-    },
-    "sox/1m": {
-      "status": "ok",
-      "bars": 1440,
-      "unchanged": true,
-      "lastOkAt": 1798771997376
-    },
-    "ukx/1m": {
-      "status": "ok",
-      "bars": 1440,
-      "unchanged": true,
-      "lastOkAt": 1798772007395
-    },
-    "cac40/1m": {
-      "status": "ok",
-      "bars": 1440,
-      "unchanged": true,
-      "lastOkAt": 1798772012850
-    },
-    "eurusd/1m": {
-      "status": "ok",
-      "bars": 1440,
-      "unchanged": true,
-      "lastOkAt": 1798772057112
-    },
-    "eurcny/1m": {
-      "status": "ok",
-      "bars": 1440,
-      "unchanged": true,
-      "lastOkAt": 1798772071380
-    },
-    "audusd/1m": {
-      "status": "short",
-      "bars": 15,
-      "lastOkAt": 1798772090363
-    },
-    "audcny/1m": {
-      "status": "ok",
-      "bars": 1440,
-      "unchanged": true,
-      "lastOkAt": 1798813422535
-    },
-    "gbpcny/1m": {
-      "status": "ok",
-      "bars": 1440,
-      "unchanged": true,
-      "lastOkAt": 1798813437669
-    },
-    "krwcny/1m": {
-      "status": "ok",
-      "bars": 1440,
-      "unchanged": true,
-      "lastOkAt": 1798845894889
-    },
-    "usdcny/1m": {
-      "status": "ok",
-      "bars": 1440,
-      "unchanged": true,
-      "lastOkAt": 1798845904431
-    },
-    "dxy/1m": {
-      "status": "ok",
-      "bars": 1440,
-      "unchanged": true,
-      "lastOkAt": 1798856698820
-    },
-    "xag/1m": {
-      "status": "ok",
-      "bars": 1440,
-      "unchanged": true,
-      "lastOkAt": 1798856705089
-    },
-    "xau/1m": {
-      "status": "ok",
-      "bars": 1440,
-      "unchanged": true,
-      "lastOkAt": 1798856711859
-    },
-    "btc/1m": {
-      "status": "ok",
-      "bars": 1440,
+      "bars": 1059,
       "changed": true,
-      "lastOkAt": 1798869364637
+      "lastOkAt": 1798872816491
+    },
+    "audusd/60m": {
+      "status": "ok",
+      "bars": 1200,
+      "unchanged": true,
+      "lastOkAt": 1798764883156
+    },
+    "usdchf/60m": {
+      "status": "ok",
+      "bars": 1200,
+      "unchanged": true,
+      "lastOkAt": 1798764889116
+    },
+    "eurusd/60m": {
+      "status": "ok",
+      "bars": 1200,
+      "unchanged": true,
+      "lastOkAt": 1798764896087
+    },
+    "eurcny/60m": {
+      "status": "ok",
+      "bars": 1200,
+      "unchanged": true,
+      "lastOkAt": 1798764901853
+    },
+    "gbpusd/60m": {
+      "status": "ok",
+      "bars": 1200,
+      "unchanged": true,
+      "lastOkAt": 1798764927322
+    },
+    "usdjpy/60m": {
+      "status": "ok",
+      "bars": 1200,
+      "unchanged": true,
+      "lastOkAt": 1798764932414
+    },
+    "usdcad/60m": {
+      "status": "ok",
+      "bars": 1200,
+      "unchanged": true,
+      "lastOkAt": 1798775891796
+    },
+    "n225/60m": {
+      "status": "ok",
+      "bars": 408,
+      "unchanged": true,
+      "lastOkAt": 1798838642855
+    },
+    "cac40/60m": {
+      "status": "ok",
+      "bars": 1097,
+      "changed": true,
+      "lastOkAt": 1798872861484
+    },
+    "sge_au9999/60m": {
+      "status": "ok",
+      "bars": 945,
+      "changed": true,
+      "lastOkAt": 1798872866283
+    },
+    "usdcny/60m": {
+      "status": "ok",
+      "bars": 1200,
+      "unchanged": true,
+      "lastOkAt": 1798849506675
+    },
+    "dxy/60m": {
+      "status": "ok",
+      "bars": 1200,
+      "unchanged": true,
+      "lastOkAt": 1798860294923
+    },
+    "xag/60m": {
+      "status": "ok",
+      "bars": 1200,
+      "unchanged": true,
+      "lastOkAt": 1798860327287
+    },
+    "xau/60m": {
+      "status": "ok",
+      "bars": 1200,
+      "unchanged": true,
+      "lastOkAt": 1798860333989
+    },
+    "btc/60m": {
+      "status": "ok",
+      "bars": 1200,
+      "changed": true,
+      "lastOkAt": 1798872895048
     }
   }
 }
